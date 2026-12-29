@@ -24,15 +24,23 @@
   <h1>Noha</h1>
   <p id="text">Cargando…</p>
   <button id="go" hidden>Salir a pasear</button>
-  <fieldset id="quality" hidden>
-    <legend>Calidad</legend>
-    <label><input type="radio" name="quality" value="low"><span>Baja</span></label>
-    <label><input type="radio" name="quality" value="medium"><span>Media</span></label>
-    <label><input type="radio" name="quality" value="high"><span>Alta</span></label>
-  </fieldset>
-  <label id="audio"><input id="sound" type="checkbox"><span>Sonido</span></label>
+  <button id="config" hidden>Configuración</button>
   <p id="keys">Teclado: flechas para mover la correa, saltar y agacharte · P pausa · M sonido<br>Celular: desliza el dedo en esa dirección</p>
 </div>
+<dialog id="settings" aria-labelledby="settings-title">
+  <h2 id="settings-title" tabindex="-1" autofocus>Configuración</h2>
+  <div id="general">
+    <fieldset id="quality" hidden>
+      <legend>Calidad</legend>
+      <label><input type="radio" name="quality" value="low"><span>Baja</span></label>
+      <label><input type="radio" name="quality" value="medium"><span>Media</span></label>
+      <label><input type="radio" name="quality" value="high"><span>Alta</span></label>
+    </fieldset>
+    <label id="audio"><span>Sonido</span><input id="sound" type="checkbox" role="switch"></label>
+  </div>
+  <div id="volumes"></div>
+  <footer><button id="defaults">Restablecer</button><button id="close">Listo</button></footer>
+</dialog>
 <div id="fps"></div>
 <script type="module" src="src/main.js"></script>
 </body>

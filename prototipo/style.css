@@ -24,17 +24,49 @@ canvas{display:block;width:100%;height:100%}
 #panel p{margin:10px 0}
 #keys{font-size:15px;font-weight:500;color:#f3dfc4}
 #go{min-width:220px;min-height:54px;padding:0 28px;border:0;border-radius:27px;background:#f0601c;color:#fff;font:800 20px system-ui;cursor:pointer;box-shadow:0 5px 16px #0007}
-#go:focus-visible,#pause:focus-visible{outline:4px solid #fff;outline-offset:3px}
-#quality{display:flex;justify-content:center;align-items:center;gap:6px;margin:16px 0 0;padding:0;border:0}
-#quality legend{float:left;margin-right:8px;padding:0;font-size:16px}
+button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+#config{display:block;min-height:44px;margin:12px auto 0;padding:0 20px;border:0;border-radius:22px;background:none;color:#fff6e6;font:600 17px/1 "Segoe UI",system-ui,sans-serif;text-decoration:underline;text-decoration-color:#f0601c;text-decoration-thickness:2px;text-underline-offset:7px;cursor:pointer}
+#settings{box-sizing:border-box;width:min(780px,100vw);max-width:none;max-height:100dvh;margin:auto;padding:28px 32px 0;border:0;border-radius:26px;background:#24170f;color:#fff6e6;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#6b4a35 transparent}
+#settings::backdrop{background:#1a0f0899}
+#settings h2{margin:0 0 18px;outline:0;font-size:32px;line-height:1.1;letter-spacing:-.01em}
+#general{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 40px}
+#quality{display:flex;align-items:center;gap:4px;margin:0;padding:0;border:0}
+#quality legend{float:left;margin-right:14px;padding:0}
 #quality label{position:relative;cursor:pointer}
 #quality input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
-#quality span{display:block;min-width:64px;padding:0 12px;border:2px solid #fff6e6;border-radius:22px;background:#0006;font-size:16px;line-height:40px}
+#quality span{display:block;min-width:52px;padding:0 14px;border-radius:22px;font-size:17px;line-height:44px;text-align:center;color:#f3dfc4}
 #quality input:checked+span{background:#fff6e6;color:#2b1d14}
-#quality input:focus-visible+span{outline:4px solid #fff;outline-offset:3px}
+#quality input:focus-visible+span{outline:3px solid #fff;outline-offset:2px}
 #quality:disabled{opacity:.6}
-#audio{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:6px;font-size:16px;cursor:pointer}
-#audio input{width:22px;height:22px;margin:0;accent-color:#f0601c}
+#audio{display:flex;align-items:center;gap:14px;min-height:44px;cursor:pointer}
+#audio input{appearance:none;width:52px;height:30px;margin:0;border-radius:15px;background:#5a4030;cursor:pointer;transition:background .15s}
+#audio input::before{content:"";display:block;width:22px;height:22px;margin:4px;border-radius:50%;background:#fff6e6;transition:transform .15s}
+#audio input:checked{background:#f0601c}
+#audio input:checked::before{transform:translateX(22px)}
+#audio input:focus-visible,.volume input:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#volumes{display:grid;grid-template-columns:1fr 1fr;gap:8px 44px;margin-top:22px;transition:opacity .15s}
+#settings:has(#sound:not(:checked)) #volumes{opacity:.4}
+#volumes header{display:flex;justify-content:space-between;align-items:center}
+#volumes h3{margin:0;font-size:22px;color:#ffb03a}
+.volume{display:grid;grid-template-columns:1fr auto 34px;align-items:center;column-gap:10px;padding:5px 0}
+.volume label{font-size:17px;line-height:1.3}
+.volume output{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;color:#f3dfc4}
+.volume input{grid-column:1/3;grid-row:2;appearance:none;width:100%;height:30px;margin:0;border-radius:8px;background:linear-gradient(90deg,#ffb03a,#f0601c) 0/var(--v) 6px no-repeat,linear-gradient(#5a4030,#5a4030) 0/100% 6px no-repeat;background-position:left center;cursor:pointer;touch-action:pan-y}
+.volume input::-webkit-slider-thumb{appearance:none;width:22px;height:22px;border:0;border-radius:50%;background:#fff6e6}
+.volume input::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff6e6}
+.volume .silence{grid-column:3;grid-row:1/3}
+.volume.muted input{filter:grayscale(1) brightness(.75)}
+.volume.muted output{text-decoration:line-through}
+.silence{width:44px;height:44px;margin-right:-10px;padding:10px;border:0;border-radius:50%;background:none;cursor:pointer}
+.silence svg{display:block;width:24px;height:24px;fill:none;stroke:#fff6e6;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.silence .off,.silence[aria-pressed=true] .on{display:none}
+.silence[aria-pressed=true] .off{display:inline}
+.silence[aria-pressed=true] svg{stroke:#c9a88c}
+#settings footer{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px -32px 0;padding:14px 32px calc(20px + env(safe-area-inset-bottom));background:#24170f}
+#defaults,#close{min-height:48px;border:0;border-radius:24px;color:#fff6e6;font:600 17px/1 "Segoe UI",system-ui,sans-serif;cursor:pointer}
+#defaults{padding:0;background:none}
+#defaults:disabled{opacity:.5}
+#close{min-width:132px;padding:0 26px;background:#f0601c;color:#fff;font-weight:800}
 #fps{position:fixed;left:10px;bottom:8px;font:600 12px ui-monospace,monospace;color:#fff;opacity:.75;text-shadow:0 1px 3px #000;pointer-events:none}
-@media (max-width:640px){#bar{top:calc(82px + env(safe-area-inset-top));width:70vw}}
-@media (prefers-reduced-motion:reduce){#call.on,#tug.on{animation:none;opacity:1}}
+@media (max-width:640px){#settings{height:100dvh;border-radius:0;padding:calc(22px + env(safe-area-inset-top)) 20px 0}#settings footer{margin:14px -20px 0;padding-left:20px;padding-right:20px}#volumes{grid-template-columns:1fr;gap:6px;margin-top:8px}#settings h2{margin-bottom:8px;font-size:28px}#general{row-gap:0}.volume{padding:1px 0}#settings footer{margin-top:4px}#quality legend{margin-right:8px}#bar{top:calc(82px + env(safe-area-inset-top));width:70vw}}
+@media (prefers-reduced-motion:reduce){#call.on,#tug.on{animation:none;opacity:1}#audio input,#audio input::before,#volumes{transition:none}}

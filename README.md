@@ -21,7 +21,7 @@ Abre <http://localhost:8123/>. Con doble clic en `index.html` no funciona.
 | Saltar | Flecha arriba, W o espacio | Deslizar hacia arriba |
 | Agacharse | Flecha abajo o S | Deslizar hacia abajo |
 | Pausa | P o Esc | Botón de pausa |
-| Activar o quitar el sonido | M | Casilla **Sonido** en el menú o en la pausa |
+| Activar o quitar el sonido | M | **Configuración**, en el inicio o en la pausa |
 
 - En el celular puedes encadenar movimientos sin levantar el dedo y usar los dos pulgares.
 - Tienes 3 corazones y cada golpe quita medio.
@@ -58,6 +58,7 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 |---|---|
 | `src/rules.js` | Reglas, niveles y dificultad (`LEVELS` y `TUNING`), sin gráficos |
 | `src/swipes.js` | Convierte los gestos de los dedos en acciones, sin gráficos |
+| `src/mixer.js`, `src/settings.js` | Volumen de cada sonido, silencio y valores por defecto; se recuerdan en el navegador |
 | `src/pant.js` | Medidas del jadeo de un perro real, tomadas de "Dog Panting" de onehugeeye (freesound.org/s/511319, CC0) |
 | `src/sound.js` | Pasos, jadeo, ladridos, viento, jalones, choques y música, hechos con código, sin archivos de audio |
 | `src/noha.js`, `src/gnome.js` | Movimiento de los personajes |
@@ -84,4 +85,4 @@ blender -b --factory-startup --python tools/noha.py -- tools/work
 node tools/bake.mjs models
 ```
 
-Con el servidor abierto, `tests/live.html` juega la página real, `tests/quality.html` prueba los tres niveles de calidad, `tests/sound.html` mide el sonido y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.
+Con el servidor abierto, `tests/live.html` juega la página real, `tests/quality.html` prueba los tres niveles de calidad, `tests/sound.html` mide el sonido, `tests/settings.html` usa la configuración y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.

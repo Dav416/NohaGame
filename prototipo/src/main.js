@@ -7,6 +7,7 @@ import { Noha, damp } from './noha.js';
 import { Gnome } from './gnome.js';
 import { createSwipes } from './swipes.js';
 import { Sound } from './sound.js';
+import { createVolumes } from './settings.js';
 import { PRESETS, Quality, choose, recommend } from './quality.js';
 import { createGame, step, autopilot, openLane, gateAhead, LANES, LEVELS, TUNING } from './rules.js';
 
@@ -50,7 +51,7 @@ async function cost(ms) {
 }
 /** Finds the best step of the chosen level, or first the best level when nobody has chosen one. */
 async function calibrate() {
-  measuring = true; $('quality').disabled = $('go').disabled = true;
+  measuring = true; $('quality').disabled = $('go').disabled = $('defaults').disabled = true;
   const { fov } = camera, moved = mode === 'menu';
   if (moved) { camera.fov = camera.aspect < 1 ? 78 : 60; camera.updateProjectionMatrix(); camera.position.set(0.2, 2, 3); camera.lookAt(0, 0.85, -3.4); camera.updateMatrixWorld(); stage.speed = 0.03; }
   const draw = (ms) => async (s) => { const fresh = stage.style !== s.look; apply(s); if (fresh) await cost(300); return cost(ms); }; // a new look is prepared before timing it
@@ -59,7 +60,7 @@ async function calibrate() {
   const step = await choose(PRESETS[preset], draw(150), BUDGET);
   if (moved) { camera.fov = fov; camera.updateProjectionMatrix(); snap = true; }
   quality = new Quality(step, PRESETS[preset].length); measuring = false; apply(PRESETS[preset][step]);
-  $('quality').disabled = $('go').disabled = false; $('quality').querySelector(`[value=${preset}]`).checked = true;
+  $('quality').disabled = $('go').disabled = $('defaults').disabled = false; $('quality').querySelector(`[value=${preset}]`).checked = true;
 }
 // ---------- sound
 const sound = new Sound(), MUTED = 'noha-muted';
@@ -67,6 +68,19 @@ try { sound.on = localStorage.getItem(MUTED) !== '1'; } catch { /* storage may b
 $('sound').checked = sound.on;
 function setSound(on) { sound.toggle(on); $('sound').checked = on; try { on ? localStorage.removeItem(MUTED) : localStorage.setItem(MUTED, '1'); } catch { /* it lasts until the page is closed */ } }
 $('sound').onchange = (e) => setSound(e.target.checked);
+/** Silence with another tab in front, before starting and in the pause, but not while the settings play their samples. */
+function listen() { sound.pause(document.hidden || (!$('settings').open && (mode === 'menu' || mode === 'pause'))); }
+
+// ---------- settings
+const volumes = createVolumes($('volumes'), sound);
+$('config').onclick = () => { $('settings').showModal(); $('settings').scrollTop = 0; sound.start(); sound.rehearse(true); };
+$('close').onclick = () => $('settings').close();
+$('settings').onclose = () => { sound.rehearse(false); listen(); };
+$('defaults').onclick = async () => {
+  volumes.reset(); setSound(true); if (fixed) return;
+  try { localStorage.removeItem(SAVED); } catch { /* there was nothing saved */ }
+  preset = null; await calibrate(); $('defaults').focus({ preventScroll: true });
+};
 
 const SAVED = 'noha-quality';
 try { if (!preset && PRESETS[localStorage.getItem(SAVED)]) preset = localStorage.getItem(SAVED); } catch { /* storage may be blocked: it is measured again */ }
@@ -101,10 +115,11 @@ let snap = true;
 $('go').onclick = () => { sound.start(); if (mode === 'pause') { mode = 'play'; panel(null); return; } if (game?.phase === 'won') level = level < LEVELS.length ? level + 1 : 1; start(); };
 function pause() { if (mode === 'play' && game.phase !== 'won' && game.phase !== 'lost') { mode = 'pause'; sound.pause(true); swipes.clear(); panel('Pausa', `Nivel ${level} · ${Math.floor(game.dist)} m`, 'Seguir'); } }
 $('pause').onclick = pause;
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.pause(true); } else if (mode !== 'pause') sound.pause(false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); listen(); });
 
 const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'duck', KeyS: 'duck' };
 addEventListener('keydown', (e) => {
+  if ($('settings').open && e.code !== 'KeyM') return; // Escape closes it by itself
   if (e.code === 'KeyP' || e.code === 'Escape') { mode === 'pause' ? $('go').click() : pause(); return; }
   if (e.code === 'KeyM' && !e.repeat) { setSound(!sound.on); return; }
   if (mode !== 'play' || !KEYS[e.code]) return;
@@ -253,7 +268,7 @@ function frame(now) {
       (function hold() { stage.render(camera); requestAnimationFrame(hold); })();
       console.log(`READY hp ${game.hp} phase ${game.phase} dist ${game.dist.toFixed(1)} calls ${stage.calls} tri ${stage.triangles}`); return;
     }
-    panel('Noha', 'Agarra bien la correa: tiene mucha fuerza.', 'Salir a pasear'); $('quality').hidden = fixed;
+    panel('Noha', 'Agarra bien la correa: tiene mucha fuerza.', 'Salir a pasear'); $('quality').hidden = fixed; $('config').hidden = false;
     if (demo) start();
     requestAnimationFrame((t) => { last = t; frame(t); });
   } catch (e) { console.error(e); $('text').textContent = location.protocol === 'file:' ? 'Abre el juego desde http://localhost, no con doble clic.' : `No se pudo cargar: ${e.message}`; }
