@@ -27,9 +27,29 @@ Abre <http://localhost:8123/>. Con doble clic en `index.html` no funciona.
 - Cuando Noha jale hacia un lado, mueve la correa hacia el contrario para frenarla. Si no lo haces, te lanza de costado y pierdes el control por un instante.
 - Ganas el nivel cuando Noha se cansa.
 
+## Calidad
+
+Se elige en el menú o en la pausa. La primera vez, el juego mide el equipo y propone un nivel; después recuerda el que elijas.
+
+| Nivel | Para qué equipos | Cómo se ve |
+|---|---|---|
+| Baja | Celulares modestos | Paisaje a menor resolución y con menos pasto, sin sombras de personajes ni obstáculos. Durante la carrera, los personajes usan modelos y texturas más simples |
+| Media | La mayoría | Personajes completos y todas las sombras; la resolución del paisaje se ajusta al equipo |
+| Alta | Computadoras con tarjeta gráfica dedicada | Además, rayos de sol, resplandor de atardecer, baldosas que reflejan la luz, el doble de pasto, bordes suaves y sombras más finas |
+
+Mediciones de referencia, que varían entre partidas:
+
+| Equipo | Nivel | Fluidez |
+|---|---|---|
+| Redmi Note 17 (Snapdragon 6s 4G Gen 2) | Baja, paisaje al 40% | 60 fps |
+| Computadora con Intel UHD, ventana de tamaño celular | Media, paisaje al 60% | 60 fps |
+| Computadora con GTX 1650, 1080p | Alta, paisaje al 100% | 138 fps |
+
 Si va lento y tu computadora tiene dos tarjetas gráficas, elige **Alto rendimiento** para tu navegador en Configuración de Windows → Sistema → Pantalla → Gráficos.
 
 ## Cómo está hecho
+
+Para que sea fluido, casi todo queda listo durante la carga: el parque completo, sus sombras y la calidad que el equipo puede sostener. En la partida solo se calculan las sombras de lo que se mueve, los árboles lejanos usan modelos livianos y no se dibuja lo que queda fuera de la cámara. La calidad solo baja en plena partida si el juego va realmente lento.
 
 Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin paso de compilación. Los modelos y texturas se generan con código, y el pelaje de Noha se hace en [Blender](https://www.blender.org).
 
@@ -40,7 +60,7 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `src/noha.js`, `src/gnome.js` | Movimiento de los personajes |
 | `src/world.js`, `src/materials.js` | Paisaje, luz y superficies |
 | `src/park.js` | Arma el parque en tramos que se repiten cada 160 m y calcula sus sombras una sola vez, al cargar |
-| `src/stage.js` | Dibuja el paisaje a su propia resolución y los personajes siempre nítidos |
+| `src/stage.js` | Dibuja el paisaje a su propia resolución, los personajes a la de la pantalla y los efectos de luz de la calidad alta |
 | `src/quality.js` | Niveles de calidad (baja, media y alta); mide el equipo al cargar y evita cambios en plena partida |
 | `tools/bake.mjs` | Genera `assets/` (requiere `npm install`) |
 | `tools/lod.mjs` | Crea las versiones livianas de los árboles lejanos y de los personajes; `bake.mjs` lo usa al terminar |
