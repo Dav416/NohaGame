@@ -2,7 +2,9 @@
 
 Juego 3D para el navegador. Un duende saca a pasear a Noha, una braco alemán con muchísima fuerza. El paseo empieza tranquilo, hasta que ella ve una ardilla y lo arrastra por todo el parque.
 
-Es un prototipo: hoy tiene un paisaje (un parque en la montaña), dos modos sin final.
+Es un prototipo: hoy tiene un paisaje (un parque en la montaña) y dos modos sin final, **Libre** y **Competitivo**, donde el reto es superar tu propio récord.
+
+Lo que viene está en el [plan por etapas](docs/PLAN.md).
 
 ## Cómo jugar
 
@@ -24,7 +26,7 @@ Abre <http://localhost:8123/>. Con doble clic en `index.html` no funciona.
 | Activar o quitar el sonido | M | **Configuración**, en el inicio o en la pausa |
 
 - En el celular puedes encadenar movimientos sin levantar el dedo y usar los dos pulgares.
-- Tienes 3 corazones y cada golpe quita medio.
+- Tienes 3 corazones y cada golpe quita medio. El paseo termina cuando se acaban.
 - Cuando Noha jale hacia un lado, mueve la correa hacia el contrario para frenarla. Si no lo haces, te lanza de costado y pierdes el control por un instante.
 
 ### Modos
