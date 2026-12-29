@@ -16,6 +16,16 @@ export const LEVELS = [
   { goal: 1500, base: 20.5, top: 26.5, react: [0.72, 0.36], link: [0.69, 0.5], chain: [0.6, 0.97], longest: 5, warn: [0.54, 0.42], escape: [0.64, 0.56], hard: 0.8 },
 ];
 
+/**
+ * The walks without an end. Pairs go from the first metre towards a limit that is never quite reached.
+ * pace: metres to cover about two thirds of the way there. gear: metres between one shift and the next.
+ * Competitive uses half of both, so it gets hard twice as fast; its limit is the end of the last level.
+ */
+export const ENDLESS = {
+  free: { pace: 1600, gear: 600, base: 9.5, top: 20, react: [1.5, 0.85], link: [1.05, 0.76], chain: [0.2, 0.65], longest: 3, warn: [1, 0.7], escape: [1.05, 0.8], hard: 0.4 },
+  competitive: { pace: 800, gear: 300, base: 12.5, top: 29.5, react: [0.74, 0.36], link: [0.76, 0.5], chain: [0.6, 0.97], longest: 5, warn: [0.68, 0.42], escape: [0.74, 0.56], hard: 0.75 },
+};
+
 export const TUNING = {
   walkSpeed: 1.4,
   walkTime: 3.4,
@@ -47,10 +57,11 @@ function nextRandom(g) {
   return g.rng / 2147483647;
 }
 
-export function createGame({ level = 1, seed = 1 } = {}) {
-  const spec = LEVELS[Math.min(level, LEVELS.length) - 1];
+/** mode: 'levels', which uses `level`, or one of ENDLESS. */
+export function createGame({ mode = 'levels', level = 1, seed = 1 } = {}) {
+  const spec = ENDLESS[mode] ?? LEVELS[Math.min(level, LEVELS.length) - 1];
   const g = {
-    level, spec, goal: spec.goal, rng: (seed * 7919 + level * 104729) % 2147483647 || 1,
+    mode, level, spec, goal: spec.goal ?? Infinity, rng: (seed * 7919 + level * 104729) % 2147483647 || 1,
     phase: 'walk', t: 0, dist: 0, speed: TUNING.walkSpeed, hp: MAX_HP,
     lane: 1, x: LANES[1], y: 0, vy: 0, duck: 0, safe: 0,
     rows: [], nextRowAt: 0, sinceYank: 0, free: 1, wantJump: 0, stumble: 0, wantSide: 0, surge: 0, surgeEnd: 0, gear: 0, yank: null, events: [], nextId: 1,
@@ -59,12 +70,20 @@ export function createGame({ level = 1, seed = 1 } = {}) {
   return g;
 }
 
-function cruise(g, z = g.dist) {
-  const p = Math.min(1, z / g.goal);
+/** How far the difficulty has come at that metre, from 0 to 1. */
+export const progress = (g, z = g.dist) => (g.spec.pace ? 1 - Math.exp(-Math.max(0, z) / g.spec.pace) : Math.min(1, z / g.goal));
+
+/** Her speed at that metre, bursts aside. */
+export function cruise(g, z = g.dist) {
+  const p = progress(g, z), { gear } = g.spec;
+  if (gear) { // part of the climb is saved up and arrives at once with each gear
+    const n = Math.floor(z / gear), from = progress(g, (n - 1) * gear), to = progress(g, n * gear);
+    return g.spec.base + (g.spec.top - g.spec.base) * (0.65 * p + 0.35 * (from + (to - from) * Math.min(1, (z - n * gear) / 20)));
+  }
   const shifted = TUNING.gears.reduce((sum, at) => sum + Math.min(1, Math.max(0, (p - at) / 0.03)), 0);
   return g.spec.base + (g.spec.top - g.spec.base) * p + shifted * TUNING.gearBoost;
 }
-const along = (g, [from, to], z) => from + (to - from) * Math.min(1, z / g.goal);
+const along = (g, [from, to], z) => from + (to - from) * progress(g, z);
 const pick = (g, list) => list[Math.floor(nextRandom(g) * list.length)];
 
 const put = (g, z, row) => g.rows.push({ id: g.nextId++, z, hit: false, passed: false, ...row });
@@ -208,7 +227,7 @@ function advance(g, dt) {
     if (g.t >= TUNING.walkTime) { g.phase = 'chase'; g.events.push('chase'); }
   } else {
     g.surge = Math.max(0, g.surge - dt);
-    if (g.dist >= TUNING.gears[g.gear] * g.goal) { g.gear++; g.events.push('gear'); }
+    if (g.dist >= (g.spec.gear ? (g.gear + 1) * g.spec.gear : TUNING.gears[g.gear] * g.goal)) { g.gear++; g.events.push('gear'); }
     const want = cruise(g) * (g.surge > 0 ? TUNING.surge : 1);
     g.speed += Math.sign(want - g.speed) * Math.min(Math.abs(want - g.speed), 14 * dt);
   }
