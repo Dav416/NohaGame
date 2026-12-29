@@ -11,11 +11,12 @@ export const MAX_HP = 6; // three hearts, two halves each
  * chain: chance that a group has more than one. longest: most obstacles in a group.
  * warn: seconds to hold her once she pulls. escape: seconds left to dodge if you could not.
  * hard: chance that a solid obstacle closes two lanes.
+ * bones: metres before the first bone. Without it there are none.
  * Competitive uses half the pace and gear of free, so it gets hard twice as fast, and its limits are higher.
  */
 export const ENDLESS = {
   free: { pace: 1600, gear: 600, base: 9.5, top: 20, react: [1.5, 0.85], link: [1.05, 0.76], chain: [0.2, 0.65], longest: 3, warn: [1, 0.7], escape: [1.05, 0.8], hard: 0.4 },
-  competitive: { pace: 800, gear: 300, base: 12.5, top: 29.5, react: [0.74, 0.36], link: [0.76, 0.5], chain: [0.6, 0.97], longest: 5, warn: [0.68, 0.42], escape: [0.74, 0.56], hard: 0.75 },
+  competitive: { pace: 800, gear: 300, base: 12.5, top: 29.5, react: [0.74, 0.36], link: [0.76, 0.5], chain: [0.6, 0.97], longest: 5, warn: [0.68, 0.42], escape: [0.74, 0.56], hard: 0.75, bones: 700 },
 };
 
 export const TUNING = {
@@ -38,6 +39,11 @@ export const TUNING = {
   surgeTime: 1.7,
   busy: [0.4, 0.75], // chance that an obstacle arrives during a simple pull; the long ones always bring one
   hitSlow: 0.5,
+  pile: 0.24, // seconds she takes to cross a pile of logs: the jump has to be well timed
+  boneRow: 6, // obstacles in a row that earn a bone
+  boneWait: 0.8, // seconds from the last of them to the bone
+  boneEvery: [600, 1100], // metres from the first bone to the second, at least and at most
+  boneRarer: 0.5, // and how much of that is added with every bone
   yankEvery: [2, 1], // least groups between pulls, at the start and at the end
   yankChance: [0.55, 0.7],
 };
@@ -53,7 +59,7 @@ export function createGame({ mode = 'free', seed = 1 } = {}) {
     mode, spec: ENDLESS[mode], rng: (seed * 7919 + 104729) % 2147483647 || 1,
     phase: 'walk', t: 0, dist: 0, speed: TUNING.walkSpeed, hp: MAX_HP,
     lane: 1, x: LANES[1], y: 0, vy: 0, duck: 0, safe: 0,
-    rows: [], nextRowAt: 0, sinceYank: 0, free: 1, wantJump: 0, stumble: 0, wantSide: 0, surge: 0, surgeEnd: 0, gear: 0, yank: null, events: [], nextId: 1,
+    rows: [], nextRowAt: 0, sinceYank: 0, free: 1, wantJump: 0, stumble: 0, wantSide: 0, surge: 0, surgeEnd: 0, gear: 0, yank: null, nextBone: ENDLESS[mode].bones ?? Infinity, bones: 0, events: [], nextId: 1,
   };
   g.nextRowAt = TUNING.walkSpeed * TUNING.walkTime + 22;
   return g;
@@ -98,9 +104,30 @@ function pickMove(g, last) {
   return 'jump';
 }
 
+/** A super obstacle, or many in a row, and behind it a bone in a lane next to the open one. */
+function addTrial(g) {
+  const from = g.nextRowAt, first = g.rows.length; let z = from, last = null;
+  if (nextRandom(g) < 0.5) {
+    const depth = metres(g, z, TUNING.pile) / 2;
+    z += depth; put(g, z, { type: 'low', lanes: [0, 1, 2], look: 'pile', depth }); z += depth; last = 'jump';
+  } else for (let i = 0; i < TUNING.boneRow; i++) {
+    const move = pickMove(g, last ?? g.lastMove);
+    if (i) z += metres(g, z, Math.max(along(g, g.spec.link, z), jumps(last) && jumps(move) ? TUNING.jumpLink : 0) * (1 + 0.12 * nextRandom(g)));
+    addGate(g, z, move, { near: i > 0 }); last = move;
+  }
+  for (const row of g.rows.slice(first)) row.trial = true;
+  g.lastMove = last;
+  z += metres(g, z, TUNING.boneWait);
+  g.free = pick(g, [0, 1, 2].filter((l) => Math.abs(l - g.free) === 1));
+  put(g, z, { type: 'bone', look: 'bone', lanes: [g.free], from });
+  g.nextBone = z + (TUNING.boneEvery[0] + (TUNING.boneEvery[1] - TUNING.boneEvery[0]) * nextRandom(g)) * (1 + TUNING.boneRarer * g.bones++);
+  g.nextRowAt = z + metres(g, z, Math.max(along(g, g.spec.react, z) * (1 + 0.3 * nextRandom(g)), TUNING.jumpLink));
+}
+
 /** Adds the next group: sometimes a pull first, then one obstacle or a chain of them. */
 function addGroup(g) {
   let z = g.nextRowAt, trap = false;
+  if (z >= g.nextBone && z >= g.surgeEnd && g.hp < MAX_HP) return addTrial(g); // only while there is something to heal
   if (g.sinceYank >= Math.round(along(g, TUNING.yankEvery, z)) && nextRandom(g) < along(g, TUNING.yankChance, z)) {
     g.sinceYank = 0;
     const roll = nextRandom(g), kind = roll < 0.36 ? 'pull' : roll < 0.6 ? 'feint' : roll < 0.8 ? 'double' : 'surge';
@@ -134,7 +161,9 @@ function addGroup(g) {
   g.nextRowAt = z + metres(g, z, Math.max(along(g, g.spec.react, z) * (1 + 0.3 * nextRandom(g)), TUNING.jumpLink));
 }
 
-function takeHit(g) {
+function takeHit(g, row) {
+  const bone = row.trial && g.rows.find((r) => r.type === 'bone' && !r.passed);
+  if (bone) { bone.passed = bone.gone = true; g.events.push('boneLost'); }
   g.hp -= 1;
   g.safe = TUNING.safeTime;
   g.speed *= TUNING.hitSlow;
@@ -198,9 +227,11 @@ function applyInput(g, input) {
   }
 }
 
+const blocks = (row) => row.type !== 'yank' && row.type !== 'bone';
+
 /** She runs straight at the next obstacle: that is where the smells are. At the edge of the path she can only pull inwards. */
 function pullSide(g, fallback) {
-  const next = g.rows.find((r) => !r.passed && r.type !== 'yank');
+  const next = g.rows.find((r) => !r.passed && blocks(r));
   const sides = [fallback, -fallback].filter((d) => g.lane + d >= 0 && g.lane + d <= 2);
   return sides.find((d) => next && next.lanes.length < 3 && next.lanes.includes(g.lane + d)) ?? sides[0];
 }
@@ -257,14 +288,19 @@ function advance(g, dt) {
       }
       continue;
     }
-    if (g.dist > row.z + TUNING.halfDepth) { row.passed = true; continue; }
-    if (row.hit || g.safe > 0 || g.dist < row.z - TUNING.halfDepth) continue;
-    const touching = row.lanes.some((l) => Math.abs(g.x - LANES[l]) < TUNING.halfWidth);
+    const depth = row.depth ?? TUNING.halfDepth, touching = row.lanes.some((l) => Math.abs(g.x - LANES[l]) < TUNING.halfWidth);
+    if (row.type === 'bone' && !row.told && g.dist > row.from - g.speed * 1.4) { row.told = true; g.events.push('smell'); }
+    if (g.dist > row.z + depth) { row.passed = true; continue; }
+    if (row.type === 'bone') {
+      if (!touching || g.dist < row.z - depth) continue;
+      row.passed = row.gone = true; g.hp = Math.min(MAX_HP, g.hp + 1); g.events.push('bone'); continue;
+    }
+    if (row.hit || g.safe > 0 || g.dist < row.z - depth) continue;
     if (!touching) continue;
     if (row.type === 'low' && g.y > TUNING.clearHeight) continue;
     if (row.type === 'high' && g.duck > 0) continue;
     row.hit = true;
-    takeHit(g);
+    takeHit(g, row);
     if (g.phase === 'lost') return;
   }
   if (g.rows.length && g.rows[0].z < g.dist - 15) g.rows.shift();
@@ -289,19 +325,27 @@ export function openLane(row, from) {
 
 /** Everything waiting at the next obstacle's distance: closed lanes, lanes with something to jump, and whether to duck. */
 export function gateAhead(g, from = g.dist - TUNING.halfDepth) {
-  const first = g.rows.find((r) => r.type !== 'yank' && r.z > from);
+  const first = g.rows.find((r) => blocks(r) && r.z > from);
   if (!first) return null;
-  const at = g.rows.filter((r) => r.z === first.z && r.type !== 'yank'), lanes = (type) => at.filter((r) => r.type === type).flatMap((r) => r.lanes);
+  const at = g.rows.filter((r) => r.z === first.z && blocks(r)), lanes = (type) => at.filter((r) => r.type === type).flatMap((r) => r.lanes);
   return { id: first.id, z: first.z, lanes: lanes('solid'), low: lanes('low'), high: lanes('high').length > 0 };
 }
 
+/** The bone to go for, once nothing stands before it. */
+export function boneAhead(g) {
+  const bone = g.rows.find((r) => r.type === 'bone' && !r.passed);
+  return bone && !g.rows.some((r) => !r.passed && blocks(r) && r.z < bone.z) ? bone : null;
+}
+
 /** A careful player. Used by the tests and by the demo mode. */
-export function autopilot(g, { resist = true } = {}) {
+export function autopilot(g, { resist = true, bones = true } = {}) {
   if (g.phase !== 'chase') return {};
-  const gate = gateAhead(g), input = {};
+  const gate = gateAhead(g), bone = bones && boneAhead(g), input = {};
   const eta = gate ? (gate.z - g.dist) / g.speed : 9;
   if (g.yank) {
     if (resist) input[g.yank.dir > 0 ? 'left' : 'right'] = true;
+  } else if (bone) {
+    if (g.lane !== bone.lanes[0]) input[bone.lanes[0] < g.lane ? 'left' : 'right'] = true;
   } else if (gate && gate.lanes.includes(g.lane) && eta < 1.1) input[openLane(gate, g.lane) < g.lane ? 'left' : 'right'] = true;
   if (gate?.high) { if (eta < 0.22 && g.duck < 0.2) input.duck = true; }
   else if (gate?.low.includes(g.lane) && eta < 0.32 && g.y === 0) input.jump = true;

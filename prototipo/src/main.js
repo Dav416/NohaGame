@@ -173,6 +173,9 @@ function react(events) {
     if (e === 'spotted') call('¡Una ardilla!');
     else if (e === 'chase') { shake = 0.5; for (let i = 0; i < 10; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.6, 0.4, 1.6); }
     else if (e === 'hit') { sound.crash(); hearts(); gnome.hit(); shake = 1; world.burst(game.x, 0.4, -game.dist - 0.3); $('hurt').animate([{ opacity: 0.9 }, { opacity: 0 }], 500); navigator.vibrate?.(60); }
+    else if (e === 'smell') call('¡Huele un hueso!');
+    else if (e === 'bone') { hearts(); sound.treat(); call('¡Medio corazón!'); $('hearts').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 600); navigator.vibrate?.(40); for (let i = 0; i < 12; i++) world.puff(game.x + (Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 0.6, -game.dist - 0.4, 0.3, 1.8); }
+    else if (e === 'boneLost') call('¡Adiós, hueso!');
     else if (e === 'land') { for (let i = 0; i < 6; i++) world.puff(game.x, 0.05, -game.dist, 0.3, 1.1); }
     else if ((e === 'pull' || e === 'feint') && game.yank) { sound.pull(game.yank.dir); if (e === 'feint') { shake = 0.3; call('¡Te engañó!'); } const d = game.yank.dir; $('tug').className = d > 0 ? 'on' : 'on left'; $('tug').style.setProperty('--d', `${d * 16}px`); }
     else if (e === 'feint') $('tug').className = '';

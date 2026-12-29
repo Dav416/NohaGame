@@ -139,7 +139,7 @@ export class World {
   /** Draws one of everything once, so nothing has to be prepared in the middle of a run. It only counts if the camera sees it, and in the menu it looks backwards. */
   warmUp(camera, draw) {
     const at = camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(6).add(camera.position), puff = this.puffs[0].s;
-    const all = ['log', 'branch', 'bench', 'rock', 'bin', 'tree'].map((look, i) => this.makeRow({ id: -1 - i, look, lanes: [1], z: 0 }));
+    const all = ['log', 'branch', 'bench', 'rock', 'bin', 'tree', 'pile', 'bone'].map((look, i) => this.makeRow({ id: -1 - i, look, lanes: [1], z: 0, depth: 1 }));
     for (const o of [...all, this.squirrel, this.flag, this.confetti, puff]) o.position.set(at.x, 0, at.z);
     puff.position.y = at.y; puff.visible = this.squirrel.visible = this.flag.visible = this.confetti.visible = true;
     const park = [...this.trees.all, ...this.grass.all, ...this.lush.all].flat(); for (const m of park) { m.visible = true; m.frustumCulled = false; }
@@ -195,6 +195,9 @@ export class World {
   makeRow(row) {
     const { assets: a, mat: m, mesh } = this, g = new THREE.Group(), G = (n) => a.geometry(n);
     if (row.look === 'log') g.add(mesh(G('log'), m.bark));
+    else if (row.look === 'pile') { // logs side by side for as long as the jump has to be
+      const n = Math.max(3, Math.round((row.depth * 2) / 0.62)); for (let i = 0; i < n; i++) { const o = mesh(G('log'), m.bark); o.position.z = (i / (n - 1) - 0.5) * 2 * row.depth; o.position.x = 0.12 * (rnd(i, row.id) - 0.5); o.rotation.y = i % 2 ? Math.PI : 0; g.add(o); }
+    } else if (row.look === 'bone') { const b = this.bone(); b.position.x = LANES[row.lanes[0]]; g.add(b); }
     else if (row.look === 'branch') { const l = mesh(G('branchLeaves'), m.leaves); l.customDepthMaterial = this.leafDepth(); g.add(mesh(G('branch'), m.bark), l); if (row.id % 2) g.scale.x = -1; }
     else for (const lane of row.lanes) {
       const o = new THREE.Group(); o.position.x = LANES[lane]; g.add(o);
@@ -205,6 +208,14 @@ export class World {
     }
     g.position.z = -row.z; this.scene.add(toActors(g));
     return g;
+  }
+
+  /** The prize: a big bone that swings in the air, with a golden glow behind. */
+  bone() {
+    const k = (this.prize ??= { stick: new THREE.CylinderGeometry(0.085, 0.085, 0.7, 14).rotateZ(Math.PI / 2), end: new THREE.SphereGeometry(0.13, 16, 12), ivory: new THREE.MeshStandardMaterial({ color: new THREE.Color(0.52, 0.41, 0.26), roughness: 0.6, emissive: new THREE.Color(0.10, 0.07, 0.03) }), glow: new THREE.SpriteMaterial({ map: this.soft([[0, 0.8], [0.35, 0.35], [1, 0]]), color: new THREE.Color(1, 0.42, 0.03), depthWrite: false, opacity: 0.95 }) });
+    const g = new THREE.Group(), turn = new THREE.Group(), halo = new THREE.Sprite(k.glow); turn.add(this.mesh(k.stick, k.ivory)); turn.rotation.z = 0.35;
+    for (const x of [-1, 1]) for (const y of [-1, 1]) { const o = this.mesh(k.end, k.ivory); o.position.set(x * 0.37, y * 0.1, 0); turn.add(o); }
+    halo.scale.setScalar(2.8); halo.position.z = -0.55; g.add(halo, turn); g.position.y = 1.2; g.scale.setScalar(1.35); return g;
   }
 
   /** The flag of the record: a red and gold banner hung over the path, with Noha's coin in the middle. */
@@ -274,7 +285,7 @@ export class World {
     this.far.position.z = z;
     this.scenery(g.dist);
     const live = new Set();
-    for (const row of g.rows) { if (row.type === 'yank' || row.z < g.dist - 1.4 || row.z > g.dist + 95) continue; live.add(row.id); if (!this.rows.has(row.id)) this.rows.set(row.id, this.makeRow(row)); }
+    for (const row of g.rows) { if (row.type === 'yank' || row.gone || row.z < g.dist - 1.4 || row.z > g.dist + 95) continue; live.add(row.id); if (!this.rows.has(row.id)) this.rows.set(row.id, this.makeRow(row)); if (row.look === 'bone') { const [b] = this.rows.get(row.id).children; b.position.y = 1.2 + 0.09 * Math.sin((this.time || 0) * 4); b.children[1].rotation.y = 0.75 * Math.sin((this.time || 0) * 2.8); } }
     for (const [id, o] of this.rows) if (!live.has(id)) { this.scene.remove(o); this.rows.delete(id); }
     this.blow(z, (this.time = (this.time || 0) + dt)); this.wave(g.dist, this.time); this.rain(dt);
     // The shadow map moves in whole texels, so shadow edges do not crawl

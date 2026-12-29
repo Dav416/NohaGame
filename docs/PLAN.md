@@ -2,14 +2,14 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
-**Ahora:** la etapa 1 está terminada. **Sigue:** la etapa 2, los huesos.
+**Ahora:** la etapa 2, los huesos, está lista para probarla. **Sigue:** la etapa 3, los peligros nuevos.
 
 ## Etapas
 
 | Etapa | Qué trae | Estado |
 |---|---|---|
 | 1. Paseo infinito | Modos libre y competitivo, récord con estandarte, celebración y salida desde la pausa | Terminada |
-| 2. Huesos | Un premio que recupera medio corazón | Pendiente |
+| 2. Huesos | Un premio que recupera medio corazón | En prueba |
 | 3. Peligros nuevos | Árboles que se caen y conejos que se atraviesan | Pendiente |
 | 4. Puntuaciones | Base de datos y tabla con los tres primeros lugares | Pendiente; falta elegir dónde guardar los datos |
 | 5. Paisajes | Preparar el juego para cambiar de apariencia según los metros | Pendiente; los paisajes se definen después |
@@ -30,10 +30,11 @@ Las puntuaciones van después de los huesos y los peligros porque estos cambian 
 
 ### 2. Huesos
 
-- [ ] Solo en competitivo.
-- [ ] Recuperan medio corazón.
-- [ ] Aparecen como premio al superar un súper obstáculo o varios seguidos, y luego hay que atraparlos.
-- [ ] Llegan después de bastantes metros y de forma esporádica.
+- [x] Solo en competitivo.
+- [x] Recuperan medio corazón.
+- [x] Aparecen como premio al superar un súper obstáculo o varios seguidos, y luego hay que atraparlos.
+- [x] Llegan después de 700 m, solo cuando falta vida, y cada uno hace más raro al siguiente.
+- [ ] Probados y aprobados jugando.
 
 ### 3. Peligros nuevos
 
@@ -65,3 +66,4 @@ Las puntuaciones van después de los huesos y los peligros porque estos cambian 
 | Etapa | Rama |
 |---|---|
 | 1 | `feat/endless` |
+| 2 | `feat/bones` |

@@ -63,7 +63,7 @@ try {
   console.log('INFO bark ' + (20 * Math.log10(power(bark.x, 0.5, 0.7))).toFixed(1) + ' dB');
   const busy = { speed: 14, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } };
   const chase = (change) => hear({ ...busy, dog: { ...busy.dog }, gnome: { phase: 0, air: 0, low: 0, fallen: 0 } }, change), plain = await small(await chase());
-  for (const [name, play] of [['her pull', (s) => s.pull(1)], ['his crash', (s) => s.crash()], ['the fanfare', (s) => s.cheer()]]) {
+  for (const [name, play] of [['her pull', (s) => s.pull(1)], ['his crash', (s) => s.crash()], ['the fanfare', (s) => s.cheer()], ['the bone', (s) => s.treat()]]) {
     const r = await small(await chase((s, _, i) => { if (i === 60) play(s); }));
     check(`a small speaker plays ${name} over the chase`, power(r, 1, 1.25) > power(plain, 1, 1.25) * 2.5, `${db(power(r, 1, 1.25))} over ${db(power(plain, 1, 1.25))}`);
   }
