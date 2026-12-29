@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { breath, passed, windAt } from '../src/sound.js';
+import { breath, passed, tune, windAt } from '../src/sound.js';
 
 test('a foot lands once every time the stride goes past its moment', () => {
   assert.equal(passed(0.2, 0.3, 0.25), true);
@@ -36,4 +36,18 @@ test('she pants when she runs and more when she is tired', () => {
   assert.equal(breath({ gallop: 0, tired: 0 }), 0);
   assert.ok(breath({ gallop: 1, tired: 0 }) > 0);
   assert.ok(breath({ gallop: 0, tired: 1 }) > breath({ gallop: 1, tired: 0 }));
+});
+
+test('the music always stays in its key and starts over without a seam', () => {
+  const key = [0, 2, 4, 5, 7, 9, 11], loop = 128;
+  for (let i = 0; i < loop; i++) {
+    for (const { note } of tune(i)) assert.ok(key.includes(((note % 12) + 12) % 12), `step ${i}: ${note}`);
+    assert.deepEqual(tune(i), tune(i + loop));
+  }
+});
+
+test('the music leaves room: the melody rests half of the time', () => {
+  const sings = (from) => Array.from({ length: 64 }, (_, i) => tune(from + i)).flat().filter((n) => n.part === 'melody').length;
+  assert.ok(sings(0) > 10);
+  assert.equal(sings(64), 0);
 });

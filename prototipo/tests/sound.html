@@ -6,12 +6,12 @@ let bad = 0; const check = (name, ok, info = '') => { if (!ok) bad++; console.lo
 /** Two seconds of play. change(sound, state, t) runs 60 times a second. */
 async function hear(state, change = () => {}) {
   const ctx = new OfflineAudioContext(2, 48000 * 2, 48000), sound = new Sound(() => ctx); Object.defineProperty(ctx, 'state', { value: 'running' }); ctx.resume = () => Promise.resolve(); // start() must not touch the clock of the test
-  const s = { speed: 0, tired: 0, gnome: { phase: 0, air: 0, low: 0, fallen: 0 }, dog: { phase: 0, t: 0, air: 0, gallop: 0 }, ...state }; sound.start();
+  const s = { speed: 0, tired: 0, gnome: { phase: 0, air: 0, low: 0, fallen: 0 }, dog: { phase: 0, t: 0, air: 0, gallop: 0 }, ...state }; sound.music = !!s.music; sound.start();
   const stop = OfflineAudioContext.prototype.suspend.bind(ctx), go = OfflineAudioContext.prototype.resume.bind(ctx);
   for (let i = 0; i < 119; i++) stop(i / 60).then(() => { if (s.steps) { s.gnome.phase = (s.gnome.phase + 3 / 60) % 1; s.dog.phase = (s.dog.phase + 2.5 / 60) % 1; } s.dog.t += 1 / 60; change(sound, s, i); sound.frame(s); go(); });
   const b = await ctx.startRendering(), x = b.getChannelData(0), y = b.getChannelData(1); let peak = 0, sum = 0, left = 0, right = 0;
   for (let i = 0; i < x.length; i++) { peak = Math.max(peak, Math.abs(x[i]), Math.abs(y[i])); if (i > 48000) sum += x[i] ** 2; left += x[i] ** 2; right += y[i] ** 2; }
-  return { x, peak, rms: Math.sqrt(sum / 48000), left, right };
+  return { x, mono: x.map((v, i) => (v + y[i]) / 2), peak, rms: Math.sqrt(sum / 48000), left, right };
 }
 /** The note of a stretch of sound, in hertz, or with `sure` how clear that note is, from 0 to 1. */
 function note(x, from, length = 0.06, sure = false) {
@@ -21,7 +21,7 @@ function note(x, from, length = 0.06, sure = false) {
 }
 /** What is left on a small speaker, which hardly plays anything below 500 Hz. */
 async function small(r) {
-  const ctx = new OfflineAudioContext(1, r.x.length, 48000), s = ctx.createBufferSource(), b = ctx.createBuffer(1, r.x.length, 48000); b.copyToChannel(r.x, 0); s.buffer = b;
+  const ctx = new OfflineAudioContext(1, r.x.length, 48000), s = ctx.createBufferSource(), b = ctx.createBuffer(1, r.x.length, 48000); b.copyToChannel(r.mono, 0); s.buffer = b;
   let last = s; for (let i = 0; i < 2; i++) { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 500; last = last.connect(f); }
   last.connect(ctx.destination); s.start(); return (await ctx.startRendering()).getChannelData(0);
 }
@@ -37,8 +37,9 @@ try {
   check('her paws are heard over the fastest wind', paws.peak > top.peak * 1.3, `${db(paws.peak)} over ${db(top.peak)}`);
   const steps = await hear({ steps: true }), pant = await hear({ tired: 1 });
   check('steps are heard', steps.peak > 0.02, db(steps.peak)); check('panting is heard', pant.peak > 0.02, db(pant.peak));
-  const right = await hear({}, (s, _, i) => { if (i === 30) s.tug(1); }), left = await hear({}, (s, _, i) => { if (i === 30) s.tug(-1); }), warn = await hear({}, (s, _, i) => { if (i === 30) s.tug(1, 0.4); });
-  check('the tug comes from its side', right.right > right.left * 1.5 && left.left > left.right * 1.5); check('being thrown is louder than the warning', right.peak > warn.peak * 1.3, `${db(right.peak)} ${db(warn.peak)}`);
+  const right = await hear({}, (s, _, i) => { if (i === 30) s.tug(1); }), left = await hear({}, (s, _, i) => { if (i === 30) s.tug(-1); }), warn = await hear({}, (s, _, i) => { if (i === 30) s.pull(1); });
+  check('the tug comes from its side', right.right > right.left * 1.5 && left.left > left.right * 1.5); const thrown = power(right.mono, 0.5, 0.75), warned = power(warn.mono, 0.5, 0.75);
+  check('being thrown is louder than the warning', thrown > warned * 1.3 && right.peak > warn.peak, `${db(thrown)} ${db(warned)}, peaks ${db(right.peak)} ${db(warn.peak)}`);
   const all = await hear({ speed: 24, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } }, (s, _, i) => { if (i % 30 === 15) s.tug(1); });
   const run = await hear({ speed: 24, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } });
   check('everything at once does not break up', all.peak < 0.99, db(all.peak)); check('the tug stands out at full speed', all.peak > run.peak * 1.3, `${db(all.peak)} over ${db(run.peak)}`);
@@ -49,21 +50,24 @@ try {
   check('two barks are two, with a gap', loud(two, 0.5, 0.7) > 0.2 && loud(two, 0.74, 0.77) < 0.1 && loud(two, 0.79, 0.98) > 0.2, [loud(two, 0.5, 0.7), loud(two, 0.74, 0.77), loud(two, 0.79, 0.98)].map(db).join(' '));
   const chased = await hear({ speed: 24, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } }, (s, _, i) => { if (i === 60) { s.bark(0, 2); s.tug(1); } });
   check('barks stand out at full speed without breaking up', loud(chased, 1, 1.2) > run.peak * 2 && chased.peak < 0.99, `${db(chased.peak)} over ${db(run.peak)}`);
-  // How loud every 20 ms are: air that comes and goes is even, a puff is a spike
+  // How loud every 20 ms are: a puff is a spike. The real dog measures up to 2.5, and sharp puffs 4.8
   const beats = (x) => Array.from({ length: 50 }, (_, k) => { let s = 0; for (let i = 0; i < 960; i++) s += x[24000 + k * 960 + i] ** 2; return Math.sqrt(s / 960); });
   const air = beats(pant.x), crest = Math.max(...air) / (air.reduce((a, b) => a + b) / air.length);
-  check('panting is air that comes and goes, not puffs', crest < 2.4, crest.toFixed(1));
+  check('panting is air that comes and goes, not puffs', crest < 3, crest.toFixed(1));
   const sung = [0.6, 0.88, 1.16, 1.44, 1.7].map((t) => note(pant.x, t, 0.05, true)).sort()[2];
   check('it is breath, with no buzz or whistle in it', sung < 0.45, sung.toFixed(2));
   check('and it stays below her paws', pant.peak < 0.25, db(pant.peak));
   console.log('INFO bark ' + (20 * Math.log10(power(bark.x, 0.5, 0.7))).toFixed(1) + ' dB');
-  const jumped = await hear({}, (s, _, i) => { if (i === 30) s.boing?.(); }), notes = [0.52, 0.58, 0.64, 0.7, 0.76].map((t) => note(jumped.x, t, 0.04));
-  check('the jump goes boing: up, and wobbling', jumped.peak > 0.2 && notes[1] > notes[0] * 1.15 && Math.max(...notes) < 600, `${db(jumped.peak)}, ${notes.map((v) => v.toFixed(0)).join(' ')} Hz`);
-  const early = power(jumped.x, 0.51, 0.58), later = power(jumped.x, 0.76, 0.86);
-  check('the "oing" lasts, it is not only the first knock', later > early * 0.3, `${db(early)} then ${db(later)}`);
-  const busy = { speed: 14, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } }, jumpAir = { phase: 0, air: 1, low: 0, fallen: 0 };
-  const hop = await small(await hear({ ...busy, dog: { ...busy.dog }, gnome: { ...jumpAir } }, (s, _, i) => { if (i === 60) s.boing(); })), noHop = await small(await hear({ ...busy, dog: { ...busy.dog }, gnome: { ...jumpAir } }));
-  check('a small speaker plays the boing over the chase', power(hop, 1, 1.35) > power(noHop, 1, 1.35) * 4, `${db(power(hop, 1, 1.35))} over ${db(power(noHop, 1, 1.35))}`);
+  const busy = { speed: 14, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } };
+  const chase = (change) => hear({ ...busy, dog: { ...busy.dog }, gnome: { phase: 0, air: 0, low: 0, fallen: 0 } }, change), plain = await small(await chase());
+  for (const [name, play] of [['her pull', (s) => s.pull(1)], ['his crash', (s) => s.crash()]]) {
+    const r = await small(await chase((s, _, i) => { if (i === 60) play(s); }));
+    check(`a small speaker plays ${name} over the chase`, power(r, 1, 1.25) > power(plain, 1, 1.25) * 2.5, `${db(power(r, 1, 1.25))} over ${db(power(plain, 1, 1.25))}`);
+  }
+  const song = await hear({ music: true }), quiet = power(song.x, 0.5, 2);
+  check('the music plays, in the background', quiet > 0.008 && quiet < 0.05, db(quiet));
+  const full = await hear({ ...busy, speed: 24, music: true, dog: { ...busy.dog }, gnome: { phase: 0, air: 0, low: 0, fallen: 0 } }, (s, _, i) => { if (i === 40) s.pull(-1); if (i === 60) { s.tug(1); s.crash(); s.bark(0, 2); } });
+  check('all of it with music does not break up', full.peak < 0.99, db(full.peak));
   const still2 = { phase: 0, t: 0, air: 1, gallop: 0 }, boots = await small(await hear({ speed: 14, steps: true, dog: { ...still2 } })), breeze = await small(await hear({ speed: 14, dog: { ...still2 } })), top2 = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
   check('a small speaker plays his boots over the wind', top2(boots) > top2(breeze) * 4, `${db(top2(boots))} over ${db(top2(breeze))}`);
   const mute = await hear({ speed: 24, steps: true }, (s) => { s.on = false; }); check('switched off nothing new plays', mute.peak < 0.001, db(mute.peak));
@@ -77,9 +81,9 @@ try {
   const $ = (id) => f.contentDocument.getElementById(id), n = f.contentWindow.noha;
   check('no audio before the first tap', n.sound.ctx === null);
   $('go').click(); await until(() => n.sound.ctx?.state === 'running'); check('it starts with the button', true);
-  let boings = 0; const boing = n.sound.boing; n.sound.boing = function () { if (this.live) boings++; return boing?.call(this); };
-  await until(() => n.game.phase === 'chase'); // there is no jumping during the calm walk
-  f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { code: 'ArrowUp' })); await until(() => n.game.y > 0 || n.game.phase === 'lost'); await wait(100); check('one jump, one boing', boings === 1, String(boings));
+  const heard = { pull: 0, crash: 0 }; for (const k in heard) { const play = n.sound[k]; n.sound[k] = function (...a) { if (this.live) heard[k]++; return play?.apply(this, a); }; }
+  const hp = n.game.hp; await until(() => heard.crash && heard.pull || n.game.phase === 'lost' || n.game.phase === 'won');
+  check('every crash is heard', heard.crash > 0 && heard.crash === hp - n.game.hp, `${heard.crash} for ${hp - n.game.hp}`); check('her pulls are heard', heard.pull > 0, String(heard.pull));
   $('pause').click(); await until(() => n.sound.ctx.state === 'suspended'); check('the pause silences it', true);
   $('go').click(); await until(() => n.sound.ctx.state === 'running'); check('and it comes back', true);
   $('sound').click(); await until(() => n.sound.ctx.state === 'suspended'); check('the switch silences it', !n.sound.on);

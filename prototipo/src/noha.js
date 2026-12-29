@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PANTS } from './pant.js';
 import { buildRig, skinned } from './assets.js';
 
 const TAU = Math.PI * 2;
@@ -84,7 +85,7 @@ export class Noha {
 
     // The spine bends and stretches with every stride; that is where the power reads.
     const flex = Math.sin(f) * g * (1 - this.air), bob = Math.sin(f + 2.1);
-    const pant = Math.sin(this.t * TAU * 3.6) * s.tired;
+    const pant = Math.sin(this.t * TAU * PANTS) * s.tired;
     const pitch = this.air * (this.vy * 0.075);
     this.lean = damp(this.lean, THREE.MathUtils.clamp(s.dx * 0.055, -0.4, 0.4), 9, dt);
     b.hips.position.y = b.hips.userData.rest.y - 0.035 * g + 0.055 * bob * g + 0.012 * Math.sin(f * 2) * (1 - g) * move + pant * 0.004;
@@ -95,7 +96,7 @@ export class Noha {
     const reach = -0.30 * g; // neck stretched towards the prey
     set('neck', 0.20 * flex + reach - 0.08 * s.tired + 0.05 * Math.sin(f * 2) * (1 - g) * move, -this.look * 0.5 - this.lean * 0.3, 0);
     set('head', 0.10 * flex - reach * 0.75 - pitch * 0.6 + pant * 0.035 - 0.02 - 0.10 * s.tired, -this.look * 0.6, this.look * 0.12 + 0.07 * Math.sin(this.t * 0.9) * s.tired);
-    set('jaw', -(0.10 + 0.16 * g + (0.26 + 0.07 * Math.sin(this.t * TAU * 3.6)) * s.tired));
+    set('jaw', -(0.10 + 0.16 * g + (0.26 + 0.07 * Math.sin(this.t * TAU * PANTS)) * s.tired));
     const wag = Math.sin(this.t * (s.tired ? 11 : 15));
     set('tail1', 0.25 * g + 0.12 * flex, wag * lerp(0.28, 0.12, g) * (1 + s.tired), 0);
     set('tail2', 0.15 * flex, wag * 0.3, 0);
@@ -117,7 +118,7 @@ export class Noha {
     acc = THREE.MathUtils.clamp(acc, -45, 45);
     const n = Math.max(1, Math.ceil(dt / 0.006)), h = dt / n, wind = Math.min(1, s.speed / 12);
     // The tongue flaps with the head, trails to the side in turns, and pumps in and out while she pants
-    const pump = Math.sin(this.t * TAU * 3.6) * s.tired, { swing, sway } = this.tongue;
+    const pump = Math.sin(this.t * TAU * PANTS) * s.tired, { swing, sway } = this.tongue;
     for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) {
       swing[j].step(h, -acc * [2.2, 2.8][j], -0.22 * wind + 0.10 * pump);
       sway[j].step(h, -s.dx * [7, 9][j] + Math.sin(this.t * 13 + j) * 5 * wind, 0.10 * Math.sin(this.t * 2.3) * s.tired);
