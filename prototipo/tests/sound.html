@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>Sound levels</title>
+<!-- Renders the sounds without playing them and measures what comes out. Results go to the console. -->
+<script type="module">
+import { Sound } from '../src/sound.js';
+let bad = 0; const check = (name, ok, info = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${info}`); };
+/** Two seconds of play. change(sound, state, t) runs 60 times a second. */
+async function hear(state, change = () => {}) {
+  const ctx = new OfflineAudioContext(2, 48000 * 2, 48000), sound = new Sound(() => ctx); Object.defineProperty(ctx, 'state', { value: 'running' }); ctx.resume = () => Promise.resolve(); // start() must not touch the clock of the test
+  const s = { speed: 0, tired: 0, gnome: { phase: 0, air: 0, low: 0, fallen: 0 }, dog: { phase: 0, t: 0, air: 0, gallop: 0 }, ...state }; sound.start();
+  const stop = OfflineAudioContext.prototype.suspend.bind(ctx), go = OfflineAudioContext.prototype.resume.bind(ctx);
+  for (let i = 0; i < 119; i++) stop(i / 60).then(() => { if (s.steps) { s.gnome.phase = (s.gnome.phase + 3 / 60) % 1; s.dog.phase = (s.dog.phase + 2.5 / 60) % 1; } s.dog.t += 1 / 60; change(sound, s, i); sound.frame(s); go(); });
+  const b = await ctx.startRendering(), x = b.getChannelData(0), y = b.getChannelData(1); let peak = 0, sum = 0, left = 0, right = 0;
+  for (let i = 0; i < x.length; i++) { peak = Math.max(peak, Math.abs(x[i]), Math.abs(y[i])); if (i > 48000) sum += x[i] ** 2; left += x[i] ** 2; right += y[i] ** 2; }
+  return { peak, rms: Math.sqrt(sum / 48000), left, right };
+}
+const db = (v) => (20 * Math.log10(v + 1e-9)).toFixed(0) + ' dB';
+try {
+  const still = await hear({}), slow = await hear({ speed: 6 }), fast = await hear({ speed: 14 }), top = await hear({ speed: 24 });
+  check('silence standing still', still.peak < 0.001, db(still.peak));
+  check('wind grows', slow.rms < fast.rms && fast.rms < top.rms, [slow, fast, top].map((r) => db(r.rms)).join(' < '));
+  const steps = await hear({ steps: true }), pant = await hear({ tired: 1 });
+  check('steps are heard', steps.peak > 0.02, db(steps.peak)); check('panting is heard', pant.peak > 0.02, db(pant.peak));
+  const right = await hear({}, (s, _, i) => { if (i === 30) s.tug(1); }), left = await hear({}, (s, _, i) => { if (i === 30) s.tug(-1); }), warn = await hear({}, (s, _, i) => { if (i === 30) s.tug(1, 0.4); });
+  check('the tug comes from its side', right.right > right.left * 1.5 && left.left > left.right * 1.5); check('being thrown is louder than the warning', right.peak > warn.peak * 1.3, `${db(right.peak)} ${db(warn.peak)}`);
+  const all = await hear({ speed: 24, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } }, (s, _, i) => { if (i % 30 === 15) s.tug(1); });
+  const run = await hear({ speed: 24, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } });
+  check('everything at once does not break up', all.peak < 0.99, db(all.peak)); check('the tug stands out at full speed', all.peak > run.peak * 1.3, `${db(all.peak)} over ${db(run.peak)}`);
+  const mute = await hear({ speed: 24, steps: true }, (s) => { s.on = false; }); check('switched off nothing new plays', mute.peak < 0.001, db(mute.peak));
+} catch (e) { bad++; console.log('FAIL ' + e.stack); }
+
+// In the real page: silent until the first tap, then alive, and it stops with the pause
+const f = document.createElement('iframe'); f.style = 'width:800px;height:500px'; f.src = '../index.html?seed=5&fixed=0.5'; document.body.append(f);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), until = async (ok) => { for (let i = 0; i < 1500 && !ok(); i++) await wait(20); if (!ok()) throw new Error('waited too long for ' + ok); };
+try {
+  await until(() => f.contentWindow.noha && !f.contentDocument.getElementById('go').hidden);
+  const $ = (id) => f.contentDocument.getElementById(id), n = f.contentWindow.noha;
+  check('no audio before the first tap', n.sound.ctx === null);
+  $('go').click(); await until(() => n.sound.ctx?.state === 'running'); check('it starts with the button', true);
+  $('pause').click(); await until(() => n.sound.ctx.state === 'suspended'); check('the pause silences it', true);
+  $('go').click(); await until(() => n.sound.ctx.state === 'running'); check('and it comes back', true);
+  $('sound').click(); await until(() => n.sound.ctx.state === 'suspended'); check('the switch silences it', !n.sound.on);
+  $('sound').click(); await until(() => n.sound.ctx.state === 'running'); check('and back', n.sound.on);
+} catch (e) { bad++; console.log('FAIL ' + e.stack); }
+console.log(bad ? `RESULT ${bad} failed` : 'RESULT all passed');
+</script>

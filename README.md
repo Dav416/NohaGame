@@ -21,6 +21,7 @@ Abre <http://localhost:8123/>. Con doble clic en `index.html` no funciona.
 | Saltar | Flecha arriba, W o espacio | Deslizar hacia arriba |
 | Agacharse | Flecha abajo o S | Deslizar hacia abajo |
 | Pausa | P o Esc | Botón de pausa |
+| Activar o quitar el sonido | M | Casilla **Sonido** en el menú o en la pausa |
 
 - En el celular puedes encadenar movimientos sin levantar el dedo y usar los dos pulgares.
 - Tienes 3 corazones y cada golpe quita medio.
@@ -57,6 +58,7 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 |---|---|
 | `src/rules.js` | Reglas, niveles y dificultad (`LEVELS` y `TUNING`), sin gráficos |
 | `src/swipes.js` | Convierte los gestos de los dedos en acciones, sin gráficos |
+| `src/sound.js` | Pasos, jadeo, viento y tirones, hechos con código, sin archivos de audio |
 | `src/noha.js`, `src/gnome.js` | Movimiento de los personajes |
 | `src/world.js`, `src/materials.js` | Paisaje, luz y superficies |
 | `src/park.js` | Arma el parque en tramos que se repiten cada 160 m y calcula sus sombras una sola vez, al cargar |
@@ -68,7 +70,7 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
 
 ```bash
-npm test                     # pruebas de las reglas, los gestos y la calidad
+npm test                     # pruebas de las reglas, los gestos, la calidad y el sonido
 node tools/difficulty.mjs    # dificultad estimada por nivel
 ```
 
@@ -81,4 +83,4 @@ blender -b --factory-startup --python tools/noha.py -- tools/work
 node tools/bake.mjs models
 ```
 
-Con el servidor abierto, `tests/live.html` juega la página real, `tests/quality.html` prueba los tres niveles de calidad y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.
+Con el servidor abierto, `tests/live.html` juega la página real, `tests/quality.html` prueba los tres niveles de calidad, `tests/sound.html` mide el sonido y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.

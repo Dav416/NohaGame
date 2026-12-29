@@ -6,6 +6,7 @@ import { Stage, toActors, twoVersions } from './stage.js';
 import { Noha, damp } from './noha.js';
 import { Gnome } from './gnome.js';
 import { createSwipes } from './swipes.js';
+import { Sound } from './sound.js';
 import { PRESETS, Quality, choose, recommend } from './quality.js';
 import { createGame, step, autopilot, openLane, gateAhead, LANES, LEVELS, TUNING } from './rules.js';
 
@@ -60,6 +61,13 @@ async function calibrate() {
   quality = new Quality(step, PRESETS[preset].length); measuring = false; apply(PRESETS[preset][step]);
   $('quality').disabled = $('go').disabled = false; $('quality').querySelector(`[value=${preset}]`).checked = true;
 }
+// ---------- sound
+const sound = new Sound(), MUTED = 'noha-muted';
+try { sound.on = localStorage.getItem(MUTED) !== '1'; } catch { /* storage may be blocked: it starts with sound */ }
+$('sound').checked = sound.on;
+function setSound(on) { sound.toggle(on); $('sound').checked = on; try { on ? localStorage.removeItem(MUTED) : localStorage.setItem(MUTED, '1'); } catch { /* it lasts until the page is closed */ } }
+$('sound').onchange = (e) => setSound(e.target.checked);
+
 const SAVED = 'noha-quality';
 try { if (!preset && PRESETS[localStorage.getItem(SAVED)]) preset = localStorage.getItem(SAVED); } catch { /* storage may be blocked: it is measured again */ }
 $('quality').onchange = async (e) => {
@@ -90,14 +98,15 @@ function start() {
   $('hud').hidden = false; barWidth = $('bar').clientWidth; panel(null); hearts(); dress(); snap = true;
 }
 let snap = true;
-$('go').onclick = () => { if (mode === 'pause') { mode = 'play'; panel(null); return; } if (game?.phase === 'won') level = level < LEVELS.length ? level + 1 : 1; start(); };
-function pause() { if (mode === 'play' && game.phase !== 'won' && game.phase !== 'lost') { mode = 'pause'; swipes.clear(); panel('Pausa', `Nivel ${level} · ${Math.floor(game.dist)} m`, 'Seguir'); } }
+$('go').onclick = () => { sound.start(); if (mode === 'pause') { mode = 'play'; panel(null); return; } if (game?.phase === 'won') level = level < LEVELS.length ? level + 1 : 1; start(); };
+function pause() { if (mode === 'play' && game.phase !== 'won' && game.phase !== 'lost') { mode = 'pause'; sound.pause(true); swipes.clear(); panel('Pausa', `Nivel ${level} · ${Math.floor(game.dist)} m`, 'Seguir'); } }
 $('pause').onclick = pause;
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.pause(true); } else if (mode !== 'pause') sound.pause(false); });
 
 const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'duck', KeyS: 'duck' };
 addEventListener('keydown', (e) => {
   if (e.code === 'KeyP' || e.code === 'Escape') { mode === 'pause' ? $('go').click() : pause(); return; }
+  if (e.code === 'KeyM' && !e.repeat) { setSound(!sound.on); return; }
   if (mode !== 'play' || !KEYS[e.code]) return;
   e.preventDefault(); if (!e.repeat) press[KEYS[e.code]] = true;
 });
@@ -114,11 +123,11 @@ function react(events) {
     else if (e === 'chase') { shake = 0.5; for (let i = 0; i < 10; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.6, 0.4, 1.6); }
     else if (e === 'hit') { hearts(); gnome.hit(); shake = 1; world.burst(game.x, 0.4, -game.dist - 0.3); $('hurt').animate([{ opacity: 0.9 }, { opacity: 0 }], 500); navigator.vibrate?.(60); }
     else if (e === 'land') { for (let i = 0; i < 6; i++) world.puff(game.x, 0.05, -game.dist, 0.3, 1.1); }
-    else if ((e === 'pull' || e === 'feint') && game.yank) { if (e === 'feint') { shake = 0.3; call('¡Te engañó!'); } const d = game.yank.dir; $('tug').className = d > 0 ? 'on' : 'on left'; $('tug').style.setProperty('--d', `${d * 16}px`); }
+    else if ((e === 'pull' || e === 'feint') && game.yank) { if (e === 'pull') sound.tug(game.yank.dir, 0.4); if (e === 'feint') { shake = 0.3; call('¡Te engañó!'); } const d = game.yank.dir; $('tug').className = d > 0 ? 'on' : 'on left'; $('tug').style.setProperty('--d', `${d * 16}px`); }
     else if (e === 'feint') $('tug').className = '';
     else if (e === 'surge') { shake = 0.7; call('¡Acelera!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
     else if (e === 'gear') { kick = 1; shake = Math.max(shake, 0.5); call('¡Más rápido!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
-    else if (e === 'yank' || e === 'held') { $('tug').className = ''; if (e === 'yank') { const d = Math.sign(LANES[game.lane] - game.x) || 1; shake = 1; jolt = pullDir = d; dogDX += d * 6; gnome.tear(d); call('¡Tirón!'); navigator.vibrate?.(90); for (let i = 0; i < 14; i++) world.puff(game.x + (Math.random() - 0.5) * 0.5, 0.06, -game.dist, 0.4, 1.7); } else call('¡La frenaste!'); }
+    else if (e === 'yank' || e === 'held') { $('tug').className = ''; if (e === 'yank') { const d = Math.sign(LANES[game.lane] - game.x) || 1; shake = 1; sound.tug(d); jolt = pullDir = d; dogDX += d * 6; gnome.tear(d); call('¡Tirón!'); navigator.vibrate?.(90); for (let i = 0; i < 14; i++) world.puff(game.x + (Math.random() - 0.5) * 0.5, 0.06, -game.dist, 0.4, 1.7); } else call('¡La frenaste!'); }
     else if (e === 'won' || e === 'lost') { $('call').className = ''; $('tug').className = ''; dress(); endT = 0; coast = game.speed; }
   }
 }
@@ -161,6 +170,7 @@ function tick(dt) {
   gnome.update(dt, { speed: speed, x: game.x + (won ? (sitX - game.x) * Math.min(1, endT / 2.2) : 0), z: -dist, y: game.y, dx, ducking: game.duck > 0, pull: game.yank ? game.yank.dir : 0, dogX, lost: game.phase === 'lost', won: won && endT > 1.9 });
   world.update(dt, { dist, rows: game.rows }, [{ x: dogX, y: noha.y, z: -dist - lead }, { x: gnome.group.position.x, y: game.y, z: -dist }]);
   prey(dt, dist, over);
+  sound.frame({ speed, tired, gnome, dog: noha });
   world.drawLeash(gnome.hand, noha.ring, over || mode === 'menu' ? 0.26 : game.phase === 'walk' ? 0.16 : 0.015, clock);
 
   if (speed > 5 && (stepSide += dt * speed) > 2.6) { stepSide = 0; world.puff(dogX, 0.05, -dist - lead + 0.4, 0.26); if (game.y === 0) world.puff(game.x, 0.05, -dist, 0.24); }
@@ -233,7 +243,7 @@ function frame(now) {
     addEventListener('resize', resize); // before measuring: a phone may be turned meanwhile
     if (!fixed) await calibrate(); else { quality = new Quality(0, 1); if (preset) apply({ ...PRESETS[preset][0], scale: stage.scale }); }
     snap = true; tick(0.001);
-    window.noha = { get game() { return game; }, get mode() { return mode; }, tick, dog: noha, gnome, renderer, stage, world, render: (shadows = true) => stage.render(camera, shadows) };
+    window.noha = { get game() { return game; }, get mode() { return mode; }, tick, sound, dog: noha, gnome, renderer, stage, world, render: (shadows = true) => stage.render(camera, shadows) };
     if (query.has('at')) { // frozen frame for checking poses: ?demo&at=seconds
       const at = +query.get('at'); if (at > 0) { start(); if (query.has('dist')) game.dist = +query.get('dist'); }
       for (let t = 0; t < Math.max(at, 0.5); t += 1 / 60) { tick(1 / 60); if (mode === 'end') mode = 'play'; }

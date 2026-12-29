@@ -33,6 +33,8 @@ canvas{display:block;width:100%;height:100%}
 #quality input:checked+span{background:#fff6e6;color:#2b1d14}
 #quality input:focus-visible+span{outline:4px solid #fff;outline-offset:3px}
 #quality:disabled{opacity:.6}
+#audio{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:6px;font-size:16px;cursor:pointer}
+#audio input{width:22px;height:22px;margin:0;accent-color:#f0601c}
 #fps{position:fixed;left:10px;bottom:8px;font:600 12px ui-monospace,monospace;color:#fff;opacity:.75;text-shadow:0 1px 3px #000;pointer-events:none}
 @media (max-width:640px){#bar{top:calc(82px + env(safe-area-inset-top));width:70vw}}
 @media (prefers-reduced-motion:reduce){#call.on,#tug.on{animation:none;opacity:1}}
