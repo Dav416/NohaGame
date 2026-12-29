@@ -79,7 +79,7 @@ export function shade(s, park, from, live) {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPark;')
     .replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>\n#ifdef USE_SHADOWMAP\nvPark=worldPosition.xz+${FALL}*worldPosition.y;\n#endif`);
   const lights = THREE.ShaderChunk.lights_fragment_begin.replace(/getShadow\( directionalShadowMap\[ i \].*?vDirectionalShadowCoord\[ i \] \)/,
-    `parkShade()${live ? '*liveShade(directionalShadowMap[ i ],directionalLightShadow,vDirectionalShadowCoord[ i ].xyz)' : ''}`);
+    live ? 'liveShade(directionalShadowMap[ i ],directionalLightShadow,vDirectionalShadowCoord[ i ].xyz,parkShade())' : 'parkShade()');
   s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', lights).replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
     uniform sampler2D park;varying vec2 vPark;
     float parkShade(){
@@ -88,14 +88,14 @@ export function shade(s, park, from, live) {
     }
     #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
     #define AT(X,Y) texture2DCompare(m,at.xy+vec2(X,Y),at.z)
-    float liveShade(sampler2D m,DirectionalLightShadow l,vec3 at){
+    float liveShade(sampler2D m,DirectionalLightShadow l,vec3 at,float lit){
       at.z+=l.shadowBias;
-      if(at.x<0.||at.x>1.||at.y<0.||at.y>1.||at.z>1.)return 1.;
+      if(lit<.004||at.x<0.||at.x>1.||at.y<0.||at.y>1.||at.z>1.)return lit; // under a tree there is no light left to take away
       vec2 r=l.shadowRadius/l.shadowMapSize,h=r*.5;
       float s=AT(-r.x,-r.y)+AT(r.x,-r.y)+AT(-r.x,r.y)+AT(r.x,r.y)+AT(0.,0.);
-      if(s>4.5)return 1.;
+      if(s>4.5)return lit;
       if(s<.5)return 0.; // all agree: only the edge of a shadow needs the rest
-      return (s+AT(0.,-r.y)+AT(-r.x,0.)+AT(r.x,0.)+AT(0.,r.y)+AT(-h.x,-h.y)+AT(h.x,-h.y)+AT(-h.x,h.y)+AT(h.x,h.y))/13.;
+      return lit*(s+AT(0.,-r.y)+AT(-r.x,0.)+AT(r.x,0.)+AT(0.,r.y)+AT(-h.x,-h.y)+AT(h.x,-h.y)+AT(-h.x,h.y)+AT(h.x,h.y))/13.;
     }
     #endif`);
 }

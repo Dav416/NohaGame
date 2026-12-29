@@ -63,15 +63,14 @@ export class Stage {
   }
 
   render(camera, shadows = true) {
-    const { renderer, scene } = this, background = scene.background;
+    const { renderer, scene } = this;
     this.camera = camera; renderer.info.reset();
     this.uniforms.blur.value = this.speed;
     renderer.shadowMap.needsUpdate = shadows;
     camera.layers.set(0);
     renderer.setRenderTarget(this.target); renderer.clear(); renderer.render(scene, camera);
-    camera.layers.set(ACTORS); scene.background = null; renderer.shadowMap.needsUpdate = false;
+    camera.layers.set(ACTORS); renderer.shadowMap.needsUpdate = false;
     renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera);
-    scene.background = background;
     this.triangles = renderer.info.render.triangles; this.calls = renderer.info.render.calls;
   }
 }

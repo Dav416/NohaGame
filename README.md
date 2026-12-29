@@ -39,13 +39,16 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `src/swipes.js` | Convierte los gestos de los dedos en acciones, sin gráficos |
 | `src/noha.js`, `src/gnome.js` | Movimiento de los personajes |
 | `src/world.js`, `src/materials.js` | Paisaje, luz y superficies |
-| `src/stage.js` | Dibuja los personajes nítidos y adapta la resolución del paisaje |
+| `src/park.js` | Arma el parque en tramos que se repiten cada 160 m y calcula sus sombras una sola vez, al cargar |
+| `src/stage.js` | Dibuja el paisaje a su propia resolución y los personajes siempre nítidos |
+| `src/quality.js` | Elige la calidad al cargar y evita cambiarla en plena partida |
 | `tools/bake.mjs` | Genera `assets/` (requiere `npm install`) |
+| `tools/lod.mjs` | Crea las versiones livianas de los árboles lejanos; `bake.mjs` lo usa al terminar |
 | `tools/noha.py` | Hace crecer el pelaje de Noha en Blender 4.5 y lo pasa al modelo liviano |
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
 
 ```bash
-npm test                     # pruebas de las reglas
+npm test                     # pruebas de las reglas, los gestos y la calidad
 node tools/difficulty.mjs    # dificultad estimada por nivel
 ```
 

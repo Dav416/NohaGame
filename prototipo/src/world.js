@@ -16,7 +16,7 @@ export class World {
 
     // Far away: always centred on the player
     this.far = new THREE.Group(); scene.add(this.far);
-    scene.background = assets.tex.sky;
+    this.far.add(this.sky(assets.tex.sky));
     this.far.add(mesh(assets.geometry('valley'), mat.distant, false), mesh(assets.geometry('city'), mat.distant, false));
     for (const o of this.far.children) { o.receiveShadow = false; o.frustumCulled = false; }
     this.far.add(this.glow());
@@ -42,11 +42,22 @@ export class World {
 
     this.plant();
     this.roadside();
-    this.ground.children.forEach((m) => { m.renderOrder = 3; }); this.far.children.forEach((m) => { if (m.isMesh) m.renderOrder = 4; });
+    this.ground.children.forEach((m) => { m.renderOrder = 3; }); this.far.children.forEach((m) => { if (m.isMesh && !m.renderOrder) m.renderOrder = 4; });
     this.light();
     this.dust();
     this.squirrel = mesh(assets.geometry('squirrel'), mat.fur); this.squirrel.scale.setScalar(1.7); scene.add(toActors(this.squirrel));
     this.leash();
+  }
+
+  /** The sky goes last and only where nothing covers it. */
+  sky(map) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 1, 3, -1, 1, -1, 3, 1], 3));
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { map: { value: map } }, depthWrite: false, toneMapped: false,
+      vertexShader: 'varying vec3 d;void main(){vec4 p=inverse(projectionMatrix)*vec4(position.xy,1.,1.);d=(vec4(p.xyz/p.w,0.)*viewMatrix).xyz;gl_Position=vec4(position.xy,1.,1.);}',
+      fragmentShader: 'uniform sampler2D map;varying vec3 d;void main(){vec3 n=normalize(d);gl_FragColor=vec4(textureLod(map,vec2(atan(n.z,n.x)*.15915494+.5,asin(clamp(n.y,-1.,1.))*.31830989+.5),0.).rgb,1.);\n#include <colorspace_fragment>\n}',
+    }));
+    m.frustumCulled = false; m.renderOrder = 5; return m;
   }
 
   /** Trees and grass for the whole loop. Nothing here is worked out again during the run: stretches only move ahead once left behind. */

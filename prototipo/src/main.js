@@ -6,6 +6,7 @@ import { Stage, toActors } from './stage.js';
 import { Noha, damp } from './noha.js';
 import { Gnome } from './gnome.js';
 import { createSwipes } from './swipes.js';
+import { LADDER, Quality, choose } from './quality.js';
 import { createGame, step, autopilot, openLane, gateAhead, LANES, LEVELS, TUNING } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,25 +31,32 @@ let stage, mat, world, noha, gnome, game, mode = 'menu', level = +query.get('lev
 let dogX = 0, dogDX = 0, endT = 0, coast = 0, shake = 0, lastX = 0, clock = 0, stepSide = 0, press = {};
 const jumped = new Set(), camAt = new THREE.Vector3(), camTo = new THREE.Vector3(), face = new THREE.Vector3();
 
-// ---------- quality: only the scenery adapts; the characters always use every pixel of the screen
-const q = { warm: 0, tier: strong ? 2 : 0, trim: 1, sum: 0, n: 0, good: 0, max: 1 };
-function resize() { barWidth = $('bar').clientWidth; stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2) * q.trim); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+// ---------- quality: chosen while loading, see quality.js. The characters use every pixel of the screen until the last steps
+const BUDGET = 10; // ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
+const fixed = query.has('fixed') || query.has('at'); // for tests: the picture never adapts
+let quality = null, sharp = 1;
+function resize() { barWidth = $('bar').clientWidth; stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2) * sharp); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+function apply({ scale, detail, sharp: s }) { world.quality(detail); stage.scale = scale; if (s === sharp) stage.setScale(scale); else { sharp = s; resize(); } }
+/** Draws the view of a run for a moment and returns what a frame takes, waiting for the graphics card each time. */
+async function cost(ms) {
+  await new Promise(requestAnimationFrame);
+  const gl = renderer.getContext(), pixel = new Uint8Array(4), times = [], from = performance.now();
+  while (times.length < 6 || performance.now() - from < ms) { const t = performance.now(); stage.render(camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); times.push(performance.now() - t); }
+  times.splice(0, 2); return times.sort((x, y) => x - y)[times.length >> 1];
+}
+async function calibrate() {
+  const { fov } = camera; camera.fov = camera.aspect < 1 ? 78 : 60; camera.updateProjectionMatrix(); camera.position.set(0.2, 2, 3); camera.lookAt(0, 0.85, -3.4); camera.updateMatrixWorld(); stage.speed = 0.03;
+  await cost(250); // graphics cards idle slowly: wake it up first
+  const step = await choose((i) => { apply(LADDER[i]); return cost(150); }, BUDGET);
+  camera.fov = fov; camera.updateProjectionMatrix();
+  return new Quality(step);
+}
 function tune(ms) {
-  if ((q.warm += ms) < 2500) return; // the first frames compile shaders and say nothing about speed
-  q.sum += ms; q.n++;
-  if (q.sum < 1000) return;
-  const avg = q.sum / q.n; q.sum = q.n = 0;
-  $('fps').textContent = `${Math.round(1000 / avg)} fps · ${stage.triangles.toLocaleString('es')} tri · paisaje ${Math.round(stage.scale * 100)}% · N${q.tier}`;
+  if (!quality || mode !== 'play' || document.hidden) return;
+  const before = quality.seconds; if (quality.frame(ms) && !fixed) apply(LADDER[quality.step]);
+  if (quality.seconds === before) return;
+  $('fps').textContent = `${Math.round(1000 / quality.average)} fps · ${stage.triangles.toLocaleString('es')} tri · paisaje ${Math.round(stage.scale * 100)}% · N${fixed ? '-' : LADDER[quality.step].detail}`;
   if (query.has('log')) console.log('FPS ' + $('fps').textContent + ' ' + mode + ' ' + Math.floor(game.dist));
-  if (document.hidden || query.has('fixed')) return;
-  q.bad = avg > 18.5 ? (q.bad || 0) + 1 : 0;
-  if (q.bad === 1 && avg < 30) return; // a single slow second is a hiccup, not a slow computer
-  if (q.bad) {
-    if (q.raised) q.max = Math.max(0.5, stage.scale - 0.1); // that step up was too much: do not try it again
-    q.raised = false; q.good = 0;
-    if (stage.scale > 0.71) stage.setScale(stage.scale - 0.1); else if (q.tier > 0) world.quality(--q.tier); else if (stage.scale > 0.55) stage.setScale(stage.scale - 0.1);
-    else if (avg > 22 && q.trim > 0.8) { q.trim -= 0.1; resize(); } // last resort
-  } else if (avg < 17.2 && ++q.good > 4 && stage.scale + 0.09 < q.max) { q.good = 0; q.raised = true; stage.setScale(Math.min(1, stage.scale + 0.1)); }
 }
 
 // ---------- interface
@@ -61,6 +69,7 @@ function call(text) { const c = $('call'); c.textContent = text; c.classList.rem
 function panel(title, text, button) { $('panel').hidden = !title; if (!title) return; $('panel').querySelector('h1').textContent = title; $('text').textContent = text; $('go').textContent = button; $('go').hidden = false; $('go').focus({ preventScroll: true }); }
 
 function start() {
+  if (quality?.rest() && !fixed) apply(LADDER[quality.step]);
   game = createGame({ level, seed: +query.get('seed') || 1 + ((Date.now() + runs++ * 7919) % 100000) });
   world.reset(); jumped.clear(); dogX = 0; endT = 0; coast = 0; lastX = 0; press = {}; mode = 'play'; gnome.fallen = 0; gnome.sit = 0;
   $('hud').hidden = false; barWidth = $('bar').clientWidth; panel(null); hearts(); snap = true;
@@ -200,8 +209,11 @@ function frame(now) {
     const assets = await loadAssets(renderer, (k) => { $('text').textContent = `Cargando… ${Math.round(k * 100)}%`; });
     mat = makeMaterials(assets, renderer); world = new World(scene, assets, mat); noha = new Noha(assets, mat); gnome = new Gnome(assets, mat);
     scene.add(toActors(noha.group), toActors(gnome.group)); stage = new Stage(renderer, scene, world.sun, world.floor);
-    game = createGame({ level: 1, seed: 5 }); if (query.has('fixed') || query.has('at')) stage.scale = +query.get('fixed') || 1; else stage.scale = strong ? 1 : 0.6;
-    world.bake(renderer); world.quality(q.tier); resize(); tick(0.001); world.warmUp(camera, () => stage.render(camera)); addEventListener('resize', resize);
+    game = createGame({ level: 1, seed: 5 });
+    stage.scale = +query.get('fixed') || 1;
+    world.bake(renderer); world.quality(strong || !fixed ? 2 : 0); resize(); tick(0.001); world.warmUp(camera, () => stage.render(camera));
+    addEventListener('resize', resize); // before measuring: a phone may be turned meanwhile
+    quality = fixed ? new Quality(0) : await calibrate(); snap = true; tick(0.001);
     window.noha = { get game() { return game; }, get mode() { return mode; }, tick, dog: noha, gnome, renderer, stage, world, render: (shadows = true) => stage.render(camera, shadows) };
     if (query.has('at')) { // frozen frame for checking poses: ?demo&at=seconds
       const at = +query.get('at'); if (at > 0) { start(); if (query.has('dist')) game.dist = +query.get('dist'); }
