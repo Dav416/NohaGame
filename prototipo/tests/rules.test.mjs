@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, autopilot, LEVELS, LANES, MAX_HP } from '../src/rules.js';
+import { createGame, step, autopilot, cruise, ENDLESS, LANES, MAX_HP } from '../src/rules.js';
 
 const DT = 1 / 60;
-const NONE = {};
+const NONE = {}, MODES = Object.keys(ENDLESS), FAR = 2400; // metres that every mode is watched for
 
 /** Skips the calm walk and removes generated rows so a test can place its own. */
 function chasing(rows = []) {
-  const g = createGame({ level: 1, seed: 1 });
+  const g = createGame({ mode: 'competitive', seed: 1 });
   while (g.phase === 'walk') step(g, DT, NONE);
   g.rows = rows.map((r) => ({ hit: false, passed: false, ...r, z: g.dist + r.z }));
   g.nextRowAt = Infinity;
@@ -25,7 +25,7 @@ function run(g, seconds, input = () => NONE) {
 const once = (name, when) => { let done = false; return (g) => (!done && when(g) ? ((done = true), { [name]: true }) : NONE); };
 
 test('the walk starts calm and the animal turns it into a chase', () => {
-  const g = createGame({ level: 1, seed: 1 });
+  const g = createGame({ seed: 1 });
   assert.equal(g.phase, 'walk');
   assert.ok(g.speed < 2);
   const seen = [];
@@ -104,68 +104,11 @@ test('the dog yanks you one lane unless you pull back in time', () => {
   assert.equal(held.lane, 1);
 });
 
-test('the dog gets tired at the goal and the level is won', () => {
-  const g = chasing();
-  g.dist = g.goal - 1;
-  assert.ok(run(g, 2).includes('won'));
-  assert.equal(g.phase, 'won');
-  assert.equal(Math.floor(g.dist), g.goal);
-});
-
-test('each level is longer and faster than the one before', () => {
-  for (let i = 1; i < LEVELS.length; i++) {
-    assert.ok(LEVELS[i].goal > LEVELS[i - 1].goal);
-    assert.ok(LEVELS[i].base > LEVELS[i - 1].base);
-    assert.ok(LEVELS[i].top > LEVELS[i - 1].top);
+test('every gear is a jump in speed you can feel', () => {
+  for (const mode of MODES) for (let n = 1; n <= 3; n++) {
+    const g = createGame({ mode }), z = n * ENDLESS[mode].gear, climb = cruise(g, z) - cruise(g, z - 20), jump = cruise(g, z + 20) - cruise(g, z);
+    assert.ok(jump > 0.5 && jump > climb * 3, `${mode} gear ${n}: ${climb.toFixed(2)} then ${jump.toFixed(2)}`);
   }
-});
-
-test('she keeps speeding up from the start of the level to the end', () => {
-  for (let level = 1; level <= LEVELS.length; level++) {
-    const g = createGame({ level, seed: 4 }), at = [];
-    while (g.phase === 'walk' || g.phase === 'chase') {
-      step(g, DT, autopilot(g));
-      for (const r of g.rows) if (r.kind === 'surge') r.passed = true; // bursts are measured on their own
-      const part = Math.floor((g.dist / g.goal) * 5);
-      if (part >= 1 && part <= 4) at[part - 1] ??= g.speed;
-    }
-    assert.equal(at.length, 4);
-    for (let i = 1; i < 4; i++) assert.ok(at[i] > at[i - 1] + 0.3, `level ${level}: ${at}`);
-  }
-});
-
-test('the climb alone, without gears, gains more than a quarter of the speed', () => {
-  LEVELS.forEach((l, i) => assert.ok(l.top / l.base >= 1.28, `level ${i + 1}: x${(l.top / l.base).toFixed(2)}`));
-});
-
-test('three gear changes per level, each a jump in speed you can feel', () => {
-  for (let level = 1; level <= LEVELS.length; level++) {
-    const g = createGame({ level, seed: 4 }), jumps = [], pace = [];
-    while (g.phase === 'walk' || g.phase === 'chase') {
-      step(g, DT, autopilot(g));
-      for (const r of g.rows) if (r.kind === 'surge') r.passed = true;
-      if (g.events.includes('gear')) jumps.push(g.dist / g.goal);
-      pace.push([g.dist / g.goal, g.speed]);
-    }
-    assert.equal(jumps.length, 3, `level ${level}`);
-    const at = (p) => pace.find((e) => e[0] >= p)[1], climb = (LEVELS[level - 1].top - LEVELS[level - 1].base) * 0.06;
-    for (const j of jumps) assert.ok(at(j + 0.05) - at(j - 0.01) > climb + 0.8, `level ${level} at ${j.toFixed(2)}`);
-  }
-});
-
-test('speed rises with every stretch of the level; gears come on top', () => {
-  for (let level = 1; level <= LEVELS.length; level++) {
-    const g = createGame({ level, seed: 4 }), pace = [];
-    while (g.phase === 'walk' || g.phase === 'chase') { step(g, DT, autopilot(g)); g.hp = MAX_HP; for (const r of g.rows) if (r.kind === 'surge') r.passed = true; pace.push([g.dist / g.goal, g.speed]); }
-    const at = (p) => pace.find((e) => e[0] >= p)[1];
-    for (const [a, b] of [[0.05, 0.24], [0.30, 0.49], [0.55, 0.74], [0.80, 0.99]]) assert.ok(at(b) - at(a) > 1, `level ${level}: ${at(a).toFixed(2)} -> ${at(b).toFixed(2)}`);
-    for (let p = 0.1; p < 0.99; p += 0.05) assert.ok(at(p) - at(p - 0.05) > 0.2, `level ${level} stalls at ${p.toFixed(2)}`);
-  }
-});
-
-test('a level starts clearly faster than the previous one did', () => {
-  assert.ok(LEVELS[0].base >= 11);
-  for (let i = 1; i < LEVELS.length; i++) assert.ok(LEVELS[i].base > LEVELS[i - 1].base + 3);
 });
 
 test('the dog pulls towards the next obstacle, and holding her saves you', () => {
@@ -235,22 +178,24 @@ test('a burst makes her faster for a moment, then it passes', () => {
   run(g, 2.5); assert.ok(g.speed < before * 1.1);
 });
 
-/** Plays every level and records what was met: gates (everything at one distance), pulls and hits. */
-function survey(level, seeds, play = autopilot) {
-  const out = { gates: [], kinds: {}, pulls: 0, aimed: 0, hits: 0 };
+/** Plays a mode for a good while and records what was met: gates (everything at one distance), pulls and hits. */
+function survey(mode, seeds, play = autopilot) {
+  const out = { gates: [], kinds: {}, pulls: 0, aimed: 0, hits: 0, time: 0, widest: 0 };
   for (let seed = 1; seed <= seeds; seed++) {
-    const g = createGame({ level, seed }), met = new Map();
-    while (g.phase === 'walk' || g.phase === 'chase') {
-      step(g, DT, play(g));
+    const g = createGame({ mode, seed }), met = new Map(); let last = null;
+    while (g.dist < FAR) {
+      step(g, DT, play(g)); g.hp = MAX_HP;
       if (g.events.includes('hit')) out.hits++;
       for (const e of g.events) if (['pull', 'feint', 'surge'].includes(e)) out.kinds[e] = (out.kinds[e] || 0) + 1;
       if (g.events.includes('pull')) {
         const next = g.rows.find((r) => !r.passed && r.type !== 'yank');
         if (next && next.lanes.length < 3) { out.pulls++; if (next.lanes.includes(g.lane + g.yank.dir)) out.aimed++; }
       }
-      for (const r of g.rows) if (r.passed && r.type !== 'yank' && !r.seen) {
-        r.seen = true;
-        const gate = met.get(r.z) || { t: g.t, part: r.z / g.goal, types: new Set(), wide: r.lanes.length === 3 };
+      if (g.phase === 'chase') { out.time += DT; last ??= g.t; }
+      for (const r of g.rows) if (r.passed && !r.seen) {
+        r.seen = true; out.widest = Math.max(out.widest, g.t - last); last = g.t;
+        if (r.type === 'yank') continue;
+        const gate = met.get(r.z) || { t: g.t, types: new Set() };
         gate.types.add(r.type); met.set(r.z, gate);
       }
     }
@@ -260,81 +205,46 @@ function survey(level, seeds, play = autopilot) {
 }
 const act = (gate) => (gate.types.has('low') ? 'jump' : gate.types.has('high') ? 'duck' : 'side');
 
-test('obstacles crowd in as the level goes on', () => {
-  for (let level = 1; level <= LEVELS.length; level++) {
-    const rate = (a, b) => { let n = 0, time = 0; for (const run of survey(level, 30).gates) { const part = run.filter((x) => x.part >= a && x.part < b); n += part.length - 1; time += part.at(-1).t - part[0].t; } return n / time; };
-    const early = rate(0, 1 / 3), late = rate(2 / 3, 1);
-    assert.ok(late > early * 1.15, `level ${level}: ${early.toFixed(2)} -> ${late.toFixed(2)} per second`);
-  }
-});
-
-test('every level chains moves: jump-jump, jump-duck, duck-jump, and dodge plus jump at once', () => {
-  for (let level = 1; level <= LEVELS.length; level++) {
-    const s = survey(level, 30), pairs = {}; let both = 0, sideOnly = 0, all = 0;
+test('both modes chain moves: jump-jump, jump-duck, duck-jump, and dodge plus jump at once', () => {
+  for (const mode of MODES) {
+    const s = survey(mode, 30), pairs = {}; let both = 0, sideOnly = 0, all = 0;
     for (const run of s.gates) run.forEach((gate, i) => {
       all++; if (act(gate) === 'side') sideOnly++;
       if (gate.types.has('low') && gate.types.has('solid')) both++;
-      if (i && gate.t - run[i - 1].t < 1) { const k = act(run[i - 1]) + '-' + act(gate); pairs[k] = (pairs[k] || 0) + 1; }
+      if (i && gate.t - run[i - 1].t < 1.2) { const k = act(run[i - 1]) + '-' + act(gate); pairs[k] = (pairs[k] || 0) + 1; }
     });
-    for (const k of ['jump-jump', 'jump-duck', 'duck-jump', 'side-jump', 'jump-side']) assert.ok(pairs[k] >= 15, `level ${level}: ${k} ${pairs[k]}`);
-    assert.ok(both >= 30, `level ${level}: both ${both}`);
-    assert.ok(sideOnly / all < 0.4, `level ${level}: ${sideOnly}/${all} only need a side step`);
+    for (const k of ['jump-jump', 'jump-duck', 'duck-jump', 'side-jump', 'jump-side']) assert.ok(pairs[k] >= 15, `${mode}: ${k} ${pairs[k]}`);
+    assert.ok(both >= 30, `${mode}: both ${both}`);
+    assert.ok(sideOnly / all < 0.4, `${mode}: ${sideOnly}/${all} only need a side step`);
   }
 });
 
 test('pulls come in several kinds and aim at trouble', () => {
-  for (let level = 1; level <= LEVELS.length; level++) {
-    const s = survey(level, 30);
-    for (const k of ['pull', 'feint', 'surge']) assert.ok(s.kinds[k] >= 10, `level ${level}: ${k} ${s.kinds[k]}`);
-    assert.ok(s.aimed / s.pulls > 0.7, `level ${level}: ${s.aimed}/${s.pulls}`);
+  for (const mode of MODES) {
+    const s = survey(mode, 30);
+    for (const k of ['pull', 'feint', 'surge']) assert.ok(s.kinds[k] >= 10, `${mode}: ${k} ${s.kinds[k]}`);
+    assert.ok(s.aimed / s.pulls > 0.7, `${mode}: ${s.aimed}/${s.pulls}`);
   }
 });
 
 test('pulls you never hold can cost you, but quick feet still save most of them', () => {
-  for (let level = 1; level <= LEVELS.length; level++) {
-    const s = survey(level, 60, (g) => autopilot(g, { resist: false })), share = s.hits / (s.kinds.pull || 1);
-    assert.ok(share < 0.3, `level ${level}: ${s.hits} hits in ${s.kinds.pull} pulls`);
-    if (level > 1) assert.ok(s.hits > 0, `level ${level}: letting go is free`);
+  for (const mode of MODES) {
+    const s = survey(mode, 40, (g) => autopilot(g, { resist: false })), share = s.hits / (s.kinds.pull || 1);
+    assert.ok(share < 0.3, `${mode}: ${s.hits} hits in ${s.kinds.pull} pulls`);
+    if (mode === 'competitive') assert.ok(s.hits > 0, 'letting go is free');
   }
 });
 
-test('levels last long enough to be a challenge', () => {
-  assert.deepEqual(LEVELS.map((l) => l.goal), [700, 1200, 1500]);
-  LEVELS.forEach((l) => assert.ok(l.goal / ((l.base + l.top) / 2) > 35));
-});
-
-test('there is always something to do: no long empty stretches, and level 1 is busy too', () => {
-  let before = 0;
-  for (let level = 1; level <= LEVELS.length; level++) {
-    let gates = 0, time = 0, widest = 0;
-    for (let seed = 1; seed <= 40; seed++) {
-      const g = createGame({ level, seed }), met = new Set(); let last = null;
-      while (g.phase === 'walk' || g.phase === 'chase') {
-        step(g, DT, autopilot(g));
-        if (g.phase !== 'chase') continue;
-        time += DT; last ??= g.t;
-        for (const r of g.rows) if (r.z <= g.dist && !met.has(r.z)) { met.add(r.z); if (r.type !== 'yank') gates++; widest = Math.max(widest, g.t - last); last = g.t; }
-      }
-    }
-    assert.ok(gates / time > Math.max(0.95, before * 1.05), `level ${level}: ${(gates / time).toFixed(2)} per second`);
-    assert.ok(widest < 2.3, `level ${level}: ${widest.toFixed(2)} s with nothing`);
-    before = gates / time;
-  }
-});
-
-test('every generated level can be finished without a single hit', () => {
-  for (let level = 1; level <= LEVELS.length; level++) {
-    for (let seed = 1; seed <= 60; seed++) {
-      const g = createGame({ level, seed });
-      for (let i = 0; i < 60 * 200 && (g.phase === 'walk' || g.phase === 'chase'); i++) step(g, DT, autopilot(g));
-      assert.equal(g.phase, 'won', `level ${level} seed ${seed}`);
-      assert.equal(g.hp, MAX_HP, `level ${level} seed ${seed}`);
-    }
+test('there is always something to do: no long empty stretches', () => {
+  for (const [mode, rate, empty] of [['free', 0.6, 3.2], ['competitive', 0.95, 2.3]]) {
+    const s = survey(mode, 40), gates = s.gates.flat().length;
+    assert.ok(gates / s.time > rate, `${mode}: ${(gates / s.time).toFixed(2)} per second`);
+    assert.ok(s.widest < empty, `${mode}: ${s.widest.toFixed(2)} s with nothing`);
   }
 });
 
 test('doing nothing loses', () => {
-  const g = createGame({ level: 1, seed: 3 });
+  const g = createGame({ seed: 3 });
   for (let i = 0; i < 60 * 200 && (g.phase === 'walk' || g.phase === 'chase'); i++) step(g, DT, NONE);
   assert.equal(g.phase, 'lost');
 });

@@ -6,10 +6,11 @@ import { Stage, toActors, twoVersions } from './stage.js';
 import { Noha, damp } from './noha.js';
 import { Gnome } from './gnome.js';
 import { createSwipes } from './swipes.js';
+import { Records } from './records.js';
 import { Sound } from './sound.js';
 import { createVolumes } from './settings.js';
 import { PRESETS, Quality, choose, recommend } from './quality.js';
-import { createGame, step, autopilot, openLane, gateAhead, LANES, LEVELS, TUNING } from './rules.js';
+import { createGame, step, autopilot, openLane, gateAhead, LANES, TUNING } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -29,9 +30,9 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(56, 1, 0.1, 5000);
 
-let stage, mat, world, noha, gnome, game, mode = 'menu', level = +query.get('level') || 1, runs = 0;
+let stage, mat, world, noha, gnome, game, mode = 'menu', runs = 0;
 let dogX = 0, dogDX = 0, endT = 0, coast = 0, shake = 0, lastX = 0, clock = 0, stepSide = 0, press = {};
-const jumped = new Set(), camAt = new THREE.Vector3(), camTo = new THREE.Vector3(), face = new THREE.Vector3();
+const jumped = new Set(), camAt = new THREE.Vector3(), camTo = new THREE.Vector3();
 
 // ---------- quality: chosen while loading, see quality.js. The characters use every pixel of the screen until the last steps
 const BUDGET = 10; // ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
@@ -39,8 +40,8 @@ const fixed = query.has('fixed') || query.has('at'); // for tests: the picture n
 let quality = null, sharp = 1;
 function resize() { barWidth = $('bar').clientWidth; stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2) * sharp); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 let preset = PRESETS[query.get('quality')] ? query.get('quality') : null, light = false, measuring = false, versions = [];
-/** The light characters are only for the run: in the menu and after winning the camera comes close. */
-function dress() { const on = light && (measuring || (mode !== 'menu' && game.phase !== 'won')); for (const change of versions) change(on); }
+/** The light characters are only for the run: in the menu the camera comes close. */
+function dress() { const on = light && (measuring || mode !== 'menu'); for (const change of versions) change(on); }
 function apply(s) { world.quality(s.detail, s.look === 'rich'); world.scenery(game.dist); light = s.look === 'light'; stage.look(s.look); dress(); stage.scale = s.scale; if (s.sharp === sharp) stage.setScale(s.scale); else { sharp = s.sharp; resize(); } }
 /** Draws the view of a run for a moment and returns what a frame takes, waiting for the graphics card each time. */
 async function cost(ms) {
@@ -96,24 +97,59 @@ function tune(ms) {
   if (query.has('log')) console.log('FPS ' + $('fps').textContent + ' ' + mode + ' ' + Math.floor(game.dist));
 }
 
+// ---------- modes and records
+const KINDS = { free: ['Modo libre', 'Sin final y más tranquilo. Se complica poco a poco.'], competitive: ['Modo competitivo', 'Sin final. Se acelera el doble de rápido.'] };
+const remember = (key, value) => { try { localStorage.setItem(key, value); } catch { /* it lasts until the page is closed */ } }, recall = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const records = new Records(recall('noha-records'));
+let kind = [query.get('mode'), demo || query.has('at') ? 'free' : null, recall('noha-mode'), 'free'].find((k) => KINDS[k]);
+let record = 0, beaten = false; // the one to beat in this run: it stays put while a new one grows
+$('modes').querySelector(`[value=${kind}]`).checked = true;
+$('modes').onchange = (e) => { kind = e.target.value; remember('noha-mode', kind); $('text').textContent = about(); $('go').textContent = 'Salir a pasear'; };
+function about() { const best = records.best(kind); return KINDS[kind][1] + (best ? ` Tu récord: ${best} m.` : ''); }
+/** The walk before the chase does not count: anyone could leave there. */
+const broke = () => game.phase !== 'walk' && Math.floor(game.dist) > record;
+/** Called also when pausing or leaving, so closing the page does not lose the record. */
+function keep() { if (!demo && broke() && records.beat(game.mode, game.dist)) remember('noha-records', records.save()); }
+const RECORD = '¡Nuevo récord!';
+/** The panel after a run, with the coin and in gold when it was the furthest. */
+function finish(title, text, button) {
+  const metres = Math.floor(game.dist), best = broke();
+  if (best) panel(RECORD, `Llegaste a ${metres} m. ${record ? `Superaste tu récord de ${record} m.` : 'Es tu primer récord.'}`, button); else panel(title, text, button);
+  $('panel').className = best ? 'record' : '';
+}
+let party = 0; // until then nothing else is announced
+function overtake() {
+  if (!record || beaten || game.dist <= record) return;
+  beaten = true; shake = 0.6; kick = 1; sound.cheer(); sound.bark(dogX * 0.3, 2); navigator.vibrate?.([50, 60, 120]); world.celebrate(game.speed);
+  $('hud').className = 'record'; $('call').className = ''; party = clock + 2.6;
+  const t = $('triumph'); t.lastChild.textContent = RECORD; t.className = ''; void t.offsetWidth; t.className = 'on';
+}
+
 // ---------- interface
 function hearts() {
   const one = (f, i) => `<svg viewBox="0 0 32 30"><defs><linearGradient id="h${i}"><stop offset="${f}" stop-color="#e02a3c"/><stop offset="${f}" stop-color="#000" stop-opacity=".45"/></linearGradient></defs><path d="M16 28C2 18 2 10 4 6c3-5 9-4 12 1 3-5 9-6 12-1 2 4 2 12-12 22z" fill="url(#h${i})" stroke="#fff6e6" stroke-width="2" stroke-linejoin="round"/></svg>`;
   $('hearts').innerHTML = [0, 1, 2].map((i) => one(Math.max(0, Math.min(1, (game.hp - i * 2) / 2)), i)).join('');
   $('hearts').setAttribute('aria-label', `Vidas: ${game.hp / 2} de 3`);
 }
-function call(text) { const c = $('call'); c.textContent = text; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); }
-function panel(title, text, button) { $('panel').hidden = !title; if (!title) return; $('panel').querySelector('h1').textContent = title; $('text').textContent = text; $('go').textContent = button; $('go').hidden = false; $('go').focus({ preventScroll: true }); }
+function call(text) { if (clock < party) return; const c = $('call'); c.textContent = text; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); }
+function panel(title, text, button) { $('panel').hidden = !title; $('modes').hidden = mode === 'pause'; $('leave').hidden = mode !== 'pause'; $('panel').className = ''; if (!title) return; $('panel').querySelector('h1').textContent = title; $('text').textContent = text; $('go').textContent = button; $('go').hidden = false; $('go').focus({ preventScroll: true }); }
 
 function start() {
   if (quality?.rest() && !fixed) apply(PRESETS[preset][quality.step]);
-  game = createGame({ level, seed: +query.get('seed') || 1 + ((Date.now() + runs++ * 7919) % 100000) });
-  world.reset(); jumped.clear(); dogX = 0; endT = 0; coast = 0; lastX = 0; press = {}; mode = 'play'; gnome.fallen = 0; gnome.sit = 0;
-  $('hud').hidden = false; barWidth = $('bar').clientWidth; panel(null); hearts(); dress(); snap = true;
+  game = createGame({ mode: kind, seed: +query.get('seed') || 1 + ((Date.now() + runs++ * 7919) % 100000) });
+  record = records.best(kind); beaten = false; world.mark(record); $('bar').hidden = !record;
+  world.reset(); jumped.clear(); dogX = 0; endT = 0; coast = 0; lastX = 0; press = {}; mode = 'play'; gnome.fallen = 0; party = 0;
+  $('hud').hidden = false; $('hud').className = $('triumph').className = ''; barWidth = $('bar').clientWidth; panel(null); hearts(); dress(); snap = true;
 }
 let snap = true;
-$('go').onclick = () => { sound.start(); if (mode === 'pause') { mode = 'play'; panel(null); return; } if (game?.phase === 'won') level = level < LEVELS.length ? level + 1 : 1; start(); };
-function pause() { if (mode === 'play' && game.phase !== 'won' && game.phase !== 'lost') { mode = 'pause'; sound.pause(true); swipes.clear(); panel('Pausa', `Nivel ${level} · ${Math.floor(game.dist)} m`, 'Seguir'); } }
+/** From the pause back to the start. The pause has already kept the record. */
+$('leave').onclick = () => {
+  mode = 'menu'; finish('Noha', about(), 'Salir a pasear');
+  game = createGame({ seed: 5 }); world.reset(); world.mark(0); jumped.clear(); dogX = dogDX = lastX = endT = coast = 0; press = {}; gnome.fallen = 0;
+  $('hud').hidden = true; for (const id of ['call', 'tug', 'triumph']) $(id).className = ''; dress(); snap = true;
+};
+$('go').onclick = () => { sound.start(); if (mode === 'pause') { mode = 'play'; panel(null); return; } start(); };
+function pause() { if (mode === 'play' && game.phase !== 'lost') { mode = 'pause'; keep(); $('triumph').className = ''; sound.pause(true); swipes.clear(); panel('Pausa', `${KINDS[kind][0]} · ${Math.floor(game.dist)} m${broke() ? ` · ${RECORD}` : ''}`, 'Seguir'); } }
 $('pause').onclick = pause;
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); listen(); });
 
@@ -143,7 +179,7 @@ function react(events) {
     else if (e === 'surge') { shake = 0.7; sound.bark(dogX * 0.3, 2); call('¡Acelera!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
     else if (e === 'gear') { kick = 1; shake = Math.max(shake, 0.5); sound.bark(dogX * 0.3); call('¡Más rápido!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
     else if (e === 'yank' || e === 'held') { $('tug').className = ''; if (e === 'yank') { const d = Math.sign(LANES[game.lane] - game.x) || 1; shake = 1; sound.tug(d); jolt = pullDir = d; dogDX += d * 6; gnome.tear(d); call('¡Tirón!'); navigator.vibrate?.(90); for (let i = 0; i < 14; i++) world.puff(game.x + (Math.random() - 0.5) * 0.5, 0.06, -game.dist, 0.4, 1.7); } else call('¡La frenaste!'); }
-    else if (e === 'won' || e === 'lost') { $('call').className = ''; $('tug').className = ''; dress(); endT = 0; coast = game.speed; }
+    else if (e === 'lost') { $('call').className = ''; $('tug').className = ''; dress(); endT = 0; coast = game.speed; }
   }
 }
 function dogPlan(dt) {
@@ -167,22 +203,18 @@ function tick(dt) {
   clock += dt;
   if (mode === 'play') {
     step(game, dt, demo && !handsOff ? autopilot(game) : press); press = {};
-    react(game.events);
+    react(game.events); overtake();
   }
-  const over = game.phase === 'won' || game.phase === 'lost', won = game.phase === 'won';
+  const over = game.phase === 'lost', tired = mode === 'menu' ? 0.45 : 0;
   let speed = mode === 'menu' ? 0 : game.speed;
-  if (over) { endT += dt; coast = Math.max(0, coast - (won ? 5.5 : 12) * dt); speed = coast; extra += coast * dt; } else extra = 0;
-  if (!over && mode !== 'menu') dogPlan(dt); else { dogDX = damp(dogDX, 0, 6, dt); dogX = damp(dogX, won ? -0.35 : dogX, 2, dt); }
+  if (over) { endT += dt; coast = Math.max(0, coast - 12 * dt); speed = coast; extra += coast * dt; } else extra = 0;
+  if (!over && mode !== 'menu') dogPlan(dt); else dogDX = damp(dogDX, 0, 6, dt);
   const dist = game.dist + extra, dx = dt ? (game.x - lastX) / dt : 0; lastX = game.x;
 
-  // Victory: she slows down, turns round and pants, looking at you.
-  const turned = won ? THREE.MathUtils.smoothstep(endT, 2.0, 3.3) : 0, tired = won ? THREE.MathUtils.smoothstep(endT, 0.6, 2.4) : mode === 'menu' ? 0.45 : 0;
-  const turning = turned > 0.02 && turned < 0.98;
   burst = damp(burst, game.phase === 'chase' && game.surge > 0 ? 1 : 0, 6, dt); kick = Math.max(0, kick - dt / 1.6);
-  const lead = LEAD - 0.5 * turned + 0.45 * burst; // she stretches the leash when she bolts
-  noha.update(dt, { speed: turning ? 1.1 : speed, x: dogX, z: -dist - lead, dx: dogDX, turned, tired, lookX: over ? 0 : THREE.MathUtils.clamp((squirrelX - dogX) * 0.3, -0.5, 0.5) });
-  const sitX = won ? 1.05 * THREE.MathUtils.smoothstep(endT, 1.2, 2.4) : 0;
-  gnome.update(dt, { speed: speed, x: game.x + (won ? (sitX - game.x) * Math.min(1, endT / 2.2) : 0), z: -dist, y: game.y, dx, ducking: game.duck > 0, pull: game.yank ? game.yank.dir : 0, dogX, lost: game.phase === 'lost', won: won && endT > 1.9 });
+  const lead = LEAD + 0.45 * burst; // she stretches the leash when she bolts
+  noha.update(dt, { speed, x: dogX, z: -dist - lead, dx: dogDX, tired, lookX: over ? 0 : THREE.MathUtils.clamp((squirrelX - dogX) * 0.3, -0.5, 0.5) });
+  gnome.update(dt, { speed, x: game.x, z: -dist, y: game.y, dx, ducking: game.duck > 0, pull: game.yank ? game.yank.dir : 0, dogX, lost: over });
   world.update(dt, { dist, rows: game.rows }, [{ x: dogX, y: noha.y, z: -dist - lead }, { x: gnome.group.position.x, y: game.y, z: -dist }]);
   prey(dt, dist, over);
   sound.frame({ speed, tired, gnome, dog: noha });
@@ -190,18 +222,18 @@ function tick(dt) {
 
   if (speed > 5 && (stepSide += dt * speed) > 2.6) { stepSide = 0; world.puff(dogX, 0.05, -dist - lead + 0.4, 0.26); if (game.y === 0) world.puff(game.x, 0.05, -dist, 0.24); }
   shake = Math.max(0, shake - dt * 2.4);
-  view(dt, dist, speed, won);
+  view(dt, dist, speed);
   mat.frame(camera, clock);
   if (mode !== 'menu') {
-    const k = Math.min(1, game.dist / game.goal);
+    const k = record ? Math.min(1, game.dist / record) : 0;
     // Moving layers is free; repainting them is not
     $('fill').style.transform = `scaleX(${k})`; $('face').style.transform = `translateX(${k * barWidth}px)`;
     const m = Math.floor(game.dist); if (m !== shown) $('metres').textContent = `${shown = m} m`;
   }
-  if (mode === 'play' && over && endT > (won ? 4.2 : 1.7)) {
-    mode = 'end';
-    if (won) panel('¡Noha se cansó!', `Nivel ${level} completo: ${game.goal} m`, level < LEVELS.length ? `Ir al nivel ${level + 1}` : 'Volver a empezar');
-    else panel('¡Al suelo!', `Noha te arrastró ${Math.floor(game.dist)} m`, 'Intentar otra vez');
+  if (mode === 'play' && over && endT > 1.7) {
+    mode = 'end'; keep();
+    if (broke() && !beaten) sound.cheer(); // the first one, which had no flag to pass
+    finish('¡Al suelo!', `Noha te arrastró ${Math.floor(game.dist)} m. Tu récord: ${record} m.`, 'Intentar otra vez');
   }
 }
 let kick = 0, handsOff = false, pullDir = 1, jolt = 0, burst = 0, barWidth = 0, shown = -1, extra = 0, squirrelX = 0.6;
@@ -215,19 +247,18 @@ function prey(dt, dist, over) {
   const z = dist + LEAD + 6.5 + 2 * burst; for (const r of game.rows) if (r.type === 'low' && Math.abs(r.z - z) < 1.6) hop += 0.75 * (1 - Math.abs(r.z - z) / 1.6);
   s.position.set(squirrelX, hop, -z); s.rotation.set(Math.cos(clock * 11) * 0.25, 0, 0);
 }
-function view(dt, dist, speed, won) {
+function view(dt, dist, speed) {
   const tall = camera.aspect < 1, fast = Math.min(1.6, Math.max(0, (speed - 4) / 16)), rush = Math.max(burst, Math.sin(kick * Math.PI) * 0.8);
   if (mode === 'menu') { camAt.set(-1.9, 1.15, -dist - LEAD - 2.3); camTo.set(-0.05, 1.02, -dist - LEAD + 0.3); }
-  else if (won && endT > 1.7) { noha.rig.bone.head.getWorldPosition(face); camAt.set(face.x + 0.32, face.y + 0.02, face.z + (tall ? 2.5 : 1.75)); camTo.set(face.x + 0.05, face.y - 0.13, face.z); }
   else { camAt.set(game.x * 0.62 + 0.2, 2.15 - 0.25 * fast + (tall ? 0.5 : 0), -dist + 3.0 + (tall ? 1.1 : 0)); camTo.set(game.x * 0.72 + dogX * 0.2, 0.85, -dist - 3.4); }
-  const k = snap ? 1 : 1 - Math.exp(-(won ? 2.4 : 9) * dt);
-  if (snap) { cam.copy(camAt); aim.copy(camTo); snap = false; } else { cam.x += (camAt.x - cam.x) * k; cam.y += (camAt.y - cam.y) * k; cam.z = won ? cam.z + (camAt.z - cam.z) * k : camAt.z; aim.x += (camTo.x - aim.x) * k; aim.y += (camTo.y - aim.y) * k; aim.z = won ? aim.z + (camTo.z - aim.z) * k : camTo.z; }
+  const k = 1 - Math.exp(-9 * dt);
+  if (snap) { cam.copy(camAt); aim.copy(camTo); snap = false; } else { cam.x += (camAt.x - cam.x) * k; cam.y += (camAt.y - cam.y) * k; cam.z = camAt.z; aim.x += (camTo.x - aim.x) * k; aim.y += (camTo.y - aim.y) * k; aim.z = camTo.z; }
   camera.position.copy(cam); if (!calm && shake > 0) { camera.position.x += Math.sin(clock * 71) * 0.07 * shake; camera.position.y += Math.sin(clock * 93) * 0.06 * shake; }
-  if (!calm && !won) camera.position.y += Math.sin(noha.phase * Math.PI * 2) * 0.018 * fast; // the pull of every stride
-  stage.speed = calm || won ? 0 : 0.030 * fast + 0.05 * rush;
+  if (!calm) camera.position.y += Math.sin(noha.phase * Math.PI * 2) * 0.018 * fast; // the pull of every stride
+  stage.speed = calm ? 0 : 0.030 * fast + 0.05 * rush;
   camera.lookAt(aim);
   jolt = damp(jolt, 0, 6, dt); if (!calm) camera.rotateZ(-0.13 * jolt); // the horizon tips with the pull
-  const fov = (won && endT > 1.7) || mode === 'menu' ? 40 : 50 + (calm ? 0 : 15 * fast + 13 * rush); const want = tall ? Math.min(82, fov * 1.32) : fov;
+  const fov = mode === 'menu' ? 40 : 50 + (calm ? 0 : 15 * fast + 13 * rush); const want = tall ? Math.min(82, fov * 1.32) : fov;
   if (Math.abs(camera.fov - want) > 0.05) { camera.fov = damp(camera.fov, want, 5, dt); camera.updateProjectionMatrix(); }
   camera.updateMatrixWorld();
 }
@@ -245,16 +276,22 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+/** The coin of the bar as a picture, for the flag. */
+async function coin() {
+  const image = new Image(); image.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="400" height="400">${$('coin').innerHTML}</svg>`);
+  await image.decode(); return image;
+}
+
 (async () => {
   try {
     const assets = await loadAssets(renderer, (k) => { $('text').textContent = `Cargando… ${Math.round(k * 100)}%`; });
-    mat = makeMaterials(assets, renderer); world = new World(scene, assets, mat); noha = new Noha(assets, mat); gnome = new Gnome(assets, mat);
+    mat = makeMaterials(assets, renderer); world = new World(scene, assets, mat, await coin()); noha = new Noha(assets, mat); gnome = new Gnome(assets, mat);
     scene.add(toActors(noha.group), toActors(gnome.group)); stage = new Stage(renderer, scene, world.sun, world.floor, mat.park.moving);
     versions = [noha.group, gnome.group].map((g) => twoVersions(g, assets, mat));
-    game = createGame({ level: 1, seed: 5 });
+    game = createGame({ seed: 5 });
     stage.scale = +query.get('fixed') || 1;
     world.bake(renderer); world.quality(strong || !fixed ? 3 : 1); resize(); tick(0.001);
-    world.warmUp(camera, () => stage.render(camera)); // what only one level uses is prepared when it is measured
+    world.warmUp(camera, () => stage.render(camera)); // what only one quality level uses is prepared when it is measured
     addEventListener('resize', resize); // before measuring: a phone may be turned meanwhile
     if (!fixed) await calibrate(); else { quality = new Quality(0, 1); if (preset) apply({ ...PRESETS[preset][0], scale: stage.scale }); }
     snap = true; tick(0.001);
@@ -268,7 +305,7 @@ function frame(now) {
       (function hold() { stage.render(camera); requestAnimationFrame(hold); })();
       console.log(`READY hp ${game.hp} phase ${game.phase} dist ${game.dist.toFixed(1)} calls ${stage.calls} tri ${stage.triangles}`); return;
     }
-    panel('Noha', 'Agarra bien la correa: tiene mucha fuerza.', 'Salir a pasear'); $('quality').hidden = fixed; $('config').hidden = false;
+    panel('Noha', about(), 'Salir a pasear'); $('quality').hidden = fixed; $('config').hidden = false;
     if (demo) start();
     requestAnimationFrame((t) => { last = t; frame(t); });
   } catch (e) { console.error(e); $('text').textContent = location.protocol === 'file:' ? 'Abre el juego desde http://localhost, no con doble clic.' : `No se pudo cargar: ${e.message}`; }

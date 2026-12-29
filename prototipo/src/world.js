@@ -4,12 +4,13 @@ import { LOOP, SUN, Strip, bakeShade } from './park.js';
 import { toActors } from './stage.js';
 
 const HALF = 2.5; // half the width of the path
+const FLAG = { wide: 5.8, high: 2.13, top: 4.75 }; // metres
 const rnd = (i, k = 0) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
 /** Cross-section of the park. It never changes along the run, so the ground can be recycled. */
 export const slope = (x) => (x < -8.5 ? -((-x - 8.5) ** 1.35) * 0.22 : 0) + (x > 4 ? (x - 4) ** 1.2 * 0.075 : 0);
 
 export class World {
-  constructor(scene, assets, mat) {
+  constructor(scene, assets, mat, coin) {
     Object.assign(this, { scene, assets, mat, rows: new Map() });
     const mesh = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; return o; };
     this.mesh = mesh;
@@ -44,6 +45,8 @@ export class World {
     this.roadside();
     this.ground.children.forEach((m) => { m.renderOrder = 3; }); this.far.children.forEach((m) => { if (m.isMesh && !m.renderOrder) m.renderOrder = 4; });
     this.light();
+    this.pennant(coin);
+    this.papers();
     this.dust();
     this.squirrel = mesh(assets.geometry('squirrel'), mat.fur); this.squirrel.scale.setScalar(1.7); scene.add(toActors(this.squirrel));
     this.leash();
@@ -137,12 +140,12 @@ export class World {
   warmUp(camera, draw) {
     const at = camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(6).add(camera.position), puff = this.puffs[0].s;
     const all = ['log', 'branch', 'bench', 'rock', 'bin', 'tree'].map((look, i) => this.makeRow({ id: -1 - i, look, lanes: [1], z: 0 }));
-    for (const o of [...all, this.squirrel, puff]) o.position.set(at.x, 0, at.z);
-    puff.position.y = at.y; puff.visible = this.squirrel.visible = true;
+    for (const o of [...all, this.squirrel, this.flag, this.confetti, puff]) o.position.set(at.x, 0, at.z);
+    puff.position.y = at.y; puff.visible = this.squirrel.visible = this.flag.visible = this.confetti.visible = true;
     const park = [...this.trees.all, ...this.grass.all, ...this.lush.all].flat(); for (const m of park) { m.visible = true; m.frustumCulled = false; }
     draw(); for (const m of park) m.frustumCulled = true;
     this.scenery(0);
-    for (const g of all) this.scene.remove(g); puff.visible = this.squirrel.visible = false;
+    for (const g of all) this.scene.remove(g); puff.visible = this.squirrel.visible = this.flag.visible = this.confetti.visible = false; this.confetti.position.set(0, 0, 0); this.mark(0);
   }
 
   uv(g, period) { const p = g.attributes.position, uv = []; for (let i = 0; i < p.count; i++) uv.push(p.getX(i) / period + 0.5, -p.getZ(i) / period); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); }
@@ -204,7 +207,59 @@ export class World {
     return g;
   }
 
-  reset() { for (const g of this.rows.values()) this.scene.remove(g); this.rows.clear(); for (const p of this.puffs) { p.life = 0; p.s.visible = false; } }
+  /** The flag of the record: a red and gold banner hung over the path, with Noha's coin in the middle. */
+  pennant(coin) {
+    const g = (this.flag = new THREE.Group()), plain = (r, gr, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, gr, b) }), gold = plain(0.85, 0.46, 0.08), wood = plain(0.3, 0.13, 0.05);
+    const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 376; this.sign = { x: canvas.getContext('2d'), coin, map: new THREE.CanvasTexture(canvas), says: -1 };
+    this.sign.map.colorSpace = THREE.SRGBColorSpace; this.sign.map.anisotropy = 8;
+    this.cloth = new THREE.PlaneGeometry(FLAG.wide, FLAG.high, 28, 5); this.cloth.translate(0, FLAG.top - FLAG.high / 2, 0); this.cloth.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.cloth.attributes.position.count * 3).fill(1), 3));
+    const pole = new THREE.CylinderGeometry(0.06, 0.08, FLAG.top + 0.15, 10), ball = new THREE.SphereGeometry(0.17, 14, 10), bar = new THREE.CylinderGeometry(0.045, 0.045, FLAG.wide + 0.3, 8); pole.translate(0, FLAG.top / 2 + 0.075, 0); bar.rotateZ(Math.PI / 2);
+    for (const s of [-1, 1]) { const p = new THREE.Mesh(pole, wood), b = new THREE.Mesh(ball, gold); p.position.x = b.position.x = s * (FLAG.wide / 2 + 0.1); b.position.y = FLAG.top + 0.25; g.add(p, b); }
+    const beam = new THREE.Mesh(bar, gold), line = new THREE.PlaneGeometry(HALF * 2, 0.36); beam.position.y = FLAG.top; line.rotateX(-Math.PI / 2);
+    const across = new THREE.Mesh(line, plain(0.75, 0.02, 0.02)); across.position.y = 0.025;
+    g.add(new THREE.Mesh(this.cloth, new THREE.MeshBasicMaterial({ map: this.sign.map, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide })), beam, across);
+    g.visible = false; this.scene.add(toActors(g)); this.paint(0);
+  }
+  /** Draws the banner with the metres of the record. */
+  paint(metres) {
+    const { x, coin, map, says } = this.sign, W = 1024, H = 376, low = 262; if (says === metres) return; this.sign.says = metres;
+    const shape = (d) => { x.beginPath(); x.moveTo(d, d); x.lineTo(W - d, d); x.lineTo(W - d, low - d); x.lineTo(700, low - d); x.quadraticCurveTo(650, H - d, W / 2, H - d); x.quadraticCurveTo(374, H - d, 324, low - d); x.lineTo(d, low - d); x.closePath(); };
+    x.clearRect(0, 0, W, H); const red = x.createLinearGradient(0, 0, 0, H); red.addColorStop(0, '#f0303a'); red.addColorStop(1, '#b80d20');
+    shape(2); x.fillStyle = '#ffc933'; x.fill(); shape(16); x.fillStyle = red; x.fill(); shape(28); x.lineWidth = 4; x.strokeStyle = '#ffd75e'; x.stroke();
+    x.beginPath(); x.arc(W / 2, 184, 160, 0, 7); x.fillStyle = '#ffc933'; x.fill(); x.drawImage(coin, W / 2 - 158, 26, 316, 316);
+    x.font = '800 86px "Segoe UI",system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff6e6'; x.strokeStyle = '#6d0712'; x.lineWidth = 12; x.lineJoin = 'round';
+    for (const [text, at] of [['RÉCORD', 190], [metres + ' m', W - 190]]) { x.strokeText(text, at, 134, 280); x.fillText(text, at, 134, 280); }
+    map.needsUpdate = true;
+  }
+  /** Where the record is, in metres. 0 takes the flag away. */
+  mark(metres) { this.goalpost = metres; this.flag.position.set(0, 0, -metres); this.flag.visible = false; if (metres) this.paint(metres); }
+  wave(dist, t) {
+    const ahead = this.goalpost - dist; if (!(this.flag.visible = this.goalpost > 0 && ahead > -5 && ahead < 125)) return;
+    const { position: p, color: c } = this.cloth.attributes;
+    for (let i = 0; i < p.count; i++) { // it hangs from the top. The folds are drawn as light and shade: it has no other light
+      const x = p.getX(i), loose = (FLAG.top - p.getY(i)) / FLAG.high, a = t * 5 - x * 2.6, b = t * 3.1 + x * 1.3, light = 1 + (0.06 + 0.2 * loose) * Math.cos(a) + 0.08 * loose * Math.cos(b);
+      p.setZ(i, loose * (0.2 * Math.sin(a) + 0.12 * Math.sin(b))); c.setXYZ(i, light, light, light);
+    }
+    p.needsUpdate = c.needsUpdate = true;
+  }
+
+  /** Bits of paper for a new record. They are thrown forward, so they rain around someone who runs. */
+  papers() {
+    const m = (this.confetti = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.085), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 160)), c = new THREE.Color();
+    for (let i = 0; i < m.count; i++) m.setColorAt(i, c.set(['#ffc933', '#e8263a', '#fff6e6', '#f0701c', '#ffe27a'][i % 5]));
+    m.visible = false; m.frustumCulled = false; m.userData.age = 9; this.scene.add(toActors(m));
+  }
+  celebrate(speed) {
+    this.confetti.userData = { age: 0, from: -this.goalpost, bits: Array.from({ length: this.confetti.count }, () => ({ x: (Math.random() - 0.5) * FLAG.wide, y: 2.6 + Math.random() * 2, vx: (Math.random() - 0.5) * 5, vy: 1 + Math.random() * 3.5, vz: speed * (0.75 + Math.random() * 0.75), spin: 4 + Math.random() * 9 })) };
+  }
+  rain(dt) {
+    const m = this.confetti, { age, from, bits } = m.userData; if (!(m.visible = age < 3.2)) return;
+    const t = (m.userData.age = age + dt), o = (this._o ??= new THREE.Object3D()), k = 1 - Math.exp(-2 * t);
+    bits.forEach((b, i) => { const y = b.y + (b.vy * k) / 2 - 1.5 * Math.max(0, t - k / 2); o.position.set(b.x + (b.vx * k) / 2 + 0.12 * Math.sin(t * b.spin), y, from - b.vz * t); o.rotation.set(t * b.spin, t * b.spin * 0.7 + i, 0); o.scale.setScalar(y > 0 ? 1 : 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+    o.scale.setScalar(1); m.instanceMatrix.needsUpdate = true;
+  }
+
+  reset() { for (const g of this.rows.values()) this.scene.remove(g); this.rows.clear(); for (const p of this.puffs) { p.life = 0; p.s.visible = false; } this.confetti.userData.age = 9; this.confetti.visible = false; }
 
   scenery(dist) {
     const { rich } = this;
@@ -221,7 +276,7 @@ export class World {
     const live = new Set();
     for (const row of g.rows) { if (row.type === 'yank' || row.z < g.dist - 1.4 || row.z > g.dist + 95) continue; live.add(row.id); if (!this.rows.has(row.id)) this.rows.set(row.id, this.makeRow(row)); }
     for (const [id, o] of this.rows) if (!live.has(id)) { this.scene.remove(o); this.rows.delete(id); }
-    this.blow(z, (this.time = (this.time || 0) + dt));
+    this.blow(z, (this.time = (this.time || 0) + dt)); this.wave(g.dist, this.time); this.rain(dt);
     // The shadow map moves in whole texels, so shadow edges do not crawl
     const at = this.sun.target.position.set(0, 0, z - 5), texel = this.texel;
     for (const axis of [this._r, this._u]) { const p = at.dot(axis); at.addScaledVector(axis, Math.round(p / texel) * texel - p); }
