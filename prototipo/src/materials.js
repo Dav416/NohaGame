@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SUN, shade } from './park.js';
 
 const NOISE = `
 uniform sampler3D noiseMap;
@@ -24,15 +25,14 @@ function noiseTexture() {
   return t;
 }
 
-export const SUN = new THREE.Vector3(-0.42, 0.40, -0.81).normalize();
-
 export function makeMaterials(assets, renderer) {
   const pm = new THREE.PMREMGenerator(renderer);
   const reflections = pm.fromEquirectangular(assets.tex.sky).texture;
   pm.dispose();
   const HEAD = `vec3(${assets.headAt.map((v) => v.toFixed(4)).join(',')})`, HSC = assets.headScale.toFixed(3);
 
-  /** o.glsl may edit diffuseColor, H (relief in metres) and RG (roughness factor). o.rim: warm edge light. o.through: light through thin parts. */
+  const park = { value: null }; // shadows of the park, worked out while loading
+  /** o.glsl may edit diffuseColor, H (relief in metres) and RG (roughness factor). o.rim: warm edge light. o.through: light through thin parts. o.under, o.live: see shade(). */
   function pbr(color, o = {}) {
     // Plants and soil fill most of the screen and never shine: the cheap matte model is enough for them.
     const m = o.matte ? new THREE.MeshLambertMaterial({ color, side: o.side ?? THREE.FrontSide, vertexColors: !!o.colors, ...o.maps }) : new THREE.MeshStandardMaterial({
@@ -40,10 +40,12 @@ export function makeMaterials(assets, renderer) {
       envMap: reflections, envMapIntensity: o.reflect ?? 0.5, ...o.maps,
     });
     if (o.normal) m.normalScale.setScalar(o.normal);
-    if (!o.glsl && !o.rim && !o.through && !o.vertex) return m;
-    const key = JSON.stringify([o.matte, o.glsl, o.rim, o.through, o.vertex]);
+    const under = o.under ?? 'rg', live = o.live ?? true, plain = !o.glsl && !o.rim && !o.through && !o.vertex;
+    const key = JSON.stringify([o.matte, o.glsl, o.rim, o.through, o.vertex, under, live]);
     m.customProgramCacheKey = () => key;
     m.onBeforeCompile = (s) => {
+      shade(s, park, under, live);
+      if (plain) return;
       s.uniforms.sunView = { value: m.userData.sunView };
       s.uniforms.time = m.userData.time; s.uniforms.noiseMap = noiseMap;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;uniform float time;')
@@ -67,6 +69,7 @@ export function makeMaterials(assets, renderer) {
   const { tex } = assets;
   const leafMaps = { map: tex.leaf, alphaTest: 0.5 };
   return {
+    park,
     frame(camera, t) { sunView.copy(SUN).transformDirection(camera.matrixWorldInverse); time.value = t; },
     // Noha's coat is grown and baked in Blender: tools/noha.py
     coat: pbr('#fff', { rough: 0.58, maps: tex.noha, rim: 0.5 }),
@@ -86,18 +89,20 @@ export function makeMaterials(assets, renderer) {
     skin: pbr('#c98a68', { rough: 0.55, glsl: 'float n=vn(p*42.);H=n*.003;diffuseColor.rgb*=.75+.45*n;', rim: 0.7 }),
     hair: pbr('#ddd6cb', { rough: 0.55, side: THREE.DoubleSide, through: 0.35 }),
     fur: pbr('#fff', { rough: 0.8, colors: true, rim: 1.4 }),
-    path: pbr('#fff', { matte: true, maps: { map: tex.path.map, normalMap: tex.path.normalMap } }),
-    ground: pbr('#fff', { matte: true, maps: tex.ground }),
+    path: pbr('#fff', { matte: true, maps: { map: tex.path.map, normalMap: tex.path.normalMap }, under: 'rgb' }),
+    ground: pbr('#fff', { matte: true, under: 'rgb', maps: tex.ground }),
     bark: pbr('#fff', { rough: 0.95, maps: tex.bark, reflect: 0.3, rim: 0.35 }),
+    treeBark: pbr('#fff', { rough: 0.95, maps: tex.bark, reflect: 0.3, rim: 0.35, under: 'g', live: false }),
     stone: pbr('#fff', { rough: 0.9, glsl: 'float n=vn(p*7.)*.5+vn(p*18.)*.3+vn(p*50.)*.2;H=n*.02;diffuseColor.rgb=mix(vec3(.13,.12,.105),vec3(.42,.39,.34),n);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.09,.02),smoothstep(.5,.66,vn(p*3.+4.))*.6);' }),
     curb: pbr('#fff', { matte: true, glsl: 'float n=vn(p*18.)*.6+vn(p*50.)*.4;diffuseColor.rgb=mix(vec3(.15,.14,.12),vec3(.40,.37,.32),n);' }),
     bin: pbr('#1c6b48', { rough: 0.45, side: THREE.DoubleSide, glsl: 'float n=vn(p*24.);diffuseColor.rgb*=.7+.5*n;', rim: 0.6 }),
     leaves: pbr('#fff', { matte: true, side: THREE.DoubleSide, colors: true, maps: leafMaps, through: 1.5 }),
-    grass: pbr('#fff', { matte: true, side: THREE.DoubleSide, colors: true, through: 1.1, vertex: sway }),
-    lamp: pbr('#1d2420', { rough: 0.45, rim: 0.8 }),
+    grass: pbr('#fff', { matte: true, side: THREE.DoubleSide, colors: true, through: 1.1, under: 'rgb', vertex: sway }),
+    lamp: pbr('#1d2420', { rough: 0.45, rim: 0.8, under: 'g', live: false }),
+    leash: pbr('#15161a', { rough: 0.7, side: THREE.DoubleSide }),
     glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.1, 1.0) }),
     petals: pbr('#fff', { matte: true, side: THREE.DoubleSide, colors: true, through: 0.9, vertex: sway }),
-    drift: pbr('#fff', { matte: true, side: THREE.DoubleSide, maps: leafMaps, through: 1.4 }),
+    drift: pbr('#fff', { matte: true, side: THREE.DoubleSide, maps: leafMaps, through: 1.4, under: 'rgb' }),
     distant: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }),
   };
 }

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import sharp from 'sharp';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { addLightTrees } from './lod.mjs';
 
 const OUT = process.env.OUT || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
 const WHAT = process.argv[2];
@@ -416,5 +417,5 @@ async function bakeTextures() {
     jobs.push(sharp(b, { raw: { width: w, height: h, channels: 3 } }).webp({ quality: 96 }).toFile(path.join(OUT, 'sky.webp'))); }
   await Promise.all(jobs); console.log('textures: done');
 }
-if (WHAT === 'textures') await bakeTextures(); else bakeModels();
+if (WHAT === 'textures') await bakeTextures(); else { bakeModels(); if (WHAT !== 'shapes') await addLightTrees(); }
 if (WHAT === 'models') await Promise.all([['color', 86], ['normal', 84]].map(([tag, quality]) => sharp(path.join(WORK, `noha_${tag}.png`)).removeAlpha().webp({ quality }).toFile(path.join(OUT, `noha_${tag}.webp`))));

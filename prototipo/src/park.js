@@ -1,0 +1,101 @@
+import * as THREE from 'three';
+
+export const SUN = new THREE.Vector3(-0.42, 0.40, -0.81).normalize();
+/** The park repeats every this many metres, so all of it is built, and its shadows worked out, before the run. */
+export const LOOP = 160;
+const WIDE = 32; // metres of ground, across, that keep park shadows
+/** Follows the sun from a point down to the height of the path: everything on one ray of light ends at the same place. */
+const FALL = `vec2(${(-SUN.x / SUN.y).toFixed(5)},${(-SUN.z / SUN.y).toFixed(5)})`;
+const wrap = THREE.MathUtils.euclideanModulo;
+
+/** Things repeated along the park, cut in stretches of `size` metres. Each stretch has a near and a far version. */
+export class Strip {
+  constructor(parent, size, layers) {
+    this.size = size;
+    this.stretches = Array.from({ length: LOOP / size }, () => ({ near: [], far: [] }));
+    /** Every mesh, by layer */
+    this.all = layers.map(({ near, far, material, order, receive, matrices }) => {
+      const parts = this.stretches.map(() => []), meshes = [];
+      for (const m of matrices) parts[Math.floor(wrap(-m.elements[14], LOOP) / size) % parts.length].push(m);
+      parts.forEach((list, k) => {
+        if (!list.length) return;
+        for (const [geometry, slot] of [[near, 'near'], [far, 'far']]) {
+          const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+          list.forEach((m, i) => mesh.setMatrixAt(i, m));
+          mesh.receiveShadow = receive; mesh.renderOrder = order; mesh.computeBoundingSphere();
+          parent.add(mesh); meshes.push(mesh); this.stretches[k][slot].push(mesh);
+        }
+      });
+      return meshes;
+    });
+  }
+
+  /** Puts each stretch where the walker is about to need it. `behind`: metres kept at the back. `detailed`, `reach`: metres ahead. */
+  place(dist, { behind, detailed, reach }) {
+    const n = this.stretches.length, first = Math.floor((dist - behind) / this.size);
+    for (let i = first; i < first + n; i++) {
+      const k = wrap(i, n), s = this.stretches[k], ahead = i * this.size - dist, near = ahead < detailed, seen = ahead < reach;
+      for (const m of s.near) { m.visible = seen && near; m.position.z = (k - i) * this.size; }
+      for (const m of s.far) { m.visible = seen && !near; m.position.z = (k - i) * this.size; }
+    }
+  }
+}
+
+/**
+ * Shadows of everything that never moves, seen along the sun and stored once for the whole loop.
+ * Red: trunks and lamps. Green: leaves. Blue: kerb. Each surface picks what can fall on it, so nothing shades itself.
+ */
+export function bakeShade(renderer, casters) {
+  const long = Math.min(4096, renderer.capabilities.maxTextureSize);
+  const target = new THREE.WebGLRenderTarget(1024, long, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
+  const scene = new THREE.Scene(), camera = new THREE.Camera(), turn = { value: 0 };
+  for (const { geometry, matrices, channel, map } of casters) {
+    const material = new THREE.ShaderMaterial({
+      uniforms: { turn, map: { value: map ?? null } }, side: THREE.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
+      vertexShader: `uniform float turn;varying vec2 u;
+        void main(){u=uv;vec4 p=modelMatrix*instanceMatrix*vec4(position,1.);vec2 g=p.xz+${FALL}*p.y;
+        gl_Position=vec4(g.x/${(WIDE / 2).toFixed(1)},(turn-g.y/${LOOP.toFixed(1)})*2.-1.,0.,1.);}`,
+      fragmentShader: `uniform sampler2D map;varying vec2 u;
+        void main(){${map ? 'if(texture2D(map,u).a<.5)discard;' : ''}gl_FragColor=vec4(${[0, 1, 2].map((c) => (c === channel ? '0.' : '1.')).join(',')},1.);}`,
+    });
+    const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
+    matrices.forEach((m, i) => mesh.setMatrixAt(i, m)); mesh.frustumCulled = false; scene.add(mesh);
+  }
+  const color = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
+  renderer.setClearColor(0xffffff, 1); renderer.setRenderTarget(target); renderer.clear();
+  for (const t of [-1, 0, 1]) { turn.value = t; renderer.render(scene, camera); } // both ends of the loop fall on each other
+  renderer.setRenderTarget(null); renderer.setClearColor(color, alpha);
+  for (const m of scene.children) { m.material.dispose(); m.dispose(); }
+  return target.texture;
+}
+
+/**
+ * Teaches a lit material to read those shadows. `from`: channels that fall on it, like 'rgb'.
+ * `live`: it also gets the moving shadows of the characters and obstacles.
+ */
+export function shade(s, park, from, live) {
+  s.uniforms.park = park;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPark;')
+    .replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>\n#ifdef USE_SHADOWMAP\nvPark=worldPosition.xz+${FALL}*worldPosition.y;\n#endif`);
+  const lights = THREE.ShaderChunk.lights_fragment_begin.replace(/getShadow\( directionalShadowMap\[ i \].*?vDirectionalShadowCoord\[ i \] \)/,
+    `parkShade()${live ? '*liveShade(directionalShadowMap[ i ],directionalLightShadow,vDirectionalShadowCoord[ i ].xyz)' : ''}`);
+  s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', lights).replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
+    uniform sampler2D park;varying vec2 vPark;
+    float parkShade(){
+      vec4 t=texture2D(park,vec2(vPark.x/${WIDE.toFixed(1)}+.5,-vPark.y/${LOOP.toFixed(1)}));
+      return mix(${[...from].map((c) => 't.' + c).join('*')},1.,smoothstep(${(WIDE / 2 - 2).toFixed(1)},${(WIDE / 2).toFixed(1)},abs(vPark.x)));
+    }
+    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    #define AT(X,Y) texture2DCompare(m,at.xy+vec2(X,Y),at.z)
+    float liveShade(sampler2D m,DirectionalLightShadow l,vec3 at){
+      at.z+=l.shadowBias;
+      if(at.x<0.||at.x>1.||at.y<0.||at.y>1.||at.z>1.)return 1.;
+      vec2 r=l.shadowRadius/l.shadowMapSize,h=r*.5;
+      float s=AT(-r.x,-r.y)+AT(r.x,-r.y)+AT(-r.x,r.y)+AT(r.x,r.y)+AT(0.,0.);
+      if(s>4.5)return 1.;
+      if(s<.5)return 0.; // all agree: only the edge of a shadow needs the rest
+      return (s+AT(0.,-r.y)+AT(-r.x,0.)+AT(r.x,0.)+AT(0.,r.y)+AT(-h.x,-h.y)+AT(h.x,-h.y)+AT(-h.x,h.y)+AT(h.x,h.y))/13.;
+    }
+    #endif`);
+}

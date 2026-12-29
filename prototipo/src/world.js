@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { LANES } from './rules.js';
-import { SUN } from './materials.js';
+import { LOOP, SUN, Strip, bakeShade } from './park.js';
 import { toActors } from './stage.js';
 
 const HALF = 2.5; // half the width of the path
@@ -10,7 +10,7 @@ export const slope = (x) => (x < -8.5 ? -((-x - 8.5) ** 1.35) * 0.22 : 0) + (x >
 
 export class World {
   constructor(scene, assets, mat) {
-    Object.assign(this, { scene, assets, mat, rows: new Map(), step: null, treeStep: null });
+    Object.assign(this, { scene, assets, mat, rows: new Map() });
     const mesh = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; return o; };
     this.mesh = mesh;
 
@@ -34,26 +34,51 @@ export class World {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); this.uv(g, 4); g.computeVertexNormals();
       this.ground.add(mesh(g, mat.ground, false));
     }
-    const curb = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.15, 0.94), mat.curb, 340); curb.receiveShadow = curb.castShadow = true; curb.frustumCulled = false;
+    const curb = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.15, 0.94), mat.curb, 340); curb.receiveShadow = true; this.curb = curb; curb.frustumCulled = false;
     const o = new THREE.Object3D();
     for (let i = 0; i < 340; i++) { const k = i >> 1, r = k % 20; o.position.set((i % 2 ? 1 : -1) * (HALF + 0.07), 0.03 + 0.02 * (rnd(r, i % 2) - 0.5), 12 - k); o.rotation.set(0, 0.05 * (rnd(r, 3 + (i % 2)) - 0.5), 0); o.updateMatrix(); curb.setMatrixAt(i, o.matrix); }
     this.floor = [...this.ground.children]; // path and soil
     this.ground.add(curb);
 
-    // Same blades near and far, but far patches draw only a third of them.
-    const near = assets.geometry('grass'), thin = new THREE.BufferGeometry().setIndex(near.index);
-    for (const k in near.attributes) thin.setAttribute(k, near.attributes[k]);
-    this.grass = [[near, 24], [thin, 56]].map(([g, n]) => { const m = new THREE.InstancedMesh(g, mat.grass, n); m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return m; });
-    this.trees = [0, 1].map((k) => ['trunk', 'leaves'].map((p) => { const m = new THREE.InstancedMesh(assets.geometry(p + k), p === 'trunk' ? mat.bark : mat.leaves, 70); m.castShadow = true; m.receiveShadow = p === 'trunk'; m.frustumCulled = false;
-      // Only trees whose shadow can reach the visible path go through the shadow pass
-      m.onBeforeShadow = () => { m.count = m.userData.near; }; m.onAfterShadow = () => { m.count = m.userData.all; }; if (p === 'leaves') m.customDepthMaterial = this.leafDepth(); scene.add(m); return m; }));
-
+    this.plant();
     this.roadside();
-    this.trees.flat().forEach((m) => { m.renderOrder = 1; }); this.grass.forEach((m) => { m.renderOrder = 2; }); this.ground.children.forEach((m) => { m.renderOrder = 3; }); this.far.children.forEach((m) => { if (m.isMesh) m.renderOrder = 4; });
+    this.ground.children.forEach((m) => { m.renderOrder = 3; }); this.far.children.forEach((m) => { if (m.isMesh) m.renderOrder = 4; });
     this.light();
     this.dust();
     this.squirrel = mesh(assets.geometry('squirrel'), mat.fur); this.squirrel.scale.setScalar(1.7); scene.add(toActors(this.squirrel));
     this.leash();
+  }
+
+  /** Trees and grass for the whole loop. Nothing here is worked out again during the run: stretches only move ahead once left behind. */
+  plant() {
+    const { scene, assets, mat } = this, o = new THREE.Object3D(), G = (n) => assets.geometry(n), trees = [[], []], tiles = [], places = 27;
+    for (let k = 0; k < places; k++) for (const s of [-1, 1, 2]) {
+      const id = k * 3 + s; if (rnd(id, 1) > (s < 0 ? 0.42 : s === 1 ? 0.72 : 0.8)) continue; // the left side stays open to the valley
+      const x = s < 0 ? -5 - 2.8 * rnd(id, 2) : s === 1 ? 5.2 + 2.5 * rnd(id, 2) : 11 + 7 * rnd(id, 2);
+      o.position.set(x, slope(x), -(((k * LOOP) / places + 4 * rnd(id, 4)) % LOOP)); o.rotation.set(0, rnd(id, 5) * 6.28, 0); o.scale.setScalar(0.85 + 0.4 * rnd(id, 6)); o.updateMatrix();
+      trees[rnd(id, 3) < 0.5 ? 0 : 1].push(o.matrix.clone());
+    }
+    o.rotation.order = 'ZYX';
+    for (let k = 0; k < LOOP / 4; k++) for (const c of [-8.55, -4.6, 4.6, 8.55]) {
+      const id = k * 7 + c, lean = Math.atan((slope(c + 1) - slope(c - 1)) / 2);
+      o.position.set(c, slope(c) - 0.02, -k * 4); o.rotation.set(0, Math.floor(rnd(id) * 4) * (Math.PI / 2), lean); o.scale.set(1, 0.85 + 0.4 * rnd(id, 5), 1); o.updateMatrix(); tiles.push(o.matrix.clone());
+    }
+    // Same blades near and far, but far patches draw only a third of them.
+    const near = G('grass'), thin = new THREE.BufferGeometry().setIndex(near.index);
+    for (const k in near.attributes) thin.setAttribute(k, near.attributes[k]);
+    this.blades = [near, thin];
+    this.grass = new Strip(scene, 8, [{ near, far: thin, material: mat.grass, order: 2, receive: true, matrices: tiles }]);
+    this.trees = new Strip(scene, 20, [0, 1].flatMap((k) => [
+      { near: G('trunk' + k), far: G('trunk' + k + 'Far'), material: mat.treeBark, order: 1, receive: true, matrices: trees[k] },
+      { near: G('leaves' + k), far: G('leaves' + k + 'Far'), material: mat.leaves, order: 1, receive: false, matrices: trees[k] },
+    ]));
+    this.casters = [0, 1].flatMap((k) => [{ geometry: G('trunk' + k), matrices: trees[k], channel: 0 }, { geometry: G('leaves' + k), matrices: trees[k], channel: 1, map: assets.tex.leaf }]);
+  }
+
+  /** Works out the shadows of the park. Once, while loading. */
+  bake(renderer) {
+    const still = (mesh, channel) => ({ geometry: mesh.geometry, channel, matrices: Array.from({ length: mesh.count }, (_, i) => { const m = new THREE.Matrix4(); mesh.getMatrixAt(i, m); return m; }) });
+    this.mat.park.value = bakeShade(renderer, [...this.casters, still(this.lamps[0], 0), still(this.curb, 2)]);
   }
 
   /** Lamps, fallen leaves, flowers and drifting leaves: near things passing by are what make speed visible. */
@@ -62,7 +87,7 @@ export class World {
     const make = (g, m, n, cast) => { const i = new THREE.InstancedMesh(g, m, n); i.castShadow = cast; i.receiveShadow = !cast; i.frustumCulled = false; return i; };
     const post = new THREE.LatheGeometry([[0.13, 0], [0.13, 0.12], [0.07, 0.2], [0.05, 0.5], [0.042, 3.1], [0.09, 3.16], [0.05, 3.22]].map((p) => new THREE.Vector2(...p)), 10);
     const globe = new THREE.SphereGeometry(0.19, 14, 10); globe.translate(0, 3.42, 0);
-    this.lamps = [make(post, mat.lamp, 18, true), make(globe, mat.glow, 18, false)];
+    this.lamps = [make(post, mat.lamp, 18, false), make(globe, mat.glow, 18, false)];
     for (let i = 0; i < 18; i++) { o.position.set(i % 2 ? 3.05 : -3.05, 0, 10 - (i >> 1) * 20 - (i % 2 ? 10 : 0)); o.updateMatrix(); for (const l of this.lamps) l.setMatrixAt(i, o.matrix); }
     // These repeat every 20 m, like the ground they lie on
     const flat = new THREE.PlaneGeometry(0.17, 0.17); flat.rotateX(-Math.PI / 2);
@@ -99,7 +124,10 @@ export class World {
     const at = camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(6).add(camera.position), puff = this.puffs[0].s;
     const all = ['log', 'branch', 'bench', 'rock', 'bin', 'tree'].map((look, i) => this.makeRow({ id: -1 - i, look, lanes: [1], z: 0 }));
     for (const o of [...all, this.squirrel, puff]) o.position.set(at.x, 0, at.z);
-    puff.position.y = at.y; puff.visible = this.squirrel.visible = true; draw();
+    puff.position.y = at.y; puff.visible = this.squirrel.visible = true;
+    const park = [...this.trees.all, ...this.grass.all].flat(); for (const m of park) { m.visible = true; m.frustumCulled = false; }
+    draw(); for (const m of park) m.frustumCulled = true;
+    this.scenery(0);
     for (const g of all) this.scene.remove(g); puff.visible = this.squirrel.visible = false;
   }
 
@@ -110,8 +138,14 @@ export class World {
   glow() { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.soft([[0, 0.9], [0.12, 0.42], [0.4, 0.13], [1, 0]]), color: new THREE.Color(1, 0.72, 0.42), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.8 })); s.position.copy(SUN).multiplyScalar(3000); s.scale.setScalar(2600); return s; }
 
   light() {
-    this.sun = new THREE.DirectionalLight(new THREE.Color(1, 0.72, 0.43), 5.2); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(this.sun.shadow.camera, { left: -13, right: 13, top: 17, bottom: -9, near: 1, far: 70 }); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03; this.sun.shadow.radius = 3;
+    this.sun = new THREE.DirectionalLight(new THREE.Color(1, 0.72, 0.43), 5.2); this.sun.castShadow = true;
+    // The sun only has to look at the path, where everything that moves is: seen from it, that is this box around the point it aims at
+    const right = (this._r = new THREE.Vector3(0, 1, 0).cross(SUN).normalize()), up = (this._u = SUN.clone().cross(right)), corner = new THREE.Vector3(), box = { left: 0, right: 0, top: 0, bottom: 0, near: 1, far: 70 };
+    for (const x of [-2.9, 2.9]) for (const y of [0, 4.6]) for (const z of [8, -21]) {
+      const a = corner.set(x, y, z).dot(right), b = corner.dot(up);
+      box.left = Math.min(box.left, a); box.right = Math.max(box.right, a); box.bottom = Math.min(box.bottom, b); box.top = Math.max(box.top, b);
+    }
+    Object.assign(this.sun.shadow.camera, box); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03; this.sun.shadow.radius = 3;
     this.bounce = new THREE.DirectionalLight(new THREE.Color(1, 0.86, 0.70), 1.15);
     this.scene.add(this.sun, this.sun.target, this.bounce, this.bounce.target, new THREE.HemisphereLight(new THREE.Color(0.62, 0.74, 1), new THREE.Color(0.36, 0.27, 0.15), 1.25));
     const blob = new THREE.PlaneGeometry(1, 1); blob.rotateX(-Math.PI / 2);
@@ -129,7 +163,7 @@ export class World {
   leash() {
     const N = 20, g = new THREE.BufferGeometry(), idx = []; this.leashPos = new Float32Array(N * 4 * 3);
     for (let i = 0; i < N - 1; i++) for (let k = 0; k < 4; k++) { const a = i * 4 + k, b = i * 4 + ((k + 1) % 4); idx.push(a, b, a + 4, b, b + 4, a + 4); }
-    g.setAttribute('position', new THREE.BufferAttribute(this.leashPos, 3)); g.setIndex(idx); this.leashMesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#15161a', roughness: 0.7, side: THREE.DoubleSide })); this.leashMesh.castShadow = true; this.leashMesh.frustumCulled = false; this.scene.add(toActors(this.leashMesh));
+    g.setAttribute('position', new THREE.BufferAttribute(this.leashPos, 3)); g.setIndex(idx); this.leashMesh = new THREE.Mesh(g, this.mat.leash); this.leashMesh.castShadow = true; this.leashMesh.frustumCulled = false; this.scene.add(toActors(this.leashMesh));
   }
   drawLeash(a, b, sag, t) {
     const N = 20, P = this.leashPos, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
@@ -156,27 +190,11 @@ export class World {
     return g;
   }
 
-  reset() { for (const g of this.rows.values()) this.scene.remove(g); this.rows.clear(); this.step = this.treeStep = null; for (const p of this.puffs) { p.life = 0; p.s.visible = false; } }
+  reset() { for (const g of this.rows.values()) this.scene.remove(g); this.rows.clear(); for (const p of this.puffs) { p.life = 0; p.s.visible = false; } }
 
   scenery(dist) {
-    const o = new THREE.Object3D(), k = Math.floor(dist / 4);
-    if (k !== this.step) {
-      this.step = k; let i = 0;
-      for (let r = -1; r < 19; r++) for (const c of [-8.55, -4.6, 4.6, 8.55]) { const id = (k + r) * 7 + c, y = slope(c), a = slope(c + 1) - slope(c - 1); o.position.set(c, y - 0.02, -(k + r) * 4); o.rotation.set(0, Math.floor(rnd(id) * 4) * (Math.PI / 2), 0); o.rotation.order = 'ZYX'; o.rotation.z = Math.atan(a / 2); o.scale.set(1, 0.85 + 0.4 * rnd(id, 5), 1); o.updateMatrix(); const far = i >= 24; this.grass[+far].setMatrixAt(far ? i - 24 : i, o.matrix); i++; }
-      for (const m of this.grass) m.instanceMatrix.needsUpdate = true;
-    }
-    const t = Math.floor(dist / 6);
-    if (t !== this.treeStep) {
-      this.treeStep = t; const n = [0, 0], near = [0, 0]; o.rotation.order = 'XYZ';
-      for (let r = -2; r < (this.reach || 21); r++) for (const s of [-1, 1, 2]) {
-        const id = (t + r) * 3 + s; if (rnd(id, 1) > (s < 0 ? 0.42 : s === 1 ? 0.72 : 0.8)) continue; // the left side stays open to the valley
-        const x = s < 0 ? -5 - 2.8 * rnd(id, 2) : s === 1 ? 5.2 + 2.5 * rnd(id, 2) : 11 + 7 * rnd(id, 2), type = rnd(id, 3) < 0.5 ? 0 : 1;
-        if (n[type] >= 70) continue;
-        o.position.set(x, slope(x), -(t + r) * 6 - 4 * rnd(id, 4)); o.rotation.set(0, rnd(id, 5) * 6.28, 0); o.scale.setScalar(0.85 + 0.4 * rnd(id, 6)); o.updateMatrix();
-        for (const m of this.trees[type]) m.setMatrixAt(n[type], o.matrix); n[type]++; if (r < 4) near[type] = n[type];
-      }
-      this.trees.forEach((pair, j) => pair.forEach((m) => { m.count = m.userData.all = n[j]; m.userData.near = near[j]; m.instanceMatrix.needsUpdate = true; }));
-    }
+    this.trees.place(dist, { behind: 13, detailed: 40, reach: this.reach });
+    this.grass.place(dist, { behind: 8, detailed: 14, reach: 72 });
     this.ground.position.z = -Math.floor(dist / 20) * 20;
   }
 
@@ -189,8 +207,8 @@ export class World {
     for (const [id, o] of this.rows) if (!live.has(id)) { this.scene.remove(o); this.rows.delete(id); }
     this.blow(z, (this.time = (this.time || 0) + dt));
     // The shadow map moves in whole texels, so shadow edges do not crawl
-    const right = (this._r ??= new THREE.Vector3(0, 1, 0).cross(SUN).normalize()), up = (this._u ??= SUN.clone().cross(right)), at = this.sun.target.position.set(0, 0, z - 5), texel = 26 / this.sun.shadow.mapSize.x;
-    for (const axis of [right, up]) { const p = at.dot(axis); at.addScaledVector(axis, Math.round(p / texel) * texel - p); }
+    const at = this.sun.target.position.set(0, 0, z - 5), texel = this.texel;
+    for (const axis of [this._r, this._u]) { const p = at.dot(axis); at.addScaledVector(axis, Math.round(p / texel) * texel - p); }
     this.sun.position.copy(at).addScaledVector(SUN, 34);
     this.bounce.target.position.set(0, 1, z - 3); this.bounce.position.set(3, 4, z + 8);
     actors.forEach((a, i) => { const b = this.blobs[i]; b.position.set(a.x, 0.02, a.z); b.material.opacity = 0.6 * Math.max(0.15, 1 - a.y); });
@@ -198,9 +216,11 @@ export class World {
   }
 
   quality(level) { // 0 low, 1 medium, 2 high
-    this.reach = [14, 18, 21][level]; this.treeStep = null;
+    this.reach = [84, 108, 126][level];
     for (const m of this.small) m.count = 180 * [2, 4, 7][level]; // whole 20 m stretches, nearest first
-    this.grass.forEach((m, far) => { const blades = m.geometry.index.count / 9; m.geometry.setDrawRange(0, Math.floor(blades * [0.35, 0.65, 1][level] * (far ? 0.33 : 1)) * 9); });
-    const size = [1024, 1280, 1536][level]; if (this.sun.shadow.mapSize.x !== size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
+    this.blades.forEach((g, far) => { g.setDrawRange(0, Math.floor((g.index.count / 9) * [0.35, 0.65, 1][level] * (far ? 0.33 : 1)) * 9); });
+    const { shadow } = this.sun, c = shadow.camera; this.texel = 26 / [1024, 1280, 1536][level];
+    const wide = Math.ceil((c.right - c.left) / this.texel), high = Math.ceil((c.top - c.bottom) / this.texel);
+    if (shadow.mapSize.x !== wide) { shadow.mapSize.set(wide, high); c.right = c.left + wide * this.texel; c.top = c.bottom + high * this.texel; c.updateProjectionMatrix(); shadow.map?.dispose(); shadow.map = null; }
   }
 }

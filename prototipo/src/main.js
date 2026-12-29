@@ -201,7 +201,7 @@ function frame(now) {
     mat = makeMaterials(assets, renderer); world = new World(scene, assets, mat); noha = new Noha(assets, mat); gnome = new Gnome(assets, mat);
     scene.add(toActors(noha.group), toActors(gnome.group)); stage = new Stage(renderer, scene, world.sun, world.floor);
     game = createGame({ level: 1, seed: 5 }); if (query.has('fixed') || query.has('at')) stage.scale = +query.get('fixed') || 1; else stage.scale = strong ? 1 : 0.6;
-    world.quality(q.tier); resize(); tick(0.001); world.warmUp(camera, () => stage.render(camera)); addEventListener('resize', resize);
+    world.bake(renderer); world.quality(q.tier); resize(); tick(0.001); world.warmUp(camera, () => stage.render(camera)); addEventListener('resize', resize);
     window.noha = { get game() { return game; }, get mode() { return mode; }, tick, dog: noha, gnome, renderer, stage, world, render: (shadows = true) => stage.render(camera, shadows) };
     if (query.has('at')) { // frozen frame for checking poses: ?demo&at=seconds
       const at = +query.get('at'); if (at > 0) { start(); if (query.has('dist')) game.dist = +query.get('dist'); }
