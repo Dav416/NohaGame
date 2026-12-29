@@ -5,9 +5,9 @@
 // Uses the three buttons like a player would. Results go to the console.
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), saved = localStorage.getItem('noha-quality');
 let bad = 0; const check = (name, ok, info = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${info}`); };
-const f = document.getElementById('f'); let w, $;
+const f = document.getElementById('f'); let w, $, n;
 const until = async (ok) => { for (let i = 0; i < 1500 && !ok(); i++) await wait(20); if (!ok()) throw new Error('waited too long for ' + ok); };
-const open = async () => { f.src = '../index.html?seed=5&t=' + performance.now(); await wait(100); await until(() => f.contentWindow.noha && !f.contentDocument.getElementById('quality').hidden); w = f.contentWindow; $ = (id) => f.contentDocument.getElementById(id); };
+const open = async () => { f.src = '../index.html?seed=5&mode=levels&t=' + performance.now(); await wait(100); await until(() => f.contentWindow.noha && f.contentWindow.noha !== n && !f.contentDocument.getElementById('quality').hidden); w = f.contentWindow; n = w.noha; $ = (id) => f.contentDocument.getElementById(id); };
 const chosen = () => f.contentDocument.querySelector('#quality input:checked')?.value;
 const pick = async (value) => { f.contentDocument.querySelector(`#quality [value=${value}]`).click(); await wait(50); await until(() => !$('quality').disabled); };
 const body = () => w.noha.dog.group.children.find((o) => o.geometry?.name.startsWith('dogBody')).geometry.name;

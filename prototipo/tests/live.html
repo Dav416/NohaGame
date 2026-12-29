@@ -3,7 +3,7 @@
 <title>Live check</title>
 <style>body{margin:0}iframe{border:0;width:100vw;height:100vh}</style>
 <!-- Plays the real page like a person would. Results go to the console. -->
-<iframe id="f" src="../index.html?seed=3&log"></iframe>
+<iframe id="f" src="../index.html?seed=3&log&mode=levels"></iframe>
 <script type="module">
 const f = document.getElementById('f'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 25000) => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout: ' + fn); await wait(50); } };

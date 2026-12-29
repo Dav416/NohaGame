@@ -2,7 +2,7 @@
 
 Juego 3D para el navegador. Un duende saca a pasear a Noha, una braco alemán con muchísima fuerza. El paseo empieza tranquilo, hasta que ella ve una ardilla y lo arrastra por todo el parque.
 
-Es un prototipo: hoy tiene un paisaje (un parque en la montaña) y tres niveles.
+Es un prototipo: hoy tiene un paisaje (un parque en la montaña), dos modos sin final y tres niveles.
 
 ## Cómo jugar
 
@@ -26,7 +26,18 @@ Abre <http://localhost:8123/>. Con doble clic en `index.html` no funciona.
 - En el celular puedes encadenar movimientos sin levantar el dedo y usar los dos pulgares.
 - Tienes 3 corazones y cada golpe quita medio.
 - Cuando Noha jale hacia un lado, mueve la correa hacia el contrario para frenarla. Si no lo haces, te lanza de costado y pierdes el control por un instante.
-- Ganas el nivel cuando Noha se cansa.
+
+### Modos
+
+Se eligen en el inicio o al terminar un paseo.
+
+| Modo | Cómo es |
+|---|---|
+| Libre | Sin final. Menos obstáculos y más tiempo para frenar a Noha; se complica poco a poco |
+| Competitivo | Sin final. La dificultad sube el doble de rápido y llega más lejos |
+| Niveles | Tres paseos con meta. Ganas cuando Noha se cansa |
+
+En los modos sin final, una bandera roja marca tu récord en el camino y al final de la barra de arriba. Cada modo tiene el suyo y se guarda en ese navegador, aunque dejes la partida en pausa y te vayas.
 
 ## Configuración
 
@@ -71,7 +82,8 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 
 | Dentro de `prototipo/` | Qué contiene |
 |---|---|
-| `src/rules.js` | Reglas, niveles y dificultad (`LEVELS` y `TUNING`), sin gráficos |
+| `src/rules.js` | Reglas, modos y dificultad (`LEVELS`, `ENDLESS` y `TUNING`), sin gráficos |
+| `src/records.js` | Récord de cada modo sin final |
 | `src/swipes.js` | Convierte los gestos de los dedos en acciones, sin gráficos |
 | `src/mixer.js`, `src/settings.js` | Volumen de cada sonido, silencio y valores por defecto; se recuerdan en el navegador |
 | `src/pant.js` | Medidas del jadeo de un perro real, tomadas de "Dog Panting" de onehugeeye (freesound.org/s/511319, CC0) |
@@ -87,8 +99,8 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
 
 ```bash
-npm test                     # pruebas de las reglas, los gestos, la calidad, el sonido y los volúmenes
-node tools/difficulty.mjs    # dificultad estimada por nivel
+npm test                     # pruebas de las reglas, los récords, los gestos, la calidad, el sonido y los volúmenes
+node tools/difficulty.mjs    # dificultad estimada por nivel y metros por modo
 ```
 
 Para rehacer a Noha después de cambiar su forma o su pelaje, desde `prototipo/`:
@@ -100,6 +112,6 @@ blender -b --factory-startup --python tools/noha.py -- tools/work
 node tools/bake.mjs models
 ```
 
-Con el servidor abierto, `tests/live.html` juega la página real, `tests/quality.html` prueba los tres niveles de calidad, `tests/sound.html` mide el sonido, `tests/settings.html` usa la configuración y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.
+Con el servidor abierto, `tests/live.html` juega la página real, `tests/quality.html` prueba los tres niveles de calidad, `tests/sound.html` mide el sonido, `tests/settings.html` usa la configuración, `tests/modes.html` prueba los modos y los récords y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.
 
 Para medir sin que la calidad cambie, agrega `?fixed=1` a la dirección: el paisaje queda al 100 % y **Configuración** no muestra los niveles de calidad. Para jugar, usa la dirección sin eso.

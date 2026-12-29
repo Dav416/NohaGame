@@ -44,6 +44,7 @@ export class World {
     this.roadside();
     this.ground.children.forEach((m) => { m.renderOrder = 3; }); this.far.children.forEach((m) => { if (m.isMesh && !m.renderOrder) m.renderOrder = 4; });
     this.light();
+    this.pennant();
     this.dust();
     this.squirrel = mesh(assets.geometry('squirrel'), mat.fur); this.squirrel.scale.setScalar(1.7); scene.add(toActors(this.squirrel));
     this.leash();
@@ -137,12 +138,12 @@ export class World {
   warmUp(camera, draw) {
     const at = camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(6).add(camera.position), puff = this.puffs[0].s;
     const all = ['log', 'branch', 'bench', 'rock', 'bin', 'tree'].map((look, i) => this.makeRow({ id: -1 - i, look, lanes: [1], z: 0 }));
-    for (const o of [...all, this.squirrel, puff]) o.position.set(at.x, 0, at.z);
-    puff.position.y = at.y; puff.visible = this.squirrel.visible = true;
+    for (const o of [...all, this.squirrel, this.flag, puff]) o.position.set(at.x, 0, at.z);
+    puff.position.y = at.y; puff.visible = this.squirrel.visible = this.flag.visible = true;
     const park = [...this.trees.all, ...this.grass.all, ...this.lush.all].flat(); for (const m of park) { m.visible = true; m.frustumCulled = false; }
     draw(); for (const m of park) m.frustumCulled = true;
     this.scenery(0);
-    for (const g of all) this.scene.remove(g); puff.visible = this.squirrel.visible = false;
+    for (const g of all) this.scene.remove(g); puff.visible = this.squirrel.visible = this.flag.visible = false; this.mark(0);
   }
 
   uv(g, period) { const p = g.attributes.position, uv = []; for (let i = 0; i < p.count; i++) uv.push(p.getX(i) / period + 0.5, -p.getZ(i) / period); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); }
@@ -204,6 +205,27 @@ export class World {
     return g;
   }
 
+  /** The red flag of the record: a pole on each side and a line across the path. */
+  pennant() {
+    const g = (this.flag = new THREE.Group()), red = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.02, 0.02), side: THREE.DoubleSide }), silk = red.clone(), wood = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.66, 0.52) });
+    const pole = new THREE.CylinderGeometry(0.035, 0.045, 3.1, 8), line = new THREE.PlaneGeometry(HALF * 2, 0.32); pole.translate(0, 1.55, 0); line.rotateX(-Math.PI / 2);
+    this.cloth = new THREE.PlaneGeometry(1.15, 0.75, 12, 1); this.cloth.translate(0.575, 2.65, 0); silk.vertexColors = true; this.cloth.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.cloth.attributes.position.count * 3).fill(1), 3));
+    for (const s of [-1, 1]) { const side = new THREE.Group(); side.position.x = s * (HALF + 0.4); side.scale.x = s; side.add(new THREE.Mesh(pole, wood), new THREE.Mesh(this.cloth, silk)); g.add(side); }
+    const across = new THREE.Mesh(line, red); across.position.y = 0.025; g.add(across);
+    g.visible = false; this.scene.add(toActors(g));
+  }
+  /** Where the record is, in metres. 0 takes the flag away. */
+  mark(metres) { this.goalpost = metres; this.flag.position.z = -metres; this.flag.visible = false; }
+  wave(dist, t) {
+    const ahead = this.goalpost - dist; if (!(this.flag.visible = this.goalpost > 0 && ahead > -4 && ahead < 125)) return;
+    const { position: p, color: c } = this.cloth.attributes;
+    for (let i = 0; i < p.count; i++) { // the folds are drawn as light and shade: it has no other light
+      const x = p.getX(i), a = t * 7 - x * 7, fold = 1 + 0.42 * Math.min(1, x * 3) * Math.cos(a);
+      p.setY(i, (i < p.count / 2 ? 3.02 : 2.27) + x * (0.09 * Math.sin(a) - 0.07)); p.setZ(i, 0.16 * x * Math.sin(a)); c.setXYZ(i, fold, fold, fold);
+    }
+    p.needsUpdate = c.needsUpdate = true;
+  }
+
   reset() { for (const g of this.rows.values()) this.scene.remove(g); this.rows.clear(); for (const p of this.puffs) { p.life = 0; p.s.visible = false; } }
 
   scenery(dist) {
@@ -221,7 +243,7 @@ export class World {
     const live = new Set();
     for (const row of g.rows) { if (row.type === 'yank' || row.z < g.dist - 1.4 || row.z > g.dist + 95) continue; live.add(row.id); if (!this.rows.has(row.id)) this.rows.set(row.id, this.makeRow(row)); }
     for (const [id, o] of this.rows) if (!live.has(id)) { this.scene.remove(o); this.rows.delete(id); }
-    this.blow(z, (this.time = (this.time || 0) + dt));
+    this.blow(z, (this.time = (this.time || 0) + dt)); this.wave(g.dist, this.time);
     // The shadow map moves in whole texels, so shadow edges do not crawl
     const at = this.sun.target.position.set(0, 0, z - 5), texel = this.texel;
     for (const axis of [this._r, this._u]) { const p = at.dot(axis); at.addScaledVector(axis, Math.round(p / texel) * texel - p); }

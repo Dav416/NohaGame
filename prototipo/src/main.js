@@ -6,10 +6,11 @@ import { Stage, toActors, twoVersions } from './stage.js';
 import { Noha, damp } from './noha.js';
 import { Gnome } from './gnome.js';
 import { createSwipes } from './swipes.js';
+import { Records } from './records.js';
 import { Sound } from './sound.js';
 import { createVolumes } from './settings.js';
 import { PRESETS, Quality, choose, recommend } from './quality.js';
-import { createGame, step, autopilot, openLane, gateAhead, LANES, LEVELS, TUNING } from './rules.js';
+import { createGame, step, autopilot, openLane, gateAhead, LANES, LEVELS, ENDLESS, TUNING } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -96,6 +97,23 @@ function tune(ms) {
   if (query.has('log')) console.log('FPS ' + $('fps').textContent + ' ' + mode + ' ' + Math.floor(game.dist));
 }
 
+// ---------- modes and records
+const KINDS = { free: ['Modo libre', 'Sin final y más tranquilo. Se complica poco a poco.'], competitive: ['Modo competitivo', 'Sin final. Se acelera el doble de rápido.'], levels: ['Niveles', 'Tres paseos con meta, cada uno más difícil.'] };
+const remember = (key, value) => { try { localStorage.setItem(key, value); } catch { /* it lasts until the page is closed */ } }, recall = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const records = new Records(recall('noha-records'));
+let kind = [query.get('mode'), demo || query.has('at') || query.has('level') ? 'levels' : null, recall('noha-mode'), 'free'].find((k) => KINDS[k]);
+let record = 0, beaten = false; // the one to beat in this run: it stays put while a new one grows
+$('modes').querySelector(`[value=${kind}]`).checked = true;
+$('modes').onchange = (e) => { kind = e.target.value; remember('noha-mode', kind); $('text').textContent = about(); $('go').textContent = 'Salir a pasear'; };
+function about() { const best = records.best(kind); return KINDS[kind][1] + (best ? ` Tu récord: ${best} m.` : ''); }
+/** Called also when pausing or leaving, so closing the page does not lose the record. */
+function keep() { if (!demo && ENDLESS[game.mode] && records.beat(game.mode, game.dist)) remember('noha-records', records.save()); }
+const result = (metres) => (metres > record ? `¡Nuevo récord: ${metres} m!` : `Noha te arrastró ${metres} m. Tu récord: ${record} m.`);
+function overtake() {
+  if (!record || beaten || game.dist <= record) return;
+  beaten = true; shake = 0.5; sound.bark(dogX * 0.3, 2); call('¡Nuevo récord!'); for (let i = 0; i < 14; i++) world.puff((Math.random() - 0.5) * 4, 0.1, -record, 0.4, 1.8);
+}
+
 // ---------- interface
 function hearts() {
   const one = (f, i) => `<svg viewBox="0 0 32 30"><defs><linearGradient id="h${i}"><stop offset="${f}" stop-color="#e02a3c"/><stop offset="${f}" stop-color="#000" stop-opacity=".45"/></linearGradient></defs><path d="M16 28C2 18 2 10 4 6c3-5 9-4 12 1 3-5 9-6 12-1 2 4 2 12-12 22z" fill="url(#h${i})" stroke="#fff6e6" stroke-width="2" stroke-linejoin="round"/></svg>`;
@@ -103,17 +121,18 @@ function hearts() {
   $('hearts').setAttribute('aria-label', `Vidas: ${game.hp / 2} de 3`);
 }
 function call(text) { const c = $('call'); c.textContent = text; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); }
-function panel(title, text, button) { $('panel').hidden = !title; if (!title) return; $('panel').querySelector('h1').textContent = title; $('text').textContent = text; $('go').textContent = button; $('go').hidden = false; $('go').focus({ preventScroll: true }); }
+function panel(title, text, button) { $('panel').hidden = !title; $('modes').hidden = mode === 'pause'; if (!title) return; $('panel').querySelector('h1').textContent = title; $('text').textContent = text; $('go').textContent = button; $('go').hidden = false; $('go').focus({ preventScroll: true }); }
 
 function start() {
   if (quality?.rest() && !fixed) apply(PRESETS[preset][quality.step]);
-  game = createGame({ level, seed: +query.get('seed') || 1 + ((Date.now() + runs++ * 7919) % 100000) });
+  game = createGame({ mode: kind, level, seed: +query.get('seed') || 1 + ((Date.now() + runs++ * 7919) % 100000) });
+  record = records.best(kind); beaten = false; world.mark(record); $('bar').hidden = !record && kind !== 'levels'; $('bar').className = record ? 'record' : '';
   world.reset(); jumped.clear(); dogX = 0; endT = 0; coast = 0; lastX = 0; press = {}; mode = 'play'; gnome.fallen = 0; gnome.sit = 0;
   $('hud').hidden = false; barWidth = $('bar').clientWidth; panel(null); hearts(); dress(); snap = true;
 }
 let snap = true;
-$('go').onclick = () => { sound.start(); if (mode === 'pause') { mode = 'play'; panel(null); return; } if (game?.phase === 'won') level = level < LEVELS.length ? level + 1 : 1; start(); };
-function pause() { if (mode === 'play' && game.phase !== 'won' && game.phase !== 'lost') { mode = 'pause'; sound.pause(true); swipes.clear(); panel('Pausa', `Nivel ${level} · ${Math.floor(game.dist)} m`, 'Seguir'); } }
+$('go').onclick = () => { sound.start(); if (mode === 'pause') { mode = 'play'; panel(null); return; } if (game?.phase === 'won' && game.mode === kind) level = level < LEVELS.length ? level + 1 : 1; start(); };
+function pause() { if (mode === 'play' && game.phase !== 'won' && game.phase !== 'lost') { mode = 'pause'; keep(); sound.pause(true); swipes.clear(); panel('Pausa', `${game.mode === 'levels' ? `Nivel ${level}` : KINDS[kind][0]} · ${Math.floor(game.dist)} m`, 'Seguir'); } }
 $('pause').onclick = pause;
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); listen(); });
 
@@ -167,7 +186,7 @@ function tick(dt) {
   clock += dt;
   if (mode === 'play') {
     step(game, dt, demo && !handsOff ? autopilot(game) : press); press = {};
-    react(game.events);
+    react(game.events); overtake();
   }
   const over = game.phase === 'won' || game.phase === 'lost', won = game.phase === 'won';
   let speed = mode === 'menu' ? 0 : game.speed;
@@ -193,15 +212,15 @@ function tick(dt) {
   view(dt, dist, speed, won);
   mat.frame(camera, clock);
   if (mode !== 'menu') {
-    const k = Math.min(1, game.dist / game.goal);
+    const k = Math.min(1, game.dist / (record || game.goal));
     // Moving layers is free; repainting them is not
     $('fill').style.transform = `scaleX(${k})`; $('face').style.transform = `translateX(${k * barWidth}px)`;
     const m = Math.floor(game.dist); if (m !== shown) $('metres').textContent = `${shown = m} m`;
   }
   if (mode === 'play' && over && endT > (won ? 4.2 : 1.7)) {
-    mode = 'end';
+    mode = 'end'; keep();
     if (won) panel('¡Noha se cansó!', `Nivel ${level} completo: ${game.goal} m`, level < LEVELS.length ? `Ir al nivel ${level + 1}` : 'Volver a empezar');
-    else panel('¡Al suelo!', `Noha te arrastró ${Math.floor(game.dist)} m`, 'Intentar otra vez');
+    else panel('¡Al suelo!', ENDLESS[game.mode] ? result(Math.floor(game.dist)) : `Noha te arrastró ${Math.floor(game.dist)} m`, 'Intentar otra vez');
   }
 }
 let kick = 0, handsOff = false, pullDir = 1, jolt = 0, burst = 0, barWidth = 0, shown = -1, extra = 0, squirrelX = 0.6;
@@ -268,7 +287,7 @@ function frame(now) {
       (function hold() { stage.render(camera); requestAnimationFrame(hold); })();
       console.log(`READY hp ${game.hp} phase ${game.phase} dist ${game.dist.toFixed(1)} calls ${stage.calls} tri ${stage.triangles}`); return;
     }
-    panel('Noha', 'Agarra bien la correa: tiene mucha fuerza.', 'Salir a pasear'); $('quality').hidden = fixed; $('config').hidden = false;
+    panel('Noha', about(), 'Salir a pasear'); $('quality').hidden = fixed; $('config').hidden = false;
     if (demo) start();
     requestAnimationFrame((t) => { last = t; frame(t); });
   } catch (e) { console.error(e); $('text').textContent = location.protocol === 'file:' ? 'Abre el juego desde http://localhost, no con doble clic.' : `No se pudo cargar: ${e.message}`; }
