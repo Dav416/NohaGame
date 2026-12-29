@@ -232,7 +232,7 @@ export class World {
     map.needsUpdate = true;
   }
   /** Where the record is, in metres. 0 takes the flag away. */
-  mark(metres) { this.goalpost = metres; this.flag.position.z = -metres; this.flag.visible = false; if (metres) this.paint(metres); }
+  mark(metres) { this.goalpost = metres; this.flag.position.set(0, 0, -metres); this.flag.visible = false; if (metres) this.paint(metres); }
   wave(dist, t) {
     const ahead = this.goalpost - dist; if (!(this.flag.visible = this.goalpost > 0 && ahead > -5 && ahead < 125)) return;
     const { position: p, color: c } = this.cloth.attributes;

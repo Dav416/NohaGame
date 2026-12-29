@@ -24,6 +24,7 @@ try {
   const first = await runTo(150); check('the first run is a record', title() === '¡Nuevo récord!' && text().includes(`${first} m`) && $('panel').className === 'record', text()); check('there is nothing to leave at the end', !seen('leave'));
 
   $('go').click(); check('the next run has the flag at the record', -n.world.flag.position.z === first && !$('bar').hidden, String(first));
+  check('and it stands in the middle of the path', n.world.flag.position.x === 0 && n.world.flag.position.y === 0, `x ${n.world.flag.position.x.toFixed(2)}`);
   await until(() => n.game.phase === 'chase'); await wait(50); check('its red flag is seen from afar', n.world.flag.visible === (first - n.game.dist < 130));
   n.game.rows.length = 0; n.game.nextRowAt = Infinity; n.game.dist = first - 4; n.game.yank = null; await until(() => n.game.dist < first && n.world.flag.visible);
   let said = false; for (let i = 0; i < 100 && !said; i++) { said = $('triumph').className === 'on' && $('triumph').textContent.includes('¡Nuevo récord!'); await wait(20); } check('passing it is celebrated', said && n.world.confetti.visible, $('triumph').textContent); check('and the metres stay marked', $('hud').className === 'record');
