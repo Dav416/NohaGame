@@ -22,6 +22,7 @@ Abre <http://localhost:8123/>. Con doble clic en `index.html` no funciona.
 | Agacharse | Flecha abajo o S | Deslizar hacia abajo |
 | Pausa | P o Esc | Botón de pausa |
 
+- En el celular puedes encadenar movimientos sin levantar el dedo y usar los dos pulgares.
 - Tienes 3 corazones y cada golpe quita medio.
 - Cuando Noha jale hacia un lado, mueve la correa hacia el contrario para frenarla. Si no lo haces, te lanza de costado y pierdes el control por un instante.
 - Ganas el nivel cuando Noha se cansa.
@@ -35,6 +36,7 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | Dentro de `prototipo/` | Qué contiene |
 |---|---|
 | `src/rules.js` | Reglas, niveles y dificultad (`LEVELS` y `TUNING`), sin gráficos |
+| `src/swipes.js` | Convierte los gestos de los dedos en acciones, sin gráficos |
 | `src/noha.js`, `src/gnome.js` | Movimiento de los personajes |
 | `src/world.js`, `src/materials.js` | Paisaje, luz y superficies |
 | `src/stage.js` | Dibuja los personajes nítidos y adapta la resolución del paisaje |

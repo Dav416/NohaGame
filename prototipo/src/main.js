@@ -5,6 +5,7 @@ import { World } from './world.js';
 import { Stage, toActors } from './stage.js';
 import { Noha, damp } from './noha.js';
 import { Gnome } from './gnome.js';
+import { createSwipes } from './swipes.js';
 import { createGame, step, autopilot, openLane, gateAhead, LANES, LEVELS, TUNING } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
@@ -66,7 +67,7 @@ function start() {
 }
 let snap = true;
 $('go').onclick = () => { if (mode === 'pause') { mode = 'play'; panel(null); return; } if (game?.phase === 'won') level = level < LEVELS.length ? level + 1 : 1; start(); };
-function pause() { if (mode === 'play' && game.phase !== 'won' && game.phase !== 'lost') { mode = 'pause'; panel('Pausa', `Nivel ${level} · ${Math.floor(game.dist)} m`, 'Seguir'); } }
+function pause() { if (mode === 'play' && game.phase !== 'won' && game.phase !== 'lost') { mode = 'pause'; swipes.clear(); panel('Pausa', `Nivel ${level} · ${Math.floor(game.dist)} m`, 'Seguir'); } }
 $('pause').onclick = pause;
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
@@ -76,15 +77,10 @@ addEventListener('keydown', (e) => {
   if (mode !== 'play' || !KEYS[e.code]) return;
   e.preventDefault(); if (!e.repeat) press[KEYS[e.code]] = true;
 });
-let touch = null;
-addEventListener('pointerdown', (e) => { if (mode === 'play' && e.target.tagName !== 'BUTTON') touch = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
-addEventListener('pointermove', (e) => { // acts as soon as the direction is clear, without waiting for the finger to lift
-  if (!touch || e.pointerId !== touch.id) return;
-  const dx = e.clientX - touch.x, dy = e.clientY - touch.y;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return;
-  press[Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'duck' : 'jump'] = true; touch = null;
-});
-addEventListener('pointerup', () => { touch = null; });
+const swipes = createSwipes();
+addEventListener('pointerdown', (e) => { if (mode === 'play' && e.target.tagName !== 'BUTTON') swipes.down(e.pointerId, e.clientX, e.clientY); });
+addEventListener('pointermove', (e) => { const action = swipes.move(e.pointerId, e.clientX, e.clientY); if (action && mode === 'play') press[action] = true; });
+for (const end of ['pointerup', 'pointercancel']) addEventListener(end, (e) => swipes.up(e.pointerId));
 addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- one tick of rules plus acting
