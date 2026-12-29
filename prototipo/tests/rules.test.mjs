@@ -134,10 +134,37 @@ test('she keeps speeding up from the start of the level to the end', () => {
   }
 });
 
-test('a level starts faster than the previous one ended', () => {
+test('every level gains more than a third of its speed on the way', () => {
+  LEVELS.forEach((l, i) => assert.ok(l.top / l.base >= 1.35, `level ${i + 1}: x${(l.top / l.base).toFixed(2)}`));
+});
+
+test('three gear changes per level, each a jump in speed you can feel', () => {
+  for (let level = 1; level <= LEVELS.length; level++) {
+    const g = createGame({ level, seed: 4 }), jumps = [], pace = [];
+    while (g.phase === 'walk' || g.phase === 'chase') {
+      step(g, DT, autopilot(g));
+      for (const r of g.rows) if (r.kind === 'surge') r.passed = true;
+      if (g.events.includes('gear')) jumps.push(g.dist / g.goal);
+      pace.push([g.dist / g.goal, g.speed]);
+    }
+    assert.equal(jumps.length, 3, `level ${level}`);
+    const at = (p) => pace.find((e) => e[0] >= p)[1], gain = (LEVELS[level - 1].top - LEVELS[level - 1].base);
+    for (const j of jumps) assert.ok(at(j + 0.05) - at(j - 0.01) > gain * 0.18, `level ${level} at ${j.toFixed(2)}`);
+  }
+});
+
+test('speed also climbs between gear changes, not only in them', () => {
+  for (let level = 1; level <= LEVELS.length; level++) {
+    const g = createGame({ level, seed: 4 }), pace = [];
+    while (g.phase === 'walk' || g.phase === 'chase') { step(g, DT, autopilot(g)); g.hp = MAX_HP; for (const r of g.rows) if (r.kind === 'surge') r.passed = true; pace.push([g.dist / g.goal, g.speed]); }
+    const at = (p) => pace.find((e) => e[0] >= p)[1];
+    for (const [a, b] of [[0.05, 0.24], [0.30, 0.49], [0.55, 0.74], [0.80, 0.99]]) assert.ok(at(b) - at(a) > 0.6, `level ${level}: ${at(a).toFixed(2)} -> ${at(b).toFixed(2)}`);
+  }
+});
+
+test('a level starts clearly faster than the previous one did', () => {
   assert.ok(LEVELS[0].base >= 11);
-  assert.ok(LEVELS[1].base >= 17);
-  for (let i = 1; i < LEVELS.length; i++) assert.ok(LEVELS[i].base > LEVELS[i - 1].top);
+  for (let i = 1; i < LEVELS.length; i++) assert.ok(LEVELS[i].base > LEVELS[i - 1].base + 3);
 });
 
 test('the dog pulls towards the next obstacle, and holding her saves you', () => {
@@ -203,7 +230,7 @@ test('a burst makes her faster for a moment, then it passes', () => {
   for (let i = 0; i < 300 && !g.events.includes('surge'); i++) step(g, DT, NONE);
   assert.ok(g.events.includes('surge'));
   const before = g.speed;
-  run(g, 0.8); assert.ok(g.speed > before * 1.15);
+  run(g, 0.8); assert.ok(g.speed > before * 1.33);
   run(g, 2.5); assert.ok(g.speed < before * 1.1);
 });
 
@@ -271,7 +298,7 @@ test('pulls you never hold can cost you, but quick feet still save most of them'
 });
 
 test('levels last long enough to be a challenge', () => {
-  assert.deepEqual(LEVELS.map((l) => l.goal), [500, 1200, 1500]);
+  assert.deepEqual(LEVELS.map((l) => l.goal), [700, 1200, 1500]);
   LEVELS.forEach((l) => assert.ok(l.goal / ((l.base + l.top) / 2) > 35));
 });
 

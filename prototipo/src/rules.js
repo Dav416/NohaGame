@@ -10,9 +10,9 @@ export const MAX_HP = 6; // three hearts, two halves each
  * warn: seconds to hold her once she pulls. escape: seconds left to dodge if you could not.
  */
 export const LEVELS = [
-  { goal: 500, base: 11, top: 15, react: [1.15, 0.85], link: [0.86, 0.76], chain: [0.3, 0.65], longest: 2, warn: [0.8, 0.62], escape: [0.85, 0.7], hard: 0.35 },
-  { goal: 1200, base: 17, top: 19.4, react: [1.0, 0.7], link: [0.8, 0.66], chain: [0.45, 0.85], longest: 3, warn: [0.64, 0.5], escape: [0.72, 0.62], hard: 0.6 },
-  { goal: 1500, base: 19.5, top: 23.5, react: [0.92, 0.66], link: [0.74, 0.58], chain: [0.5, 0.9], longest: 4, warn: [0.54, 0.42], escape: [0.64, 0.56], hard: 0.8 },
+  { goal: 700, base: 11, top: 17.4, react: [1.15, 0.85], link: [0.86, 0.76], chain: [0.3, 0.65], longest: 2, warn: [0.8, 0.62], escape: [0.85, 0.7], hard: 0.35 },
+  { goal: 1200, base: 16, top: 22.6, react: [1.0, 0.7], link: [0.8, 0.66], chain: [0.45, 0.85], longest: 3, warn: [0.64, 0.5], escape: [0.72, 0.62], hard: 0.6 },
+  { goal: 1500, base: 19.5, top: 27, react: [0.92, 0.66], link: [0.74, 0.58], chain: [0.5, 0.9], longest: 4, warn: [0.54, 0.42], escape: [0.64, 0.56], hard: 0.8 },
 ];
 
 export const TUNING = {
@@ -31,8 +31,10 @@ export const TUNING = {
   jumpLink: 0.72, // two jumps in a row need at least this many seconds
   throwTime: 0.1, // seconds to be thrown one lane by a pull you did not hold
   stumble: 0.36, // and then this long without control
-  surge: 1.22,
-  surgeTime: 1.5,
+  surge: 1.4,
+  surgeTime: 1.7,
+  gears: [0.25, 0.5, 0.75], // where in the level she shifts up; a smooth climb alone goes unnoticed
+  gearShare: 0.46, // part of the speed gained that comes from those jumps
   hitSlow: 0.5,
   yankEvery: [2, 1], // least groups between pulls, at the start and at the end
   yankChance: [0.55, 0.7],
@@ -49,13 +51,17 @@ export function createGame({ level = 1, seed = 1 } = {}) {
     level, spec, goal: spec.goal, rng: (seed * 7919 + level * 104729) % 2147483647 || 1,
     phase: 'walk', t: 0, dist: 0, speed: TUNING.walkSpeed, hp: MAX_HP,
     lane: 1, x: LANES[1], y: 0, vy: 0, duck: 0, safe: 0,
-    rows: [], nextRowAt: 0, sinceYank: 0, free: 1, wantJump: 0, stumble: 0, wantSide: 0, surge: 0, surgeEnd: 0, yank: null, events: [], nextId: 1,
+    rows: [], nextRowAt: 0, sinceYank: 0, free: 1, wantJump: 0, stumble: 0, wantSide: 0, surge: 0, surgeEnd: 0, gear: 0, yank: null, events: [], nextId: 1,
   };
   g.nextRowAt = TUNING.walkSpeed * TUNING.walkTime + 22;
   return g;
 }
 
-const cruise = (g, z = g.dist) => g.spec.base + (g.spec.top - g.spec.base) * Math.min(1, z / g.goal);
+function cruise(g, z = g.dist) {
+  const p = Math.min(1, z / g.goal), { gears, gearShare } = TUNING;
+  const shifted = gears.reduce((sum, at) => sum + Math.min(1, Math.max(0, (p - at) / 0.03)), 0) / gears.length;
+  return g.spec.base + (g.spec.top - g.spec.base) * (p * (1 - gearShare) + shifted * gearShare);
+}
 const along = (g, [from, to], z) => from + (to - from) * Math.min(1, z / g.goal);
 const pick = (g, list) => list[Math.floor(nextRandom(g) * list.length)];
 
@@ -196,6 +202,7 @@ function advance(g, dt) {
     if (g.t >= TUNING.walkTime) { g.phase = 'chase'; g.events.push('chase'); }
   } else {
     g.surge = Math.max(0, g.surge - dt);
+    if (g.dist >= TUNING.gears[g.gear] * g.goal) { g.gear++; g.events.push('gear'); }
     const want = cruise(g) * (g.surge > 0 ? TUNING.surge : 1);
     g.speed += Math.sign(want - g.speed) * Math.min(Math.abs(want - g.speed), 14 * dt);
   }

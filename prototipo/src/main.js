@@ -97,6 +97,7 @@ function react(events) {
     else if ((e === 'pull' || e === 'feint') && game.yank) { if (e === 'feint') { shake = 0.3; call('¡Te engañó!'); } const d = game.yank.dir; $('tug').className = d > 0 ? 'on' : 'on left'; $('tug').style.setProperty('--d', `${d * 16}px`); }
     else if (e === 'feint') $('tug').className = '';
     else if (e === 'surge') { shake = 0.7; call('¡Acelera!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
+    else if (e === 'gear') { kick = 1; shake = Math.max(shake, 0.5); call('¡Más rápido!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
     else if (e === 'yank' || e === 'held') { $('tug').className = ''; if (e === 'yank') { const d = Math.sign(LANES[game.lane] - game.x) || 1; shake = 1; jolt = pullDir = d; dogDX += d * 6; gnome.tear(d); call('¡Tirón!'); navigator.vibrate?.(90); for (let i = 0; i < 14; i++) world.puff(game.x + (Math.random() - 0.5) * 0.5, 0.06, -game.dist, 0.4, 1.7); } else call('¡La frenaste!'); }
     else if (e === 'won' || e === 'lost') { $('call').className = '';$('tug').className = ''; endT = 0; coast = game.speed; }
   }
@@ -133,7 +134,7 @@ function tick(dt) {
   // Victory: she slows down, turns round and pants, looking at you.
   const turned = won ? THREE.MathUtils.smoothstep(endT, 2.0, 3.3) : 0, tired = won ? THREE.MathUtils.smoothstep(endT, 0.6, 2.4) : mode === 'menu' ? 0.45 : 0;
   const turning = turned > 0.02 && turned < 0.98;
-  burst = damp(burst, game.phase === 'chase' && game.surge > 0 ? 1 : 0, 6, dt);
+  burst = damp(burst, game.phase === 'chase' && game.surge > 0 ? 1 : 0, 6, dt); kick = Math.max(0, kick - dt / 1.6);
   const lead = LEAD - 0.5 * turned + 0.45 * burst; // she stretches the leash when she bolts
   noha.update(dt, { speed: turning ? 1.1 : speed, x: dogX, z: -dist - lead, dx: dogDX, turned, tired, lookX: over ? 0 : THREE.MathUtils.clamp((squirrelX - dogX) * 0.3, -0.5, 0.5) });
   const sitX = won ? 1.05 * THREE.MathUtils.smoothstep(endT, 1.2, 2.4) : 0;
@@ -158,7 +159,7 @@ function tick(dt) {
     else panel('¡Al suelo!', `Noha te arrastró ${Math.floor(game.dist)} m`, 'Intentar otra vez');
   }
 }
-let handsOff = false, pullDir = 1, jolt = 0, burst = 0, barWidth = 0, shown = -1, extra = 0, squirrelX = 0.6;
+let kick = 0, handsOff = false, pullDir = 1, jolt = 0, burst = 0, barWidth = 0, shown = -1, extra = 0, squirrelX = 0.6;
 function prey(dt, dist, over) {
   const s = world.squirrel; s.visible = mode !== 'menu' && !over && (game.phase === 'chase' || game.t > TUNING.spotTime - 0.5);
   if (!s.visible) return;
@@ -170,7 +171,7 @@ function prey(dt, dist, over) {
   s.position.set(squirrelX, hop, -z); s.rotation.set(Math.cos(clock * 11) * 0.25, 0, 0);
 }
 function view(dt, dist, speed, won) {
-  const tall = camera.aspect < 1, fast = Math.min(1.25, Math.max(0, (speed - 4) / 16));
+  const tall = camera.aspect < 1, fast = Math.min(1.6, Math.max(0, (speed - 4) / 16)), rush = Math.max(burst, Math.sin(kick * Math.PI) * 0.8);
   if (mode === 'menu') { camAt.set(-1.9, 1.15, -dist - LEAD - 2.3); camTo.set(-0.05, 1.02, -dist - LEAD + 0.3); }
   else if (won && endT > 1.7) { noha.rig.bone.head.getWorldPosition(face); camAt.set(face.x + 0.32, face.y + 0.02, face.z + (tall ? 2.5 : 1.75)); camTo.set(face.x + 0.05, face.y - 0.13, face.z); }
   else { camAt.set(game.x * 0.62 + 0.2, 2.15 - 0.25 * fast + (tall ? 0.5 : 0), -dist + 3.0 + (tall ? 1.1 : 0)); camTo.set(game.x * 0.72 + dogX * 0.2, 0.85, -dist - 3.4); }
@@ -178,10 +179,10 @@ function view(dt, dist, speed, won) {
   if (snap) { cam.copy(camAt); aim.copy(camTo); snap = false; } else { cam.x += (camAt.x - cam.x) * k; cam.y += (camAt.y - cam.y) * k; cam.z = won ? cam.z + (camAt.z - cam.z) * k : camAt.z; aim.x += (camTo.x - aim.x) * k; aim.y += (camTo.y - aim.y) * k; aim.z = won ? aim.z + (camTo.z - aim.z) * k : camTo.z; }
   camera.position.copy(cam); if (!calm && shake > 0) { camera.position.x += Math.sin(clock * 71) * 0.07 * shake; camera.position.y += Math.sin(clock * 93) * 0.06 * shake; }
   if (!calm && !won) camera.position.y += Math.sin(noha.phase * Math.PI * 2) * 0.018 * fast; // the pull of every stride
-  stage.speed = calm || won ? 0 : 0.028 * fast + 0.03 * burst;
+  stage.speed = calm || won ? 0 : 0.030 * fast + 0.05 * rush;
   camera.lookAt(aim);
   jolt = damp(jolt, 0, 6, dt); if (!calm) camera.rotateZ(-0.13 * jolt); // the horizon tips with the pull
-  const fov = (won && endT > 1.7) || mode === 'menu' ? 40 : 50 + (calm ? 0 : 17 * fast + 6 * burst); const want = tall ? Math.min(82, fov * 1.32) : fov;
+  const fov = (won && endT > 1.7) || mode === 'menu' ? 40 : 50 + (calm ? 0 : 15 * fast + 13 * rush); const want = tall ? Math.min(82, fov * 1.32) : fov;
   if (Math.abs(camera.fov - want) > 0.05) { camera.fov = damp(camera.fov, want, 5, dt); camera.updateProjectionMatrix(); }
   camera.updateMatrixWorld();
 }

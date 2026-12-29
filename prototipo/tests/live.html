@@ -45,6 +45,12 @@ for (const kind of ['feint', 'double', 'surge']) {
   check('pull ' + kind, said.has(want) && $('tug').className === '' && arrow === (kind !== 'surge'), [...said].join(' '));
 }
 
+// Shifting up is announced and the view opens
+await until(() => n.game.phase === 'chase');
+clear(); n.game.gear = 0; n.game.hp = 6; n.game.dist = n.game.goal * 0.249; for (let i = 0; i < 40; i++) n.tick(1 / 60);
+let said = '', slow = n.game.speed; for (let i = 0; i < 90; i++) { clear(); n.tick(1 / 60); said += $('call').textContent; }
+check('gear change', said.includes('¡Más rápido!') && n.game.gear >= 1 && n.game.speed > slow, `${slow.toFixed(1)} -> ${n.game.speed.toFixed(1)} calm ${w.matchMedia('(prefers-reduced-motion: reduce)').matches}`);
+
 // Not holding throws the walker sideways, off his feet, and he ends upright again
 clear(); n.game.lane = 1; n.game.x = 0; n.game.hp = 6; n.game.rows.push({ id: 9200, z: n.game.dist + 1, type: 'yank', kind: 'pull', warn: 0.5, dir: 1, lanes: [], passed: false, hit: false });
 let tilt = 0, lift = 0; for (let i = 0; i < 100; i++) { n.tick(1 / 60); tilt = Math.min(tilt, n.gnome.body.rotation.z); lift = Math.max(lift, n.gnome.group.position.y); }
