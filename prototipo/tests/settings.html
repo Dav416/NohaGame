@@ -9,25 +9,28 @@ const f = document.getElementById('f'); let w, $, n;
 const until = async (ok) => { for (let i = 0; i < 1500 && !ok(); i++) await wait(20); if (!ok()) throw new Error('waited too long for ' + ok); };
 /** The audio clock may run late, so a volume gets up to three seconds to arrive. */
 const settles = async (ok) => { for (let i = 0; i < 150 && !ok(); i++) await wait(20); return ok(); };
+// What really comes out of one lane while its sample plays. The browser may not refresh the gain of a lane where nothing sounds, so reading it is not enough.
+const plays = (name) => { n.sound.sample(name); return listen(n.sound.lanes[name], 600); };
 const open = async () => { f.src = '../index.html?seed=5&mode=free&t=' + performance.now(); await wait(100); await until(() => f.contentWindow.noha && f.contentWindow.noha !== n && !f.contentDocument.getElementById('config').hidden); w = f.contentWindow; n = w.noha; $ = (id) => f.contentDocument.getElementById(id); };
 const range = (name) => $('settings').querySelector(`[data-sound=${name}] input`), silence = (name) => $('settings').querySelector(`[data-sound=${name}] button`);
 const move = (name, v) => { range(name).value = v; range(name).dispatchEvent(new w.Event('input', { bubbles: true })); };
 const key = (code) => w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
 const lane = (name) => n.sound.lanes[name].gain.value;
-/** The loudest the page plays in a while. */
-async function heard(ms) { const a = n.sound.ctx.createAnalyser(), x = new Float32Array(2048); n.sound.out.connect(a); let top = 0; for (const t = performance.now(); performance.now() - t < ms;) { a.getFloatTimeDomainData(x); for (const v of x) top = Math.max(top, Math.abs(v)); await wait(15); } n.sound.out.disconnect(a); return top; }
+/** The loudest a node plays in a while. The window holds more than half a second, so a slow page does not miss a short bark. */
+async function listen(node, ms) { const a = n.sound.ctx.createAnalyser(); a.fftSize = 32768; const x = new Float32Array(a.fftSize); node.connect(a); let top = 0; for (const t = performance.now(); performance.now() - t < ms;) { await wait(15); a.getFloatTimeDomainData(x); for (const v of x) top = Math.max(top, Math.abs(v)); } node.disconnect(a); return top; }
+const heard = (ms) => listen(n.sound.out, ms);
 try {
   KEYS.forEach((k) => localStorage.removeItem(k)); await open();
   check('it is closed at first', !$('settings').open);
   $('config').click(); check('it opens before starting', $('settings').open);
   check('two sections with four sounds each', [...$('settings').querySelectorAll('section')].map((s) => s.querySelectorAll('[data-sound]').length).join() === '4,4');
   check('quality and the main switch live here', $('settings').contains($('quality')) && $('settings').contains($('sound')) && !$('panel').contains($('quality')));
-  await until(() => n.sound.ctx?.state === 'running'); check('it is quiet until something is moved', await heard(400) < 0.02);
+  await until(() => n.sound.ctx?.state === 'running' && n.sound.ctx.currentTime > 0.1); /* the device may start well after it says so */ check('it is quiet until something is moved', await heard(400) < 0.02);
   for (const name of Object.keys(n.sound.lanes)) { move(name, 100); const top = await heard(500); check('moving it plays a sample: ' + name, top > 0.01, top.toFixed(3)); await wait(name === 'music' ? 3600 : 1700); }
   move('barks', 50); check('half the volume is less', await settles(() => lane('barks') > 0.1 && lane('barks') < 0.7), lane('barks').toFixed(2));
-  silence('music').click(); check('one sound is silenced alone', await settles(() => lane('music') < 0.01 && lane('wind') > 0.9 && silence('music').getAttribute('aria-pressed') === 'true'));
-  const all = $('settings').querySelector('section [data-group]'); all.click(); check('a whole section is silenced', await settles(() => ['barks', 'panting', 'paws', 'pulls'].every((k) => lane(k) < 0.01) && lane('wind') > 0.9));
-  all.click(); check('and comes back as it was', await settles(() => lane('paws') > 0.9 && lane('barks') < 0.7 && lane('barks') > 0.1));
+  silence('music').click(); check('one sound is silenced alone', (await wait(300), await plays('music') < 0.001 && await plays('boots') > 0.01 && silence('music').getAttribute('aria-pressed') === 'true'));
+  const all = $('settings').querySelector('section [data-group]'); all.click(); check('a whole section is silenced', (await wait(300), Math.max(await plays('barks'), await plays('panting'), await plays('paws'), await plays('pulls')) < 0.001 && await plays('boots') > 0.01));
+  all.click(); check('and comes back as it was', (await wait(300), await plays('paws') > 0.01 && await plays('barks') > 0.001 && lane('barks') < 0.7 && lane('barks') > 0.1));
   $('close').click(); check('it closes', !$('settings').open); await until(() => n.sound.ctx.state === 'suspended'); check('and nothing plays before starting', true);
   await open(); check('it is all remembered', range('barks').value === '50' && silence('music').getAttribute('aria-pressed') === 'true');
 

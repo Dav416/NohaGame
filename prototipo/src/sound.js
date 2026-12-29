@@ -99,7 +99,11 @@ export class Sound {
   toggle(on) { this.on = on; this.pause(); }
 
   /** How loud one of the sounds in mixer.js is, 1 being as it was mixed. */
-  volume(name, gain) { this.volumes[name] = gain; if (this.ctx) this.lanes[name].gain.setTargetAtTime(gain, this.ctx.currentTime, 0.02); }
+  volume(name, gain) {
+    this.volumes[name] = gain; if (!this.ctx) return;
+    // The browser may leave a lane asleep while nothing sounds in it, and start the fade only with the next sound. The value fixed at the end makes it wake up in its place.
+    const t = this.ctx.currentTime, param = this.lanes[name].gain; param.cancelScheduledValues(t); param.setTargetAtTime(gain, t, 0.02); param.setValueAtTime(gain, t + 0.15);
+  }
   /** While the settings are open the game makes no sound of its own: only samples are heard. */
   rehearse(on) { this.trying = on; if (on && this.ctx) for (const g of [this.wind.gain, this.panting.gain]) { g.cancelScheduledValues(0); g.setTargetAtTime(0, this.ctx.currentTime, 0.05); } }
   /** Lets the player hear what a volume is about. */
