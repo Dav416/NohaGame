@@ -68,7 +68,7 @@ try {
     check(`a small speaker plays ${name} over the chase`, power(r, 1, 1.25) > power(plain, 1, 1.25) * 2.5, `${db(power(r, 1, 1.25))} over ${db(power(plain, 1, 1.25))}`);
   }
   const song = await hear({ music: true }), quiet = power(song.x, 0.5, 2);
-  check('the music plays, in the background', quiet > 0.008 && quiet < 0.05, db(quiet));
+  check('the music plays, in the background', quiet > 0.04 && quiet < 0.07, db(quiet));
   const full = await hear({ ...busy, speed: 24, music: true, dog: { ...busy.dog }, gnome: { phase: 0, air: 0, low: 0, fallen: 0 } }, (s, _, i) => { if (i === 40) s.pull(-1); if (i === 60) { s.tug(1); s.crash(); s.bark(0, 2); } });
   check('all of it with music does not break up', full.peak < 0.99, db(full.peak));
   const still2 = { phase: 0, t: 0, air: 1, gallop: 0 }, boots = await small(await hear({ speed: 14, steps: true, dog: { ...still2 } })), breeze = await small(await hear({ speed: 14, dog: { ...still2 } })), top2 = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -82,7 +82,8 @@ try {
   const mean = Object.fromEntries(Object.entries(parts).map(([k, r]) => [k, power(r.mono, 0.5, 2)]));
   check('running, the wind is heard over her breath', mean.wind > mean.breath * 1.4, `${db(mean.wind)} over ${db(mean.breath)}`);
   check('running, her paws stand out over her breath', top2(parts.paws.mono) > top2(parts.breath.mono) * 3, `${db(top2(parts.paws.mono))} over ${db(top2(parts.breath.mono))}`);
-  check('the music is present, above the wind but below the paws', mean.music > mean.wind * 2 && top2(parts.music.mono) < top2(parts.paws.mono), `${db(mean.music)}, peak ${db(top2(parts.music.mono))}`);
+  const calls = Math.min(power(bark.mono, 0.5, 0.7), warned);
+  check('the music is present, above the wind but below what warns the player', mean.music > mean.wind * 2 && mean.music < calls, `${db(mean.music)} under ${db(calls)}`);
   const mute = await hear({ speed: 24, steps: true }, (s) => { s.on = false; }); check('switched off nothing new plays', mute.peak < 0.001, db(mute.peak));
 } catch (e) { bad++; console.log('FAIL ' + e.stack); }
 

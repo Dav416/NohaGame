@@ -17,7 +17,7 @@ export const breath = ({ gallop, tired }) => Math.max(0.45 * gallop, tired);
 const CHORDS = [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]], PICK = [null, null, 1, 2, null, 0, 1, null];
 const MELODY = '4..7.42.' + '4.2.0...' + '0..4.20.' + '2...7...' + '4..7.97.' + '4.7.4...' + '0.2.4.2.' + '2.......';
 const STEP = 60 / 88 / 2; // seconds
-const MUSIC = 1.6; // how loud the whole band is
+const MUSIC = 2; // how loud the whole band is
 
 /** Notes that start at a half beat of the song. The melody plays for eight bars and rests for eight. */
 export function tune(step) {
@@ -195,7 +195,7 @@ export class Sound {
       this.side = -this.side; const v = vary(), pan = 0.12 * this.side;
       this.puff({ level: (0.17 + 0.2 * run) * v, tone: 1050 * v, q: 0.9, length: 0.08, pan }); this.thud({ level: (0.12 + 0.12 * run) * v, from: 170 * v, to: 70, length: 0.07, pan });
     }
-    if (dog.air < 0.4) (dog.gallop > 0.5 ? GALLOP : WALK).forEach((mark, i) => { if (passed(paws, this.paws, mark)) this.puff({ level: (0.25 + 0.33 * run) * vary(), tone: 2300 * vary(), q: 1.3, length: 0.045, pan: i % 2 ? 0.2 : -0.2 }); });
+    if (dog.air < 0.4) (dog.gallop > 0.5 ? GALLOP : WALK).forEach((mark, i) => { if (passed(paws, this.paws, mark)) this.puff({ level: (0.2 + 0.26 * run) * vary(), tone: 2300 * vary(), q: 1.3, length: 0.045, pan: i % 2 ? 0.2 : -0.2 }); });
 
     // Tired she pants without a pause; running, dogs breathe once a stride
     const resting = s.tired > 0.3; this.panting.gain.setTargetAtTime(resting ? 0.12 * s.tired : 0, now, 0.15);
