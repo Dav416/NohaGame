@@ -4,7 +4,7 @@ Juego 3D para el navegador. Un duende saca a pasear a Noha, una braco alemán co
 
 Es un prototipo: hoy tiene un paisaje (un parque en la montaña) y dos modos sin final, **Libre** y **Competitivo**, donde el reto es superar tu propio récord.
 
-Lo que viene está en el [plan por etapas](docs/PLAN.md).
+El estado de cada etapa, lo que viene y cómo retomar el desarrollo están en el [plan por etapas](docs/PLAN.md).
 
 ## Cómo jugar
 
