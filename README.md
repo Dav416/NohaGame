@@ -58,7 +58,7 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 |---|---|
 | `src/rules.js` | Reglas, niveles y dificultad (`LEVELS` y `TUNING`), sin gráficos |
 | `src/swipes.js` | Convierte los gestos de los dedos en acciones, sin gráficos |
-| `src/sound.js` | Pasos, jadeo, viento y tirones, hechos con código, sin archivos de audio |
+| `src/sound.js` | Pasos, jadeo, ladridos, viento y tirones, hechos con código, sin archivos de audio |
 | `src/noha.js`, `src/gnome.js` | Movimiento de los personajes |
 | `src/world.js`, `src/materials.js` | Paisaje, luz y superficies |
 | `src/park.js` | Arma el parque en tramos que se repiten cada 160 m y calcula sus sombras una sola vez, al cargar |

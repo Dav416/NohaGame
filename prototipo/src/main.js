@@ -125,8 +125,8 @@ function react(events) {
     else if (e === 'land') { for (let i = 0; i < 6; i++) world.puff(game.x, 0.05, -game.dist, 0.3, 1.1); }
     else if ((e === 'pull' || e === 'feint') && game.yank) { if (e === 'pull') sound.tug(game.yank.dir, 0.4); if (e === 'feint') { shake = 0.3; call('¡Te engañó!'); } const d = game.yank.dir; $('tug').className = d > 0 ? 'on' : 'on left'; $('tug').style.setProperty('--d', `${d * 16}px`); }
     else if (e === 'feint') $('tug').className = '';
-    else if (e === 'surge') { shake = 0.7; call('¡Acelera!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
-    else if (e === 'gear') { kick = 1; shake = Math.max(shake, 0.5); call('¡Más rápido!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
+    else if (e === 'surge') { shake = 0.7; sound.bark(dogX * 0.3, 2); call('¡Acelera!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
+    else if (e === 'gear') { kick = 1; shake = Math.max(shake, 0.5); sound.bark(dogX * 0.3); call('¡Más rápido!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
     else if (e === 'yank' || e === 'held') { $('tug').className = ''; if (e === 'yank') { const d = Math.sign(LANES[game.lane] - game.x) || 1; shake = 1; sound.tug(d); jolt = pullDir = d; dogDX += d * 6; gnome.tear(d); call('¡Tirón!'); navigator.vibrate?.(90); for (let i = 0; i < 14; i++) world.puff(game.x + (Math.random() - 0.5) * 0.5, 0.06, -game.dist, 0.4, 1.7); } else call('¡La frenaste!'); }
     else if (e === 'won' || e === 'lost') { $('call').className = ''; $('tug').className = ''; dress(); endT = 0; coast = game.speed; }
   }

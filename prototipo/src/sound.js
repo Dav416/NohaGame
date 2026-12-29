@@ -77,6 +77,27 @@ export class Sound {
     this.puff({ level: 0.3 * strength, tone: 320, q: 0.8, length: 0.22, pan });
   }
 
+  /** Barks `times` in a row. A big female: a full chest, but higher than a male. `pan`: -1 left, 1 right. */
+  bark(pan = 0, times = 1) {
+    if (!this.live) return;
+    const { ctx } = this, mood = 0.95 + 0.1 * Math.random();
+    for (let i = 0; i < times; i++) {
+      const t = ctx.currentTime + 0.29 * i, long = 0.19, note = 265 * mood * (1 + 0.07 * i);
+      const mouth = ctx.createGain(), side = ctx.createStereoPanner(); side.pan.value = Math.max(-0.6, Math.min(0.6, pan)); mouth.connect(side).connect(this.out);
+      mouth.gain.setValueAtTime(0, t); mouth.gain.linearRampToValueAtTime(1, t + 0.012); mouth.gain.setValueAtTime(1, t + 0.07); mouth.gain.exponentialRampToValueAtTime(0.0001, t + long);
+      // The note jumps up as the mouth opens and drops as it closes
+      const slide = (param, a, b, c) => { param.setValueAtTime(a, t); param.exponentialRampToValueAtTime(b, t + 0.045); param.exponentialRampToValueAtTime(c, t + long); };
+      const voice = ctx.createOscillator(); voice.type = 'sawtooth'; slide(voice.frequency, note, note * 1.32, note * 0.8);
+      const rasp = ctx.createBufferSource(); rasp.buffer = this.noise; const rough = ctx.createGain(); rough.gain.value = 0.35; rasp.connect(rough);
+      // Chest, throat and mouth: what turns a buzz into "guau"
+      for (const [a, b, c, q, level] of [[300, 380, 280, 1.2, 0.7], [480, 980, 560, 3, 1.1], [1100, 1750, 1200, 4, 0.55]]) {
+        const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.Q.value = q; g.gain.value = level; slide(f.frequency, a, b, c);
+        voice.connect(f); rough.connect(f); f.connect(g).connect(mouth);
+      }
+      voice.start(t); voice.stop(t + long + 0.02); rasp.start(t, Math.random(), long + 0.02);
+    }
+  }
+
   /** Once a tick. s: { speed, tired, gnome, dog }, the characters as they have just moved. */
   frame(s) {
     const { gnome, dog } = s, vary = () => 0.8 + 0.4 * Math.random();

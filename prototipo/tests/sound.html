@@ -11,7 +11,13 @@ async function hear(state, change = () => {}) {
   for (let i = 0; i < 119; i++) stop(i / 60).then(() => { if (s.steps) { s.gnome.phase = (s.gnome.phase + 3 / 60) % 1; s.dog.phase = (s.dog.phase + 2.5 / 60) % 1; } s.dog.t += 1 / 60; change(sound, s, i); sound.frame(s); go(); });
   const b = await ctx.startRendering(), x = b.getChannelData(0), y = b.getChannelData(1); let peak = 0, sum = 0, left = 0, right = 0;
   for (let i = 0; i < x.length; i++) { peak = Math.max(peak, Math.abs(x[i]), Math.abs(y[i])); if (i > 48000) sum += x[i] ** 2; left += x[i] ** 2; right += y[i] ** 2; }
-  return { peak, rms: Math.sqrt(sum / 48000), left, right };
+  return { x, peak, rms: Math.sqrt(sum / 48000), left, right };
+}
+/** The note of a stretch of sound, in hertz: how often it repeats itself. */
+function note(x, from, length = 0.06) {
+  const a = Math.round(from * 48000), n = Math.round(length * 48000), like = (lag) => { let s = 0, p = 0, q = 0; for (let i = a; i < a + n; i++) { s += x[i] * x[i + lag]; p += x[i] ** 2; q += x[i + lag] ** 2; } return s / Math.sqrt(p * q + 1e-12); };
+  const all = []; for (let lag = 80; lag <= 480; lag++) all.push(like(lag));
+  const best = Math.max(...all); return 48000 / (80 + all.findIndex((v) => v > best * 0.9)); // the first good match: later ones are whole multiples
 }
 const db = (v) => (20 * Math.log10(v + 1e-9)).toFixed(0) + ' dB';
 try {
@@ -25,6 +31,13 @@ try {
   const all = await hear({ speed: 24, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } }, (s, _, i) => { if (i % 30 === 15) s.tug(1); });
   const run = await hear({ speed: 24, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } });
   check('everything at once does not break up', all.peak < 0.99, db(all.peak)); check('the tug stands out at full speed', all.peak > run.peak * 1.3, `${db(all.peak)} over ${db(run.peak)}`);
+  const bark = await hear({}, (s, _, i) => { if (i === 30) s.bark(0, 1); }), hz = note(bark.x, 0.55);
+  check('one bark is deep but not a male one', hz > 230 && hz < 420, hz.toFixed(0) + ' Hz');
+  const loud = (r, from, to) => { let m = 0; for (let i = from * 48000 | 0; i < to * 48000; i++) m = Math.max(m, Math.abs(r.x[i])); return m; };
+  const two = await hear({}, (s, _, i) => { if (i === 30) s.bark(0, 2); });
+  check('two barks are two, with a gap', loud(two, 0.5, 0.7) > 0.2 && loud(two, 0.74, 0.77) < 0.1 && loud(two, 0.79, 0.98) > 0.2, [loud(two, 0.5, 0.7), loud(two, 0.74, 0.77), loud(two, 0.79, 0.98)].map(db).join(' '));
+  const chased = await hear({ speed: 24, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } }, (s, _, i) => { if (i === 60) { s.bark(0, 2); s.tug(1); } });
+  check('barks stand out at full speed without breaking up', loud(chased, 1, 1.2) > run.peak * 1.3 && chased.peak < 0.99, `${db(chased.peak)} over ${db(run.peak)}`);
   const mute = await hear({ speed: 24, steps: true }, (s) => { s.on = false; }); check('switched off nothing new plays', mute.peak < 0.001, db(mute.peak));
 } catch (e) { bad++; console.log('FAIL ' + e.stack); }
 
