@@ -27,9 +27,9 @@ const all = scene.children.filter((o) => o.isInstancedMesh), inst = [...n.world.
 without('lamps, flowers, litter', n.world.ground.children.slice(-4)); without('drift', [n.world.drift]);
 without('grass', inst.slice(0, 2)); without('tree trunks', [inst[2], inst[4]]); without('tree leaves', [inst[3], inst[5]]);
 without('dog', [n.dog.group]); without('gnome', [n.gnome.group]);
-const lights = scene.children.filter((o) => o.isLight); without('all actors', scene.children.filter((o) => o.layers.mask === 2 || o === n.dog.group || o === n.gnome.group)); n.stage.screen.visible = false; console.log(`WITHOUT composite ${cost().toFixed(1)} ms`); n.stage.screen.visible = true;
+const lights = scene.children.filter((o) => o.isLight); without('all actors', scene.children.filter((o) => (o.layers.mask === 2 && o !== n.stage.screen) || o === n.dog.group || o === n.gnome.group)); n.stage.backdrop.forEach((o) => { o.visible = false; }); console.log(`WITHOUT composite ${cost().toFixed(1)} ms`); n.stage.backdrop.forEach((o) => { o.visible = true; });
 const G = n.world.ground.children; without('path', [G[0]]); without('soil', [G[1], G[2]]); without('curb', [G[3]]); without('valley and city', n.world.far.children); without('obstacles', [...n.world.rows.values()]);
-without('everything else', scene.children.filter((o) => !o.isLight && !o.isInstancedMesh && o !== n.dog.group && o !== n.gnome.group));
+without('everything else', scene.children.filter((o) => !o.isLight && !o.isInstancedMesh && o !== n.stage.screen && o !== n.dog.group && o !== n.gnome.group));
 without('all objects', scene.children.filter((o) => !o.isLight));
 shadows = false; console.log(`NO SHADOW PASS ${cost().toFixed(1)} ms`); shadows = true;
 const own = n.stage.scale; n.stage.setScale(0.7); console.log(`SCENERY AT 70% ${cost().toFixed(1)} ms`); n.stage.setScale(0.5); console.log(`SCENERY AT 50% ${cost().toFixed(1)} ms`); n.stage.setScale(own);

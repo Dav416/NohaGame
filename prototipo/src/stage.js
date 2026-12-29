@@ -4,8 +4,12 @@ import * as THREE from 'three';
 export const ACTORS = 1;
 export const toActors = (object) => { object.traverse((o) => o.layers.set(ACTORS)); return object; };
 
+/**
+ * Two pictures a frame: the scenery on its own, then the actors on the screen with the scenery filled in behind them.
+ * The screen never needs the depth of the whole scenery, which phones pay dearly for: only `floor` is drawn again, painted with that same picture, to hide what is buried.
+ */
 export class Stage {
-  constructor(renderer, scene, sun) {
+  constructor(renderer, scene, sun, floor) {
     Object.assign(this, { renderer, scene, scale: 0.8, speed: 0, triangles: 0, calls: 0 });
     renderer.autoClear = false; renderer.info.autoReset = false;
     scene.traverse((o) => { if (o.isLight) o.layers.enableAll(); });
@@ -14,19 +18,18 @@ export class Stage {
     const shadow = sun.shadow, update = shadow.updateMatrices;
     shadow.updateMatrices = (light) => { this.camera.layers.enable(ACTORS); update.call(shadow, light); };
 
-    this.target = new THREE.WebGLRenderTarget(4, 4, { colorSpace: THREE.SRGBColorSpace, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
+    this.target = new THREE.WebGLRenderTarget(4, 4, { colorSpace: THREE.SRGBColorSpace });
     // Same colour output as the screen, so materials shared by both passes need one shader, not two.
     this.target.isXRRenderTarget = true;
-    const uniforms = this.uniforms = { map: { value: this.target.texture }, depth: { value: this.target.depthTexture }, texel: { value: new THREE.Vector2() }, blur: { value: 0 }, aspect: { value: 1 } };
+    const uniforms = this.uniforms = { map: { value: this.target.texture }, pixel: { value: new THREE.Vector2() }, texel: { value: new THREE.Vector2() }, blur: { value: 0 }, aspect: { value: 1 } };
     const triangle = new THREE.BufferGeometry();
     triangle.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-    this.screen = new THREE.Mesh(triangle, new THREE.ShaderMaterial({
-      uniforms, depthFunc: THREE.AlwaysDepth, toneMapped: false,
-      vertexShader: 'varying vec2 u;void main(){u=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader: `varying vec2 u;uniform sampler2D map,depth;uniform vec2 texel;uniform float blur,aspect;
+    const picture = (position, depthWrite) => new THREE.ShaderMaterial({
+      uniforms, depthWrite, toneMapped: false,
+      vertexShader: `void main(){gl_Position=${position};}`,
+      fragmentShader: `uniform sampler2D map;uniform vec2 pixel,texel;uniform float blur,aspect;
         void main(){
-          gl_FragDepth=texture2D(depth,u).r;
-          vec3 c=texture2D(map,u).rgb;
+          vec2 u=gl_FragCoord.xy*pixel;vec3 c=texture2D(map,u).rgb;
           vec2 d=u-vec2(.5,.56);float r=dot(d*vec2(min(aspect,1.4),1.),d*vec2(min(aspect,1.4),1.)),edge=smoothstep(.16,.70,r);
           // Speed streaks at the borders only; the centre is sharpened instead.
           vec2 s=d*blur*edge;
@@ -37,15 +40,19 @@ export class Stage {
           c*=1.-.30*smoothstep(.12,.75,r);
           gl_FragColor=vec4(c,1.);
         }`,
-    }));
-    this.screen.frustumCulled = false;
-    this.overlay = new THREE.Scene(); this.overlay.add(this.screen);
-    this.flat = new THREE.Camera();
+    });
+    this.screen = new THREE.Mesh(triangle, picture('vec4(position.xy,1.,1.)', false));
+    // At the far end and after everything solid, so it only fills what the actors leave free; dust and other see-through things go on top.
+    this.screen.frustumCulled = false; this.screen.renderOrder = 100;
+    scene.add(toActors(this.screen));
+    const painted = picture('projectionMatrix*modelViewMatrix*vec4(position,1.)', true);
+    this.backdrop = [this.screen, ...floor.map((o) => { const m = new THREE.Mesh(o.geometry, painted); m.renderOrder = 99; o.add(toActors(m)); return m; })];
   }
 
   resize(width, height, ratio) {
     this.renderer.setPixelRatio(ratio); this.renderer.setSize(width, height, false);
     this.width = Math.floor(width * ratio); this.height = Math.floor(height * ratio);
+    this.uniforms.pixel.value.set(1 / this.width, 1 / this.height);
     this.setScale(this.scale);
   }
 
@@ -62,9 +69,8 @@ export class Stage {
     renderer.shadowMap.needsUpdate = shadows;
     camera.layers.set(0);
     renderer.setRenderTarget(this.target); renderer.clear(); renderer.render(scene, camera);
-    renderer.setRenderTarget(null); renderer.clear(); renderer.render(this.overlay, this.flat);
     camera.layers.set(ACTORS); scene.background = null; renderer.shadowMap.needsUpdate = false;
-    renderer.render(scene, camera);
+    renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, camera);
     scene.background = background;
     this.triangles = renderer.info.render.triangles; this.calls = renderer.info.render.calls;
   }

@@ -37,6 +37,7 @@ export class World {
     const curb = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.15, 0.94), mat.curb, 340); curb.receiveShadow = curb.castShadow = true; curb.frustumCulled = false;
     const o = new THREE.Object3D();
     for (let i = 0; i < 340; i++) { const k = i >> 1, r = k % 20; o.position.set((i % 2 ? 1 : -1) * (HALF + 0.07), 0.03 + 0.02 * (rnd(r, i % 2) - 0.5), 12 - k); o.rotation.set(0, 0.05 * (rnd(r, 3 + (i % 2)) - 0.5), 0); o.updateMatrix(); curb.setMatrixAt(i, o.matrix); }
+    this.floor = [...this.ground.children]; // path and soil
     this.ground.add(curb);
 
     // Same blades near and far, but far patches draw only a third of them.
@@ -93,11 +94,13 @@ export class World {
     this.drift.instanceMatrix.needsUpdate = true;
   }
 
-  /** Draws one of everything once, so nothing has to be prepared in the middle of a run. */
-  warmUp(draw) {
-    const all = ['log', 'branch', 'bench', 'rock', 'bin', 'tree'].map((look, i) => this.makeRow({ id: -1 - i, look, lanes: [1], z: 6 + i }));
-    this.puffs[0].s.visible = this.squirrel.visible = true; draw();
-    for (const g of all) this.scene.remove(g); this.puffs[0].s.visible = false;
+  /** Draws one of everything once, so nothing has to be prepared in the middle of a run. It only counts if the camera sees it, and in the menu it looks backwards. */
+  warmUp(camera, draw) {
+    const at = camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(6).add(camera.position), puff = this.puffs[0].s;
+    const all = ['log', 'branch', 'bench', 'rock', 'bin', 'tree'].map((look, i) => this.makeRow({ id: -1 - i, look, lanes: [1], z: 0 }));
+    for (const o of [...all, this.squirrel, puff]) o.position.set(at.x, 0, at.z);
+    puff.position.y = at.y; puff.visible = this.squirrel.visible = true; draw();
+    for (const g of all) this.scene.remove(g); puff.visible = this.squirrel.visible = false;
   }
 
   uv(g, period) { const p = g.attributes.position, uv = []; for (let i = 0; i < p.count; i++) uv.push(p.getX(i) / period + 0.5, -p.getZ(i) / period); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); }
