@@ -5,14 +5,15 @@ export const MAX_HP = 6; // three hearts, two halves each
 
 /**
  * Pairs are [start of the level, end of the level].
+ * base, top: metres per second. She climbs from one to the other with every metre; gears are added on top.
  * react: seconds between groups of obstacles. link: seconds between the obstacles of one group.
  * chain: chance that a group has more than one. longest: most obstacles in a group.
  * warn: seconds to hold her once she pulls. escape: seconds left to dodge if you could not.
  */
 export const LEVELS = [
-  { goal: 700, base: 11, top: 17.4, react: [1.15, 0.85], link: [0.86, 0.76], chain: [0.3, 0.65], longest: 2, warn: [0.8, 0.62], escape: [0.85, 0.7], hard: 0.35 },
-  { goal: 1200, base: 16, top: 22.6, react: [1.0, 0.7], link: [0.8, 0.66], chain: [0.45, 0.85], longest: 3, warn: [0.64, 0.5], escape: [0.72, 0.62], hard: 0.6 },
-  { goal: 1500, base: 19.5, top: 27, react: [0.92, 0.66], link: [0.74, 0.58], chain: [0.5, 0.9], longest: 4, warn: [0.54, 0.42], escape: [0.64, 0.56], hard: 0.8 },
+  { goal: 700, base: 11.5, top: 18.5, react: [0.74, 0.52], link: [0.76, 0.64], chain: [0.6, 0.9], longest: 3, warn: [0.68, 0.54], escape: [0.74, 0.64], hard: 0.5 },
+  { goal: 1200, base: 17, top: 23.5, react: [0.76, 0.42], link: [0.72, 0.57], chain: [0.6, 0.95], longest: 4, warn: [0.6, 0.47], escape: [0.67, 0.59], hard: 0.68 },
+  { goal: 1500, base: 20.5, top: 26.5, react: [0.72, 0.36], link: [0.69, 0.5], chain: [0.6, 0.97], longest: 5, warn: [0.54, 0.42], escape: [0.64, 0.56], hard: 0.8 },
 ];
 
 export const TUNING = {
@@ -33,8 +34,9 @@ export const TUNING = {
   stumble: 0.36, // and then this long without control
   surge: 1.4,
   surgeTime: 1.7,
-  gears: [0.25, 0.5, 0.75], // where in the level she shifts up; a smooth climb alone goes unnoticed
-  gearShare: 0.46, // part of the speed gained that comes from those jumps
+  gears: [0.25, 0.5, 0.75], // where in the level she shifts up
+  gearBoost: 1, // extra m/s each gear adds, for good, on top of the steady climb
+  busy: [0.4, 0.75], // chance that an obstacle arrives during a simple pull; the long ones always bring one
   hitSlow: 0.5,
   yankEvery: [2, 1], // least groups between pulls, at the start and at the end
   yankChance: [0.55, 0.7],
@@ -58,9 +60,9 @@ export function createGame({ level = 1, seed = 1 } = {}) {
 }
 
 function cruise(g, z = g.dist) {
-  const p = Math.min(1, z / g.goal), { gears, gearShare } = TUNING;
-  const shifted = gears.reduce((sum, at) => sum + Math.min(1, Math.max(0, (p - at) / 0.03)), 0) / gears.length;
-  return g.spec.base + (g.spec.top - g.spec.base) * (p * (1 - gearShare) + shifted * gearShare);
+  const p = Math.min(1, z / g.goal);
+  const shifted = TUNING.gears.reduce((sum, at) => sum + Math.min(1, Math.max(0, (p - at) / 0.03)), 0);
+  return g.spec.base + (g.spec.top - g.spec.base) * p + shifted * TUNING.gearBoost;
 }
 const along = (g, [from, to], z) => from + (to - from) * Math.min(1, z / g.goal);
 const pick = (g, list) => list[Math.floor(nextRandom(g) * list.length)];
@@ -105,7 +107,11 @@ function addGroup(g) {
     else {
       const escape = along(g, g.spec.escape, z), wait = { pull: warn, feint: warn * 1.55, double: warn * 2 + 0.15 }[kind];
       // Now and then the obstacle arrives while she is still pulling: two things at once
-      if (kind === 'pull' && nextRandom(g) < 0.3) { z += metres(g, z, Math.max(0.42, warn * 0.6)); addGate(g, z, pick(g, ['jump', 'duck'])); z += metres(g, z, warn * 0.4 + escape + 0.15); }
+      if (kind !== 'pull' || nextRandom(g) < along(g, TUNING.busy, z)) {
+        const early = Math.max(0.42, warn * 0.6);
+        z += metres(g, z, early); addGate(g, z, pick(g, ['jump', 'duck']));
+        z += metres(g, z, Math.max(wait - early, warn * 0.4) + escape + 0.15);
+      }
       else z += metres(g, z, wait + escape + (kind === 'double' ? 0.2 : 0));
       trap = true;
     }

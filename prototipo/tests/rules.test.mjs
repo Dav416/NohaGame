@@ -134,8 +134,8 @@ test('she keeps speeding up from the start of the level to the end', () => {
   }
 });
 
-test('every level gains more than a third of its speed on the way', () => {
-  LEVELS.forEach((l, i) => assert.ok(l.top / l.base >= 1.35, `level ${i + 1}: x${(l.top / l.base).toFixed(2)}`));
+test('the climb alone, without gears, gains more than a quarter of the speed', () => {
+  LEVELS.forEach((l, i) => assert.ok(l.top / l.base >= 1.28, `level ${i + 1}: x${(l.top / l.base).toFixed(2)}`));
 });
 
 test('three gear changes per level, each a jump in speed you can feel', () => {
@@ -148,17 +148,18 @@ test('three gear changes per level, each a jump in speed you can feel', () => {
       pace.push([g.dist / g.goal, g.speed]);
     }
     assert.equal(jumps.length, 3, `level ${level}`);
-    const at = (p) => pace.find((e) => e[0] >= p)[1], gain = (LEVELS[level - 1].top - LEVELS[level - 1].base);
-    for (const j of jumps) assert.ok(at(j + 0.05) - at(j - 0.01) > gain * 0.18, `level ${level} at ${j.toFixed(2)}`);
+    const at = (p) => pace.find((e) => e[0] >= p)[1], climb = (LEVELS[level - 1].top - LEVELS[level - 1].base) * 0.06;
+    for (const j of jumps) assert.ok(at(j + 0.05) - at(j - 0.01) > climb + 0.8, `level ${level} at ${j.toFixed(2)}`);
   }
 });
 
-test('speed also climbs between gear changes, not only in them', () => {
+test('speed rises with every stretch of the level; gears come on top', () => {
   for (let level = 1; level <= LEVELS.length; level++) {
     const g = createGame({ level, seed: 4 }), pace = [];
     while (g.phase === 'walk' || g.phase === 'chase') { step(g, DT, autopilot(g)); g.hp = MAX_HP; for (const r of g.rows) if (r.kind === 'surge') r.passed = true; pace.push([g.dist / g.goal, g.speed]); }
     const at = (p) => pace.find((e) => e[0] >= p)[1];
-    for (const [a, b] of [[0.05, 0.24], [0.30, 0.49], [0.55, 0.74], [0.80, 0.99]]) assert.ok(at(b) - at(a) > 0.6, `level ${level}: ${at(a).toFixed(2)} -> ${at(b).toFixed(2)}`);
+    for (const [a, b] of [[0.05, 0.24], [0.30, 0.49], [0.55, 0.74], [0.80, 0.99]]) assert.ok(at(b) - at(a) > 1, `level ${level}: ${at(a).toFixed(2)} -> ${at(b).toFixed(2)}`);
+    for (let p = 0.1; p < 0.99; p += 0.05) assert.ok(at(p) - at(p - 0.05) > 0.2, `level ${level} stalls at ${p.toFixed(2)}`);
   }
 });
 
@@ -300,6 +301,25 @@ test('pulls you never hold can cost you, but quick feet still save most of them'
 test('levels last long enough to be a challenge', () => {
   assert.deepEqual(LEVELS.map((l) => l.goal), [700, 1200, 1500]);
   LEVELS.forEach((l) => assert.ok(l.goal / ((l.base + l.top) / 2) > 35));
+});
+
+test('there is always something to do: no long empty stretches, and level 1 is busy too', () => {
+  let before = 0;
+  for (let level = 1; level <= LEVELS.length; level++) {
+    let gates = 0, time = 0, widest = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const g = createGame({ level, seed }), met = new Set(); let last = null;
+      while (g.phase === 'walk' || g.phase === 'chase') {
+        step(g, DT, autopilot(g));
+        if (g.phase !== 'chase') continue;
+        time += DT; last ??= g.t;
+        for (const r of g.rows) if (r.z <= g.dist && !met.has(r.z)) { met.add(r.z); if (r.type !== 'yank') gates++; widest = Math.max(widest, g.t - last); last = g.t; }
+      }
+    }
+    assert.ok(gates / time > Math.max(0.95, before * 1.05), `level ${level}: ${(gates / time).toFixed(2)} per second`);
+    assert.ok(widest < 2.3, `level ${level}: ${widest.toFixed(2)} s with nothing`);
+    before = gates / time;
+  }
 });
 
 test('every generated level can be finished without a single hit', () => {
