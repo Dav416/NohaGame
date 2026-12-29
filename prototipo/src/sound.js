@@ -6,7 +6,7 @@ export const passed = (from, to, mark) => (from <= to ? mark > from && mark <= t
 /** Loudness and tone of the wind at a speed in metres per second. */
 export function windAt(speed) {
   const k = Math.min(1, Math.max(0, speed - 2) / 24);
-  return { level: 0.42 * k ** 1.1, pitch: 260 + 1100 * k };
+  return { level: 0.45 * k ** 1.1, pitch: 480 + 520 * k };
 }
 
 /** How loud she breathes, from 0 to 1. */
@@ -31,15 +31,25 @@ export class Sound {
   build() {
     const { ctx } = this, soft = ctx.createDynamicsCompressor();
     soft.threshold.value = -12; soft.ratio.value = 6; soft.attack.value = 0.003; soft.release.value = 0.15;
-    this.out = ctx.createGain(); this.out.gain.value = 0.8; this.out.connect(soft).connect(ctx.destination);
+    // Rounds off the loudest peaks, so barks can be loud and still not crackle
+    const round = ctx.createWaveShaper(); round.curve = Float32Array.from({ length: 1025 }, (_, i) => { const x = i / 512 - 1; return 0.97 * Math.tanh(1.15 * x) / Math.tanh(1.15); });
+    this.out = ctx.createGain(); this.out.gain.value = 0.8; this.out.connect(soft).connect(round).connect(ctx.destination);
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = this.noise.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     const hiss = ctx.createBufferSource(); hiss.buffer = this.noise; hiss.loop = true;
-    this.windTone = ctx.createBiquadFilter(); this.windTone.type = 'bandpass'; this.windTone.Q.value = 0.6; this.windTone.frequency.value = 260;
-    this.wind = ctx.createGain(); this.wind.gain.value = 0;
-    // Gusts: the wind never blows evenly
-    const gust = ctx.createOscillator(), depth = ctx.createGain(), sway = ctx.createGain(); gust.frequency.value = 0.37; depth.gain.value = 0.22; gust.connect(depth).connect(sway.gain);
-    hiss.connect(this.windTone).connect(this.wind).connect(sway).connect(this.out); hiss.start(); gust.start();
+    this.wind = ctx.createGain(); this.wind.gain.value = 0; this.wind.connect(this.out);
+    // A soft breath below. On its own, swelling evenly, it would sound like waves
+    const breeze = ctx.createBiquadFilter(), low = ctx.createGain(); breeze.type = 'lowpass'; breeze.frequency.value = 280; low.gain.value = 0.1;
+    hiss.connect(breeze).connect(low).connect(this.wind);
+    // The whistle: very narrow bands whose note wanders, each at its own uneven pace
+    this.whistles = [[1, 0.9, [0.23, 0.61, 1.37]], [1.52, 0.4, [0.31, 0.83, 1.71]]].map(([ratio, level, paces]) => {
+      const first = ctx.createBiquadFilter(), second = ctx.createBiquadFilter(), g = ctx.createGain(); g.gain.value = level;
+      for (const f of [first, second]) { f.type = 'bandpass'; f.Q.value = 16; f.frequency.value = 480 * ratio; }
+      paces.forEach((pace, i) => { const o = ctx.createOscillator(), bend = ctx.createGain(); o.frequency.value = pace; bend.gain.value = [170, 110, 50][i]; o.connect(bend); for (const f of [first, second]) bend.connect(f.detune); o.start(); }); // cents
+      hiss.connect(first).connect(second).connect(g).connect(this.wind);
+      return { ratio, bands: [first, second] };
+    });
+    hiss.start();
   }
 
   /** Stops everything at once: pause, another tab, or sound switched off. */
@@ -80,11 +90,11 @@ export class Sound {
   /** Barks `times` in a row. A big female: a full chest, but higher than a male. `pan`: -1 left, 1 right. */
   bark(pan = 0, times = 1) {
     if (!this.live) return;
-    const { ctx } = this, mood = 0.95 + 0.1 * Math.random();
+    const { ctx } = this, loud = 1.7, mood = 0.95 + 0.1 * Math.random();
     for (let i = 0; i < times; i++) {
       const t = ctx.currentTime + 0.29 * i, long = 0.19, note = 265 * mood * (1 + 0.07 * i);
       const mouth = ctx.createGain(), side = ctx.createStereoPanner(); side.pan.value = Math.max(-0.6, Math.min(0.6, pan)); mouth.connect(side).connect(this.out);
-      mouth.gain.setValueAtTime(0, t); mouth.gain.linearRampToValueAtTime(1, t + 0.012); mouth.gain.setValueAtTime(1, t + 0.07); mouth.gain.exponentialRampToValueAtTime(0.0001, t + long);
+      mouth.gain.setValueAtTime(0, t); mouth.gain.linearRampToValueAtTime(loud, t + 0.012); mouth.gain.setValueAtTime(loud, t + 0.08); mouth.gain.exponentialRampToValueAtTime(0.0001, t + long);
       // The note jumps up as the mouth opens and drops as it closes
       const slide = (param, a, b, c) => { param.setValueAtTime(a, t); param.exponentialRampToValueAtTime(b, t + 0.045); param.exponentialRampToValueAtTime(c, t + long); };
       const voice = ctx.createOscillator(); voice.type = 'sawtooth'; slide(voice.frequency, note, note * 1.32, note * 0.8);
@@ -104,14 +114,14 @@ export class Sound {
     const boots = this.boots, paws = this.paws, air = this.air; this.boots = gnome.phase; this.paws = dog.phase; this.air = (dog.t * PANTS) % 1;
     if (!this.live) return;
     const now = this.ctx.currentTime, { level, pitch } = windAt(s.speed);
-    this.wind.gain.setTargetAtTime(level, now, 0.25); this.windTone.frequency.setTargetAtTime(pitch, now, 0.25);
+    this.wind.gain.setTargetAtTime(level, now, 0.25); for (const { ratio, bands } of this.whistles) for (const f of bands) f.frequency.setTargetAtTime(pitch * ratio, now, 0.25);
 
     const run = Math.min(1, s.speed / 12);
     if (gnome.air < 0.4 && gnome.low < 0.4 && gnome.fallen < 0.3) for (const mark of BOOTS) if (passed(boots, this.boots, mark)) {
       this.side = -this.side; const v = vary(), pan = 0.12 * this.side;
       this.puff({ level: (0.1 + 0.12 * run) * v, tone: 750 * v, q: 0.9, length: 0.07, pan }); this.thud({ level: (0.1 + 0.1 * run) * v, from: 120 * v, to: 60, length: 0.07, pan });
     }
-    if (dog.air < 0.4) (dog.gallop > 0.5 ? GALLOP : WALK).forEach((mark, i) => { if (passed(paws, this.paws, mark)) this.puff({ level: (0.035 + 0.05 * run) * vary(), tone: 2300 * vary(), q: 1.6, length: 0.035, pan: i % 2 ? 0.2 : -0.2 }); });
+    if (dog.air < 0.4) (dog.gallop > 0.5 ? GALLOP : WALK).forEach((mark, i) => { if (passed(paws, this.paws, mark)) this.puff({ level: (0.16 + 0.21 * run) * vary(), tone: 2300 * vary(), q: 1.3, length: 0.045, pan: i % 2 ? 0.2 : -0.2 }); });
 
     // Running, dogs breathe once a stride; tired, much faster and with her tongue
     const loud = breath({ gallop: dog.gallop, tired: s.tired }), resting = s.tired > 0.3;

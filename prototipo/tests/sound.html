@@ -13,17 +13,21 @@ async function hear(state, change = () => {}) {
   for (let i = 0; i < x.length; i++) { peak = Math.max(peak, Math.abs(x[i]), Math.abs(y[i])); if (i > 48000) sum += x[i] ** 2; left += x[i] ** 2; right += y[i] ** 2; }
   return { x, peak, rms: Math.sqrt(sum / 48000), left, right };
 }
-/** The note of a stretch of sound, in hertz: how often it repeats itself. */
-function note(x, from, length = 0.06) {
+/** The note of a stretch of sound, in hertz, or with `sure` how clear that note is, from 0 to 1. */
+function note(x, from, length = 0.06, sure = false) {
   const a = Math.round(from * 48000), n = Math.round(length * 48000), like = (lag) => { let s = 0, p = 0, q = 0; for (let i = a; i < a + n; i++) { s += x[i] * x[i + lag]; p += x[i] ** 2; q += x[i + lag] ** 2; } return s / Math.sqrt(p * q + 1e-12); };
   const all = []; for (let lag = 80; lag <= 480; lag++) all.push(like(lag));
-  const best = Math.max(...all); return 48000 / (80 + all.findIndex((v) => v > best * 0.9)); // the first good match: later ones are whole multiples
+  const best = Math.max(...all); if (sure) return best; return 48000 / (80 + all.findIndex((v) => v > best * 0.9)); // the first good match: later ones are whole multiples
 }
 const db = (v) => (20 * Math.log10(v + 1e-9)).toFixed(0) + ' dB';
 try {
   const still = await hear({}), slow = await hear({ speed: 6 }), fast = await hear({ speed: 14 }), top = await hear({ speed: 24 });
   check('silence standing still', still.peak < 0.001, db(still.peak));
   check('wind grows', slow.rms < fast.rms && fast.rms < top.rms, [slow, fast, top].map((r) => db(r.rms)).join(' < '));
+  const clear = [0.8, 1.1, 1.4, 1.7].map((t) => note(top.x, t, 0.03, true)).sort()[1];
+  check('the wind whistles instead of roaring like the sea', clear > 0.6, clear.toFixed(2)); check('and stays in the background', top.rms < 0.03, db(top.rms));
+  const paws = await hear({ steps: true, gnome: { phase: 0, air: 1, low: 0, fallen: 0 }, dog: { phase: 0, t: 0, air: 0, gallop: 0.9 } });
+  check('her paws are heard over the fastest wind', paws.peak > top.peak * 1.3, `${db(paws.peak)} over ${db(top.peak)}`);
   const steps = await hear({ steps: true }), pant = await hear({ tired: 1 });
   check('steps are heard', steps.peak > 0.02, db(steps.peak)); check('panting is heard', pant.peak > 0.02, db(pant.peak));
   const right = await hear({}, (s, _, i) => { if (i === 30) s.tug(1); }), left = await hear({}, (s, _, i) => { if (i === 30) s.tug(-1); }), warn = await hear({}, (s, _, i) => { if (i === 30) s.tug(1, 0.4); });
@@ -37,7 +41,7 @@ try {
   const two = await hear({}, (s, _, i) => { if (i === 30) s.bark(0, 2); });
   check('two barks are two, with a gap', loud(two, 0.5, 0.7) > 0.2 && loud(two, 0.74, 0.77) < 0.1 && loud(two, 0.79, 0.98) > 0.2, [loud(two, 0.5, 0.7), loud(two, 0.74, 0.77), loud(two, 0.79, 0.98)].map(db).join(' '));
   const chased = await hear({ speed: 24, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } }, (s, _, i) => { if (i === 60) { s.bark(0, 2); s.tug(1); } });
-  check('barks stand out at full speed without breaking up', loud(chased, 1, 1.2) > run.peak * 1.3 && chased.peak < 0.99, `${db(chased.peak)} over ${db(run.peak)}`);
+  check('barks stand out at full speed without breaking up', loud(chased, 1, 1.2) > run.peak * 2 && chased.peak < 0.99, `${db(chased.peak)} over ${db(run.peak)}`);
   const mute = await hear({ speed: 24, steps: true }, (s) => { s.on = false; }); check('switched off nothing new plays', mute.peak < 0.001, db(mute.peak));
 } catch (e) { bad++; console.log('FAIL ' + e.stack); }
 
