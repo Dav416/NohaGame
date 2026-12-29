@@ -1,0 +1,49 @@
+# Noha
+
+Juego 3D para el navegador. Un duende saca a pasear a Noha, una braco alemán con muchísima fuerza. El paseo empieza tranquilo, hasta que ella ve una ardilla y lo arrastra por todo el parque.
+
+Es un prototipo: hoy tiene un paisaje (un parque en la montaña) y tres niveles.
+
+## Cómo jugar
+
+Necesitas [Node.js](https://nodejs.org). No hace falta instalar nada más.
+
+```bash
+cd prototipo
+node tools/serve.mjs
+```
+
+Abre <http://localhost:8123/>. Con doble clic en `index.html` no funciona.
+
+| Acción | Teclado | Celular |
+|---|---|---|
+| Mover la correa | Flechas izquierda y derecha, o A y D | Deslizar a los lados |
+| Saltar | Flecha arriba, W o espacio | Deslizar hacia arriba |
+| Agacharse | Flecha abajo o S | Deslizar hacia abajo |
+| Pausa | P o Esc | Botón de pausa |
+
+- Tienes 3 corazones y cada golpe quita medio.
+- Cuando Noha jale hacia un lado, mueve la correa hacia el contrario para frenarla. Si no lo haces, te lanza de costado y pierdes el control por un instante.
+- Ganas el nivel cuando Noha se cansa.
+
+Si va lento y tu computadora tiene dos tarjetas gráficas, elige **Alto rendimiento** para tu navegador en Configuración de Windows → Sistema → Pantalla → Gráficos.
+
+## Cómo está hecho
+
+Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin paso de compilación. Los modelos y texturas se generan con código.
+
+| Dentro de `prototipo/` | Qué contiene |
+|---|---|
+| `src/rules.js` | Reglas, niveles y dificultad (`LEVELS` y `TUNING`), sin gráficos |
+| `src/noha.js`, `src/gnome.js` | Movimiento de los personajes |
+| `src/world.js`, `src/materials.js` | Paisaje, luz y superficies |
+| `src/stage.js` | Dibuja los personajes nítidos y adapta la resolución del paisaje |
+| `tools/bake.mjs` | Genera `assets/` (requiere `npm install`) |
+| `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
+
+```bash
+npm test                     # pruebas de las reglas
+node tools/difficulty.mjs    # dificultad estimada por nivel
+```
+
+Con el servidor abierto, `tests/live.html` juega la página real y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.

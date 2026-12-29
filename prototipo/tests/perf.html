@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Cost of each part</title>
+<style>body{margin:0}iframe{border:0;width:100vw;height:100vh}</style>
+<!-- Renders one frozen frame many times, hiding one part at a time, and waits for the GPU each time. -->
+<iframe id="f" ></iframe>
+<script type="module">
+const f = document.getElementById('f'); f.src = '../index.html?' + location.search.slice(1) + '&seed=3&fixed';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const rate = async (ms) => { let n = 0; const t = performance.now(); while (performance.now() - t < ms) { await new Promise(requestAnimationFrame); n++; } return (n * 1000 / (performance.now() - t)).toFixed(0); };
+while (!f.contentWindow.noha || f.contentDocument.getElementById('go').hidden) await wait(50);
+const n = f.contentWindow.noha, r = n.renderer, gl = r.getContext(), px = new Uint8Array(4), scene = n.dog.group.parent;
+const info = gl.getExtension('WEBGL_debug_renderer_info');
+console.log('GPU ' + (info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)));
+console.log(`SIZE ${gl.drawingBufferWidth}x${gl.drawingBufferHeight} RAF in game ${await rate(1500)} fps`);
+f.contentDocument.getElementById('go').click(); f.contentDocument.getElementById('pause').click();
+for (let i = 0; i < 600; i++) n.tick(1 / 60);
+const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+let shadows = true;
+const best = (k) => { let m = 1e9; for (let i = 0; i < k; i++) { const t = performance.now(); n.render(shadows); sync(); m = Math.min(m, performance.now() - t); } return m; };
+const cost = () => { n.render(); sync(); return best(20); };
+const tick = () => { const t = performance.now(); for (let i = 0; i < 60; i++) n.tick(1 / 600); return (performance.now() - t) / 60; };
+const full = cost();
+console.log(`FULL ${full.toFixed(1)} ms, tick (CPU) ${tick().toFixed(2)} ms, tri ${n.stage.triangles}`);
+const without = (name, list) => { const was = list.map((o) => o.visible), show = (on) => list.forEach((o, i) => { o.visible = on && was[i]; }); let a = 1e9, b = 1e9; for (let k = 0; k < 4; k++) { show(false); b = Math.min(b, best(6)); show(true); a = Math.min(a, best(6)); } console.log(`WITHOUT ${name}: ${a.toFixed(1)} -> ${b.toFixed(1)} ms (saves ${(a - b).toFixed(1)})`); };
+const all = scene.children.filter((o) => o.isInstancedMesh), inst = [...n.world.grass, ...n.world.trees.flat()];
+without('lamps, flowers, litter', n.world.ground.children.slice(-4)); without('drift', [n.world.drift]);
+without('grass', inst.slice(0, 2)); without('tree trunks', [inst[2], inst[4]]); without('tree leaves', [inst[3], inst[5]]);
+without('dog', [n.dog.group]); without('gnome', [n.gnome.group]);
+const lights = scene.children.filter((o) => o.isLight); without('all actors', scene.children.filter((o) => o.layers.mask === 2 || o === n.dog.group || o === n.gnome.group)); n.stage.screen.visible = false; console.log(`WITHOUT composite ${cost().toFixed(1)} ms`); n.stage.screen.visible = true;
+const G = n.world.ground.children; without('path', [G[0]]); without('soil', [G[1], G[2]]); without('curb', [G[3]]); without('valley and city', n.world.far.children); without('obstacles', [...n.world.rows.values()]);
+without('everything else', scene.children.filter((o) => !o.isLight && !o.isInstancedMesh && o !== n.dog.group && o !== n.gnome.group));
+without('all objects', scene.children.filter((o) => !o.isLight));
+shadows = false; console.log(`NO SHADOW PASS ${cost().toFixed(1)} ms`); shadows = true;
+const own = n.stage.scale; n.stage.setScale(0.7); console.log(`SCENERY AT 70% ${cost().toFixed(1)} ms`); n.stage.setScale(0.5); console.log(`SCENERY AT 50% ${cost().toFixed(1)} ms`); n.stage.setScale(own);
+for (const t of [1, 0]) { n.world.quality(t); console.log(`DETAIL ${t} ${cost().toFixed(1)} ms`); }
+f.remove(); console.log(`RAF on an empty page ${await rate(1500)} fps`);
+console.log('PERF DONE');
+</script>

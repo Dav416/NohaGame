@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Live check</title>
+<style>body{margin:0}iframe{border:0;width:100vw;height:100vh}</style>
+<!-- Plays the real page like a person would. Results go to the console. -->
+<iframe id="f" src="../index.html?seed=3&log"></iframe>
+<script type="module">
+const f = document.getElementById('f'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms = 25000) => { const t = performance.now(); while (!fn()) { if (performance.now() - t > ms) throw new Error('timeout: ' + fn); await wait(50); } };
+let bad = 0;
+const check = (name, ok, extra = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${extra}`); };
+await until(() => f.contentWindow.noha && !f.contentDocument.getElementById('go').hidden);
+const w = f.contentWindow, d = f.contentDocument, n = w.noha, $ = (id) => d.getElementById(id);
+const key = (code) => w.dispatchEvent(new w.KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
+const swipe = (dx, dy) => { const o = (type, x, y) => $('view').dispatchEvent(new w.PointerEvent(type, { clientX: x, clientY: y, pointerId: 7, bubbles: true })); o('pointerdown', 300, 300); o('pointermove', 300 + dx, 300 + dy); o('pointerup', 300 + dx, 300 + dy); };
+const forward = (s) => { for (let t = 0; t < s; t += 1 / 60) n.tick(1 / 60); };
+const clear = () => { n.game.rows.length = 0; n.game.nextRowAt = Infinity; n.game.yank = null; };
+
+$('go').click();
+check('start', n.mode === 'play' && !$('hud').hidden);
+await until(() => n.game.phase === 'chase');
+clear();
+key('ArrowLeft'); await wait(350); check('key left', n.game.lane === 0);
+swipe(60, 0); await wait(350); check('swipe right', n.game.lane === 1);
+key('ArrowUp'); await wait(150); check('key jump', n.game.y > 0.3, n.game.y.toFixed(2)); await until(() => n.game.y === 0);
+swipe(0, 60); await wait(100); check('swipe duck', n.game.duck > 0);
+key('KeyP'); const at = n.game.dist; await wait(300); check('pause stops', n.mode === 'pause' && n.game.dist === at && !$('panel').hidden);
+key('KeyP'); await wait(200); check('resume', n.mode === 'play' && n.game.dist > at);
+await wait(700); clear(); n.game.rows.push({ id: 9001, z: n.game.dist + 6, type: 'solid', look: 'rock', lanes: [0, 1, 2], hit: false, passed: false });
+await until(() => n.game.hp < 6); await wait(50); check('hit costs half a heart', n.game.hp === 5 && $('hearts').getAttribute('aria-label').includes('2.5'), $('hearts').getAttribute('aria-label'));
+n.game.hp = 1; await wait(1300); n.game.rows.push({ id: 9002, z: n.game.dist + 6, type: 'solid', look: 'rock', lanes: [0, 1, 2], hit: false, passed: false });
+await until(() => n.mode === 'end'); check('defeat screen', n.game.phase === 'lost' && !$('panel').hidden, $('panel').innerText.split('\n')[0]);
+$('go').click(); check('restart is clean', n.mode === 'play' && n.game.hp === 6 && n.game.dist === 0 && n.game.level === 1);
+await until(() => n.game.phase === 'chase'); clear(); n.game.dist = n.game.goal - 6; await until(() => n.mode === 'end');
+check('victory: she turned round', Math.abs(n.dog.group.rotation.y - Math.PI) < 0.1, $('go').textContent);
+$('go').click(); check('next level', n.game.level === 2 && n.game.goal === 1200);
+
+// Each kind of pull shows up on screen and clears itself
+await until(() => n.game.phase === 'chase');
+for (const kind of ['feint', 'double', 'surge']) {
+  clear(); n.game.lane = 1; n.game.x = 0; n.game.hp = 6; n.game.rows.push({ id: 9100, z: n.game.dist + 2, type: 'yank', kind, warn: 0.5, dir: 1, lanes: [], passed: false, hit: false });
+  const said = new Set(); let arrow = false;
+  for (let i = 0; i < 150; i++) { n.tick(1 / 60); said.add($('call').textContent); arrow ||= $('tug').className.startsWith('on'); }
+  const want = { feint: '¡Te engañó!', double: '¡Tirón!', surge: '¡Acelera!' }[kind];
+  check('pull ' + kind, said.has(want) && $('tug').className === '' && arrow === (kind !== 'surge'), [...said].join(' '));
+}
+
+// Not holding throws the walker sideways, off his feet, and he ends upright again
+clear(); n.game.lane = 1; n.game.x = 0; n.game.hp = 6; n.game.rows.push({ id: 9200, z: n.game.dist + 1, type: 'yank', kind: 'pull', warn: 0.5, dir: 1, lanes: [], passed: false, hit: false });
+let tilt = 0, lift = 0; for (let i = 0; i < 100; i++) { n.tick(1 / 60); tilt = Math.min(tilt, n.gnome.body.rotation.z); lift = Math.max(lift, n.gnome.group.position.y); }
+check('thrown by the pull', tilt < -0.6 && lift > 0.1 && Math.abs(n.gnome.body.rotation.z) < 0.2, `tilt ${tilt.toFixed(2)} lift ${lift.toFixed(2)} after ${n.gnome.body.rotation.z.toFixed(2)}`);
+
+// Ears must really move while she runs, and stay within reason
+await until(() => n.game.phase === 'chase'); clear(); let lo = 9, hi = -9, foot = 9; const v = new n.dog.ring.constructor();
+for (let i = 0; i < 240; i++) { clear(); n.tick(1 / 60); const a = n.dog.ears[1].lift[0].a; lo = Math.min(lo, a); hi = Math.max(hi, a); for (const b of ['hind4L', 'fore4L', 'hind4R', 'fore4R']) { n.dog.rig.bone[b].getWorldPosition(v); foot = Math.min(foot, v.y); } }
+check('ears bounce', hi - lo > 0.4 && hi < 1.5, `${lo.toFixed(2)}..${hi.toFixed(2)} rad`);
+check('paws stay above ground', foot > 0.0, foot.toFixed(3));
+// Memory: a long run must not pile up objects
+const geo = () => [n.renderer.info.memory.geometries, n.renderer.info.memory.textures].join('/'); n.render(); const before = geo(); forward(1); n.render();
+console.log(`MEMORY ${before} -> ${geo()}`);
+console.log(bad ? `RESULT ${bad} failed` : 'RESULT all passed');
+</script>

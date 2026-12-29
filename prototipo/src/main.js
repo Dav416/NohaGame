@@ -1,0 +1,222 @@
+import * as THREE from 'three';
+import { loadAssets } from './assets.js';
+import { makeMaterials } from './materials.js';
+import { World } from './world.js';
+import { Stage, toActors } from './stage.js';
+import { Noha, damp } from './noha.js';
+import { Gnome } from './gnome.js';
+import { createGame, step, autopilot, openLane, gateAhead, LANES, LEVELS, TUNING } from './rules.js';
+
+const $ = (id) => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+const demo = query.has('demo'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LEAD = 2.3; // metres between the walker and the dog
+
+/** Integrated graphics cannot afford smoothed edges over the whole screen, and it has to be decided before the canvas exists. */
+const strong = (() => {
+  const gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' }), info = gl?.getExtension('WEBGL_debug_renderer_info');
+  const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''; gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return /NVIDIA|GeForce|Radeon RX|Apple M/i.test(name);
+})();
+// Opaque canvas: three.js always asks for a transparent one, and then the browser blends the whole screen with the page every frame.
+const context = $('view').getContext('webgl2', { alpha: false, depth: true, stencil: false, antialias: query.has('aa') ? query.get('aa') === '1' : strong, powerPreference: 'high-performance', preserveDrawingBuffer: query.has('at') });
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), context });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(56, 1, 0.1, 5000);
+
+let stage, mat, world, noha, gnome, game, mode = 'menu', level = +query.get('level') || 1, runs = 0;
+let dogX = 0, dogDX = 0, endT = 0, coast = 0, shake = 0, lastX = 0, clock = 0, stepSide = 0, press = {};
+const jumped = new Set(), camAt = new THREE.Vector3(), camTo = new THREE.Vector3(), face = new THREE.Vector3();
+
+// ---------- quality: only the scenery adapts; the characters always use every pixel of the screen
+const q = { warm: 0, tier: strong ? 2 : 0, trim: 1, sum: 0, n: 0, good: 0, max: 1 };
+function resize() { barWidth = $('bar').clientWidth; stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2) * q.trim); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+function tune(ms) {
+  if ((q.warm += ms) < 2500) return; // the first frames compile shaders and say nothing about speed
+  q.sum += ms; q.n++;
+  if (q.sum < 1000) return;
+  const avg = q.sum / q.n; q.sum = q.n = 0;
+  $('fps').textContent = `${Math.round(1000 / avg)} fps · ${stage.triangles.toLocaleString('es')} tri · paisaje ${Math.round(stage.scale * 100)}% · N${q.tier}`;
+  if (query.has('log')) console.log('FPS ' + $('fps').textContent + ' ' + mode + ' ' + Math.floor(game.dist));
+  if (document.hidden || query.has('fixed')) return;
+  q.bad = avg > 18.5 ? (q.bad || 0) + 1 : 0;
+  if (q.bad === 1 && avg < 30) return; // a single slow second is a hiccup, not a slow computer
+  if (q.bad) {
+    if (q.raised) q.max = Math.max(0.5, stage.scale - 0.1); // that step up was too much: do not try it again
+    q.raised = false; q.good = 0;
+    if (stage.scale > 0.71) stage.setScale(stage.scale - 0.1); else if (q.tier > 0) world.quality(--q.tier); else if (stage.scale > 0.55) stage.setScale(stage.scale - 0.1);
+    else if (avg > 22 && q.trim > 0.8) { q.trim -= 0.1; resize(); } // last resort
+  } else if (avg < 17.2 && ++q.good > 4 && stage.scale + 0.09 < q.max) { q.good = 0; q.raised = true; stage.setScale(Math.min(1, stage.scale + 0.1)); }
+}
+
+// ---------- interface
+function hearts() {
+  const one = (f, i) => `<svg viewBox="0 0 32 30"><defs><linearGradient id="h${i}"><stop offset="${f}" stop-color="#e02a3c"/><stop offset="${f}" stop-color="#000" stop-opacity=".45"/></linearGradient></defs><path d="M16 28C2 18 2 10 4 6c3-5 9-4 12 1 3-5 9-6 12-1 2 4 2 12-12 22z" fill="url(#h${i})" stroke="#fff6e6" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  $('hearts').innerHTML = [0, 1, 2].map((i) => one(Math.max(0, Math.min(1, (game.hp - i * 2) / 2)), i)).join('');
+  $('hearts').setAttribute('aria-label', `Vidas: ${game.hp / 2} de 3`);
+}
+function call(text) { const c = $('call'); c.textContent = text; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); }
+function panel(title, text, button) { $('panel').hidden = !title; if (!title) return; $('panel').querySelector('h1').textContent = title; $('text').textContent = text; $('go').textContent = button; $('go').hidden = false; $('go').focus({ preventScroll: true }); }
+
+function start() {
+  game = createGame({ level, seed: +query.get('seed') || 1 + ((Date.now() + runs++ * 7919) % 100000) });
+  world.reset(); jumped.clear(); dogX = 0; endT = 0; coast = 0; lastX = 0; press = {}; mode = 'play'; gnome.fallen = 0; gnome.sit = 0;
+  $('hud').hidden = false; barWidth = $('bar').clientWidth; panel(null); hearts(); snap = true;
+}
+let snap = true;
+$('go').onclick = () => { if (mode === 'pause') { mode = 'play'; panel(null); return; } if (game?.phase === 'won') level = level < LEVELS.length ? level + 1 : 1; start(); };
+function pause() { if (mode === 'play' && game.phase !== 'won' && game.phase !== 'lost') { mode = 'pause'; panel('Pausa', `Nivel ${level} · ${Math.floor(game.dist)} m`, 'Seguir'); } }
+$('pause').onclick = pause;
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'duck', KeyS: 'duck' };
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyP' || e.code === 'Escape') { mode === 'pause' ? $('go').click() : pause(); return; }
+  if (mode !== 'play' || !KEYS[e.code]) return;
+  e.preventDefault(); if (!e.repeat) press[KEYS[e.code]] = true;
+});
+let touch = null;
+addEventListener('pointerdown', (e) => { if (mode === 'play' && e.target.tagName !== 'BUTTON') touch = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+addEventListener('pointermove', (e) => { // acts as soon as the direction is clear, without waiting for the finger to lift
+  if (!touch || e.pointerId !== touch.id) return;
+  const dx = e.clientX - touch.x, dy = e.clientY - touch.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return;
+  press[Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'duck' : 'jump'] = true; touch = null;
+});
+addEventListener('pointerup', () => { touch = null; });
+addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ---------- one tick of rules plus acting
+function react(events) {
+  for (const e of events) {
+    if (e === 'spotted') call('¡Una ardilla!');
+    else if (e === 'chase') { shake = 0.5; for (let i = 0; i < 10; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.6, 0.4, 1.6); }
+    else if (e === 'hit') { hearts(); gnome.hit(); shake = 1; world.burst(game.x, 0.4, -game.dist - 0.3); $('hurt').animate([{ opacity: 0.9 }, { opacity: 0 }], 500); navigator.vibrate?.(60); }
+    else if (e === 'land') { for (let i = 0; i < 6; i++) world.puff(game.x, 0.05, -game.dist, 0.3, 1.1); }
+    else if ((e === 'pull' || e === 'feint') && game.yank) { if (e === 'feint') { shake = 0.3; call('¡Te engañó!'); } const d = game.yank.dir; $('tug').className = d > 0 ? 'on' : 'on left'; $('tug').style.setProperty('--d', `${d * 16}px`); }
+    else if (e === 'feint') $('tug').className = '';
+    else if (e === 'surge') { shake = 0.7; call('¡Acelera!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
+    else if (e === 'yank' || e === 'held') { $('tug').className = ''; if (e === 'yank') { const d = Math.sign(LANES[game.lane] - game.x) || 1; shake = 1; jolt = pullDir = d; dogDX += d * 6; gnome.tear(d); call('¡Tirón!'); navigator.vibrate?.(90); for (let i = 0; i < 14; i++) world.puff(game.x + (Math.random() - 0.5) * 0.5, 0.06, -game.dist, 0.4, 1.7); } else call('¡La frenaste!'); }
+    else if (e === 'won' || e === 'lost') { $('call').className = '';$('tug').className = ''; endT = 0; coast = game.speed; }
+  }
+}
+function dogPlan(dt) {
+  const at = game.dist + LEAD;
+  let want = game.yank ? THREE.MathUtils.clamp(game.x + game.yank.dir * 1.7, -1.9, 1.9) : game.x + (game.lane === 2 ? -1.05 : 1.05) + Math.sin(clock * 0.9) * 0.22;
+  if (game.stumble > 0 && !game.yank) want = THREE.MathUtils.clamp(LANES[game.lane] + pullDir * 0.4, -1.95, 1.95); // still hauling that way
+  const gate = gateAhead(game, at - 0.6), left = gate ? (gate.z - at) / game.speed : 9;
+  if (left < 0.85) {
+    const near = LANES.reduce((b, x, k) => (Math.abs(x - dogX) < Math.abs(LANES[b] - dogX) ? k : b), 0);
+    if (gate.lanes.includes(near)) want = LANES[openLane(gate, near)];
+    else if (gate.lanes.some((l) => Math.abs(want - LANES[l]) < 0.95)) want = LANES[near];
+    const lane = LANES.reduce((b, x, k) => (Math.abs(x - want) < Math.abs(LANES[b] - want) ? k : b), 0);
+    if (gate.low.includes(lane) && !jumped.has(gate.id) && left < 0.3 && noha.y <= 0) { jumped.add(gate.id); noha.jump(); }
+    if (gate.high && left < 0.3) noha.drop();
+  }
+  const v = THREE.MathUtils.clamp((want - dogX) * 6, -7, 7);
+  dogDX = damp(dogDX, v, 14, dt); dogX += dogDX * dt;
+}
+
+function tick(dt) {
+  clock += dt;
+  if (mode === 'play') {
+    step(game, dt, demo && !handsOff ? autopilot(game) : press); press = {};
+    react(game.events);
+  }
+  const over = game.phase === 'won' || game.phase === 'lost', won = game.phase === 'won';
+  let speed = mode === 'menu' ? 0 : game.speed;
+  if (over) { endT += dt; coast = Math.max(0, coast - (won ? 5.5 : 12) * dt); speed = coast; extra += coast * dt; } else extra = 0;
+  if (!over && mode !== 'menu') dogPlan(dt); else { dogDX = damp(dogDX, 0, 6, dt); dogX = damp(dogX, won ? -0.35 : dogX, 2, dt); }
+  const dist = game.dist + extra, dx = dt ? (game.x - lastX) / dt : 0; lastX = game.x;
+
+  // Victory: she slows down, turns round and pants, looking at you.
+  const turned = won ? THREE.MathUtils.smoothstep(endT, 2.0, 3.3) : 0, tired = won ? THREE.MathUtils.smoothstep(endT, 0.6, 2.4) : mode === 'menu' ? 0.45 : 0;
+  const turning = turned > 0.02 && turned < 0.98;
+  burst = damp(burst, game.phase === 'chase' && game.surge > 0 ? 1 : 0, 6, dt);
+  const lead = LEAD - 0.5 * turned + 0.45 * burst; // she stretches the leash when she bolts
+  noha.update(dt, { speed: turning ? 1.1 : speed, x: dogX, z: -dist - lead, dx: dogDX, turned, tired, lookX: over ? 0 : THREE.MathUtils.clamp((squirrelX - dogX) * 0.3, -0.5, 0.5) });
+  const sitX = won ? 1.05 * THREE.MathUtils.smoothstep(endT, 1.2, 2.4) : 0;
+  gnome.update(dt, { speed: speed, x: game.x + (won ? (sitX - game.x) * Math.min(1, endT / 2.2) : 0), z: -dist, y: game.y, dx, ducking: game.duck > 0, pull: game.yank ? game.yank.dir : 0, dogX, lost: game.phase === 'lost', won: won && endT > 1.9 });
+  world.update(dt, { dist, rows: game.rows }, [{ x: dogX, y: noha.y, z: -dist - lead }, { x: gnome.group.position.x, y: game.y, z: -dist }]);
+  prey(dt, dist, over);
+  world.drawLeash(gnome.hand, noha.ring, over || mode === 'menu' ? 0.26 : game.phase === 'walk' ? 0.16 : 0.015, clock);
+
+  if (speed > 5 && (stepSide += dt * speed) > 2.6) { stepSide = 0; world.puff(dogX, 0.05, -dist - lead + 0.4, 0.26); if (game.y === 0) world.puff(game.x, 0.05, -dist, 0.24); }
+  shake = Math.max(0, shake - dt * 2.4);
+  view(dt, dist, speed, won);
+  mat.frame(camera, clock);
+  if (mode !== 'menu') {
+    const k = Math.min(1, game.dist / game.goal);
+    // Moving layers is free; repainting them is not
+    $('fill').style.transform = `scaleX(${k})`; $('face').style.transform = `translateX(${k * barWidth}px)`;
+    const m = Math.floor(game.dist); if (m !== shown) $('metres').textContent = `${shown = m} m`;
+  }
+  if (mode === 'play' && over && endT > (won ? 4.2 : 1.7)) {
+    mode = 'end';
+    if (won) panel('¡Noha se cansó!', `Nivel ${level} completo: ${game.goal} m`, level < LEVELS.length ? `Ir al nivel ${level + 1}` : 'Volver a empezar');
+    else panel('¡Al suelo!', `Noha te arrastró ${Math.floor(game.dist)} m`, 'Intentar otra vez');
+  }
+}
+let handsOff = false, pullDir = 1, jolt = 0, burst = 0, barWidth = 0, shown = -1, extra = 0, squirrelX = 0.6;
+function prey(dt, dist, over) {
+  const s = world.squirrel; s.visible = mode !== 'menu' && !over && (game.phase === 'chase' || game.t > TUNING.spotTime - 0.5);
+  if (!s.visible) return;
+  const enter = game.phase === 'walk' ? THREE.MathUtils.smoothstep(game.t, TUNING.spotTime - 0.5, TUNING.walkTime) : 1;
+  const want = game.yank ? game.yank.dir * 2.0 : Math.sin(clock * 0.7) * 1.5;
+  squirrelX = damp(squirrelX, game.phase === 'walk' ? 3.2 - 2.6 * enter : want, 3, dt);
+  let hop = Math.abs(Math.sin(clock * 11)) * 0.22;
+  const z = dist + LEAD + 6.5 + 2 * burst; for (const r of game.rows) if (r.type === 'low' && Math.abs(r.z - z) < 1.6) hop += 0.75 * (1 - Math.abs(r.z - z) / 1.6);
+  s.position.set(squirrelX, hop, -z); s.rotation.set(Math.cos(clock * 11) * 0.25, 0, 0);
+}
+function view(dt, dist, speed, won) {
+  const tall = camera.aspect < 1, fast = Math.min(1.25, Math.max(0, (speed - 4) / 16));
+  if (mode === 'menu') { camAt.set(-1.9, 1.15, -dist - LEAD - 2.3); camTo.set(-0.05, 1.02, -dist - LEAD + 0.3); }
+  else if (won && endT > 1.7) { noha.rig.bone.head.getWorldPosition(face); camAt.set(face.x + 0.32, face.y + 0.02, face.z + (tall ? 2.5 : 1.75)); camTo.set(face.x + 0.05, face.y - 0.13, face.z); }
+  else { camAt.set(game.x * 0.62 + 0.2, 2.15 - 0.25 * fast + (tall ? 0.5 : 0), -dist + 3.0 + (tall ? 1.1 : 0)); camTo.set(game.x * 0.72 + dogX * 0.2, 0.85, -dist - 3.4); }
+  const k = snap ? 1 : 1 - Math.exp(-(won ? 2.4 : 9) * dt);
+  if (snap) { cam.copy(camAt); aim.copy(camTo); snap = false; } else { cam.x += (camAt.x - cam.x) * k; cam.y += (camAt.y - cam.y) * k; cam.z = won ? cam.z + (camAt.z - cam.z) * k : camAt.z; aim.x += (camTo.x - aim.x) * k; aim.y += (camTo.y - aim.y) * k; aim.z = won ? aim.z + (camTo.z - aim.z) * k : camTo.z; }
+  camera.position.copy(cam); if (!calm && shake > 0) { camera.position.x += Math.sin(clock * 71) * 0.07 * shake; camera.position.y += Math.sin(clock * 93) * 0.06 * shake; }
+  if (!calm && !won) camera.position.y += Math.sin(noha.phase * Math.PI * 2) * 0.018 * fast; // the pull of every stride
+  stage.speed = calm || won ? 0 : 0.028 * fast + 0.03 * burst;
+  camera.lookAt(aim);
+  jolt = damp(jolt, 0, 6, dt); if (!calm) camera.rotateZ(-0.13 * jolt); // the horizon tips with the pull
+  const fov = (won && endT > 1.7) || mode === 'menu' ? 40 : 50 + (calm ? 0 : 17 * fast + 6 * burst); const want = tall ? Math.min(82, fov * 1.32) : fov;
+  if (Math.abs(camera.fov - want) > 0.05) { camera.fov = damp(camera.fov, want, 5, dt); camera.updateProjectionMatrix(); }
+  camera.updateMatrixWorld();
+}
+const cam = new THREE.Vector3(), aim = new THREE.Vector3();
+
+let last = 0, owed = 0, pace = 16.7;
+/** Real frame times jitter by a few ms, which shows as judder at speed. This spreads the jitter out without losing time. */
+function smooth(ms) { if (ms > 100) { owed = 0; return 100; } pace += (ms - pace) * 0.1; owed += ms; const out = Math.max(0, Math.min(owed + 6, pace + (owed - pace) * 0.15)); owed -= out; return out; }
+function frame(now) {
+  const ms = now - last; last = now;
+  const dt = smooth(ms); if (mode !== 'pause') tick(dt / 1000);
+  stage.render(camera);
+  if (ms < 400) tune(ms);
+  requestAnimationFrame(frame);
+}
+
+(async () => {
+  try {
+    const assets = await loadAssets(renderer, (k) => { $('text').textContent = `Cargando… ${Math.round(k * 100)}%`; });
+    mat = makeMaterials(assets, renderer); world = new World(scene, assets, mat); noha = new Noha(assets, mat); gnome = new Gnome(assets, mat);
+    scene.add(toActors(noha.group), toActors(gnome.group)); stage = new Stage(renderer, scene, world.sun);
+    game = createGame({ level: 1, seed: 5 }); if (query.has('fixed') || query.has('at')) stage.scale = +query.get('fixed') || 1; else stage.scale = strong ? 1 : 0.6;
+    world.quality(q.tier); resize(); world.warmUp(() => { tick(0.001); stage.render(camera); }); addEventListener('resize', resize);
+    window.noha = { get game() { return game; }, get mode() { return mode; }, tick, dog: noha, gnome, renderer, stage, world, render: (shadows = true) => stage.render(camera, shadows) };
+    if (query.has('at')) { // frozen frame for checking poses: ?demo&at=seconds
+      const at = +query.get('at'); if (at > 0) { start(); if (query.has('dist')) game.dist = +query.get('dist'); }
+      for (let t = 0; t < Math.max(at, 0.5); t += 1 / 60) { tick(1 / 60); if (mode === 'end') mode = 'play'; }
+      if (query.has('tear')) { handsOff = true; game.rows.length = 0; game.lane = 1; game.x = 0; game.y = 0; game.yank = { dir: 1, t: 0, limit: 0.5, row: {} }; for (let t = 0; t < 0.5; t += 1 / 60) tick(1 / 60); for (let t = 0; t < +query.get('tear'); t += 1 / 60) tick(1 / 60); }
+      if (query.has('cam')) { const c = query.get('cam').split(',').map(Number), d = noha.group.position; camera.position.set(d.x + c[0], c[1], d.z + c[2]); camera.lookAt(d.x + (c[3] || 0), c[4] ?? 0.8, d.z + (c[5] || 0)); camera.fov = c[6] || 40; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); mat.frame(camera, clock); }
+      if (!query.has('ui')) { $('panel').hidden = true; } $('fps').textContent = '';
+      (function hold() { stage.render(camera); requestAnimationFrame(hold); })();
+      console.log(`READY hp ${game.hp} phase ${game.phase} dist ${game.dist.toFixed(1)} calls ${stage.calls} tri ${stage.triangles}`); return;
+    }
+    panel('Noha', 'Agarra bien la correa: tiene mucha fuerza.', 'Salir a pasear');
+    if (demo) start();
+    requestAnimationFrame((t) => { last = t; frame(t); });
+  } catch (e) { console.error(e); $('text').textContent = location.protocol === 'file:' ? 'Abre el juego desde http://localhost, no con doble clic.' : `No se pudo cargar: ${e.message}`; }
+})();
