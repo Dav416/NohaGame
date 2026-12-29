@@ -18,7 +18,7 @@ const PANTS = 3.6; // breaths a second when she is tired: the same as her tongue
 
 export class Sound {
   /** `make` creates the audio context. Browsers only allow it after a tap or a key, so call start() from one. */
-  constructor(make = () => new (globalThis.AudioContext || globalThis.webkitAudioContext)()) { Object.assign(this, { make, ctx: null, on: true, paused: false, boots: 0, paws: 0, air: 0, side: 1 }); }
+  constructor(make = () => new (globalThis.AudioContext || globalThis.webkitAudioContext)()) { Object.assign(this, { make, ctx: null, on: true, paused: false, boots: 0, paws: 0, air: 0, side: 1, breaths: 12 }); }
 
   start() {
     if (!this.ctx) {
@@ -87,6 +87,38 @@ export class Sound {
     this.puff({ level: 0.3 * strength, tone: 320, q: 0.8, length: 0.22, pan });
   }
 
+  /** One breath of a dog, out or in: air through an open throat, that swells and fades instead of bursting. */
+  breathe(out, level) {
+    const { ctx } = this, t = ctx.currentTime, long = (out ? 0.17 : 0.13) * (0.92 + 0.16 * Math.random()), size = 0.94 + 0.12 * Math.random();
+    const air = ctx.createBufferSource(), shape = ctx.createGain(); air.buffer = this.noise;
+    shape.gain.setValueCurveAtTime(Float32Array.from({ length: 24 }, (_, i) => level * Math.sin(Math.PI * (i / 23) ** (out ? 0.75 : 1)) ** 1.2), t, long);
+    shape.connect(this.out);
+    // "Hah" going out, a thinner "heh" coming in
+    for (const [tone, q, gain] of out ? [[640, 3, 1.5], [1280, 4, 1.2], [2750, 3, 0.4]] : [[900, 4, 0.9], [1750, 5, 1], [3300, 3, 0.4]]) {
+      const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.Q.value = q; g.gain.value = gain;
+      f.frequency.setValueAtTime(tone * size * 0.85, t); f.frequency.linearRampToValueAtTime(tone * size * 1.08, t + long * 0.4); f.frequency.linearRampToValueAtTime(tone * size * 0.88, t + long);
+      air.connect(f).connect(g).connect(shape);
+    }
+    air.start(t, Math.random() * 1.5, long + 0.02);
+    if (!out) return;
+    const throat = ctx.createOscillator(), hum = ctx.createBiquadFilter(), g = ctx.createGain(); throat.type = 'sawtooth'; hum.type = 'lowpass'; hum.frequency.value = 700; g.gain.value = 0.05; // barely any voice
+    throat.frequency.setValueAtTime(190 * size, t); throat.frequency.linearRampToValueAtTime(150 * size, t + long); throat.connect(hum).connect(g).connect(shape); throat.start(t); throat.stop(t + long);
+  }
+
+  /** The walker jumps like a spring: the note leaps up and wobbles until it dies. */
+  boing() {
+    if (!this.live) return;
+    const { ctx } = this, t = ctx.currentTime, long = 0.6, note = 150 * (0.95 + 0.1 * Math.random()), g = ctx.createGain();
+    const wobble = ctx.createOscillator(), depth = ctx.createGain(); wobble.frequency.setValueAtTime(15, t); wobble.frequency.linearRampToValueAtTime(9, t + long); depth.gain.setValueAtTime(0, t); depth.gain.linearRampToValueAtTime(260, t + 0.1); depth.gain.linearRampToValueAtTime(60, t + long); wobble.connect(depth); // cents
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.42, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + long); g.connect(this.out);
+    for (const [ratio, level, type] of [[1, 1, 'triangle'], [2.01, 0.35, 'sine'], [3.9, 0.12, 'sine']]) {
+      const o = ctx.createOscillator(), v = ctx.createGain(); o.type = type; v.gain.value = level; depth.connect(o.detune);
+      o.frequency.setValueAtTime(note * ratio, t); o.frequency.exponentialRampToValueAtTime(note * ratio * 2.1, t + 0.13); o.frequency.exponentialRampToValueAtTime(note * ratio * 1.7, t + long);
+      o.connect(v).connect(g); o.start(t); o.stop(t + long);
+    }
+    wobble.start(t); wobble.stop(t + long);
+  }
+
   /** Barks `times` in a row. A big female: a full chest, but higher than a male. `pan`: -1 left, 1 right. */
   bark(pan = 0, times = 1) {
     if (!this.live) return;
@@ -127,7 +159,10 @@ export class Sound {
     const loud = breath({ gallop: dog.gallop, tired: s.tired }), resting = s.tired > 0.3;
     if (loud < 0.05) return;
     const out = resting ? passed(air, this.air, 0) : passed(paws, this.paws, 0.45), into = resting ? passed(air, this.air, 0.5) : passed(paws, this.paws, 0.95);
-    if (out) this.puff({ level: 0.2 * loud * vary(), tone: 1150 * vary(), q: 1.3, attack: 0.03, length: 0.13 });
-    if (into) this.puff({ level: 0.1 * loud * vary(), tone: 1900 * vary(), q: 1.8, attack: 0.04, length: 0.11 });
+    // Every now and then she misses one, to swallow
+    if (out && --this.breaths < 0) this.breaths = 9 + Math.floor(Math.random() * 9);
+    if (this.breaths === 0) return;
+    if (out) this.breathe(true, 0.22 * loud * vary());
+    if (into) this.breathe(false, 0.17 * loud * vary());
   }
 }

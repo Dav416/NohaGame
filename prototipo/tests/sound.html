@@ -42,6 +42,12 @@ try {
   check('two barks are two, with a gap', loud(two, 0.5, 0.7) > 0.2 && loud(two, 0.74, 0.77) < 0.1 && loud(two, 0.79, 0.98) > 0.2, [loud(two, 0.5, 0.7), loud(two, 0.74, 0.77), loud(two, 0.79, 0.98)].map(db).join(' '));
   const chased = await hear({ speed: 24, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } }, (s, _, i) => { if (i === 60) { s.bark(0, 2); s.tug(1); } });
   check('barks stand out at full speed without breaking up', loud(chased, 1, 1.2) > run.peak * 2 && chased.peak < 0.99, `${db(chased.peak)} over ${db(run.peak)}`);
+  // How loud every 20 ms are: air that comes and goes is even, a puff is a spike
+  const beats = (x) => Array.from({ length: 50 }, (_, k) => { let s = 0; for (let i = 0; i < 960; i++) s += x[24000 + k * 960 + i] ** 2; return Math.sqrt(s / 960); });
+  const air = beats(pant.x), crest = Math.max(...air) / (air.reduce((a, b) => a + b) / air.length);
+  check('panting is air that comes and goes, not puffs', crest < 2.4, crest.toFixed(1));
+  const jumped = await hear({}, (s, _, i) => { if (i === 30) s.boing?.(); }), notes = [0.52, 0.58, 0.64, 0.7, 0.76].map((t) => note(jumped.x, t, 0.04));
+  check('the jump goes boing: up, and wobbling', jumped.peak > 0.2 && notes[1] > notes[0] * 1.15 && Math.max(...notes) < 600, `${db(jumped.peak)}, ${notes.map((v) => v.toFixed(0)).join(' ')} Hz`);
   const mute = await hear({ speed: 24, steps: true }, (s) => { s.on = false; }); check('switched off nothing new plays', mute.peak < 0.001, db(mute.peak));
 } catch (e) { bad++; console.log('FAIL ' + e.stack); }
 
@@ -53,6 +59,9 @@ try {
   const $ = (id) => f.contentDocument.getElementById(id), n = f.contentWindow.noha;
   check('no audio before the first tap', n.sound.ctx === null);
   $('go').click(); await until(() => n.sound.ctx?.state === 'running'); check('it starts with the button', true);
+  let boings = 0; const boing = n.sound.boing; n.sound.boing = function () { boings++; return boing?.call(this); };
+  await until(() => n.game.phase === 'chase'); // there is no jumping during the calm walk
+  f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { code: 'ArrowUp' })); await until(() => n.game.y > 0 || n.game.phase === 'lost'); await wait(100); check('one jump, one boing', boings === 1, String(boings));
   $('pause').click(); await until(() => n.sound.ctx.state === 'suspended'); check('the pause silences it', true);
   $('go').click(); await until(() => n.sound.ctx.state === 'running'); check('and it comes back', true);
   $('sound').click(); await until(() => n.sound.ctx.state === 'suspended'); check('the switch silences it', !n.sound.on);
