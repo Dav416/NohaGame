@@ -7,6 +7,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms)), KEYS = ['noha-sound'
 let bad = 0; const check = (name, ok, info = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${info}`); };
 const f = document.getElementById('f'); let w, $, n;
 const until = async (ok) => { for (let i = 0; i < 1500 && !ok(); i++) await wait(20); if (!ok()) throw new Error('waited too long for ' + ok); };
+/** The audio clock may run late, so a volume gets up to three seconds to arrive. */
+const settles = async (ok) => { for (let i = 0; i < 150 && !ok(); i++) await wait(20); return ok(); };
 const open = async () => { f.src = '../index.html?seed=5&mode=free&t=' + performance.now(); await wait(100); await until(() => f.contentWindow.noha && f.contentWindow.noha !== n && !f.contentDocument.getElementById('config').hidden); w = f.contentWindow; n = w.noha; $ = (id) => f.contentDocument.getElementById(id); };
 const range = (name) => $('settings').querySelector(`[data-sound=${name}] input`), silence = (name) => $('settings').querySelector(`[data-sound=${name}] button`);
 const move = (name, v) => { range(name).value = v; range(name).dispatchEvent(new w.Event('input', { bubbles: true })); };
@@ -22,10 +24,10 @@ try {
   check('quality and the main switch live here', $('settings').contains($('quality')) && $('settings').contains($('sound')) && !$('panel').contains($('quality')));
   await until(() => n.sound.ctx?.state === 'running'); check('it is quiet until something is moved', await heard(400) < 0.02);
   for (const name of Object.keys(n.sound.lanes)) { move(name, 100); const top = await heard(500); check('moving it plays a sample: ' + name, top > 0.01, top.toFixed(3)); await wait(name === 'music' ? 3600 : 1700); }
-  move('barks', 50); await wait(200); check('half the volume is less', lane('barks') > 0.1 && lane('barks') < 0.7, lane('barks').toFixed(2));
-  silence('music').click(); await wait(200); check('one sound is silenced alone', lane('music') < 0.01 && lane('wind') > 0.9 && silence('music').getAttribute('aria-pressed') === 'true');
-  const all = $('settings').querySelector('section [data-group]'); all.click(); await wait(200); check('a whole section is silenced', ['barks', 'panting', 'paws', 'pulls'].every((k) => lane(k) < 0.01) && lane('wind') > 0.9);
-  all.click(); await wait(200); check('and comes back as it was', lane('paws') > 0.9 && lane('barks') < 0.7 && lane('barks') > 0.1);
+  move('barks', 50); check('half the volume is less', await settles(() => lane('barks') > 0.1 && lane('barks') < 0.7), lane('barks').toFixed(2));
+  silence('music').click(); check('one sound is silenced alone', await settles(() => lane('music') < 0.01 && lane('wind') > 0.9 && silence('music').getAttribute('aria-pressed') === 'true'));
+  const all = $('settings').querySelector('section [data-group]'); all.click(); check('a whole section is silenced', await settles(() => ['barks', 'panting', 'paws', 'pulls'].every((k) => lane(k) < 0.01) && lane('wind') > 0.9));
+  all.click(); check('and comes back as it was', await settles(() => lane('paws') > 0.9 && lane('barks') < 0.7 && lane('barks') > 0.1));
   $('close').click(); check('it closes', !$('settings').open); await until(() => n.sound.ctx.state === 'suspended'); check('and nothing plays before starting', true);
   await open(); check('it is all remembered', range('barks').value === '50' && silence('music').getAttribute('aria-pressed') === 'true');
 
