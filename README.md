@@ -28,9 +28,24 @@ Abre <http://localhost:8123/>. Con doble clic en `index.html` no funciona.
 - Cuando Noha jale hacia un lado, mueve la correa hacia el contrario para frenarla. Si no lo haces, te lanza de costado y pierdes el control por un instante.
 - Ganas el nivel cuando Noha se cansa.
 
+## Configuración
+
+Se abre con el botón **Configuración**, en el inicio, en la pausa o al terminar un nivel. Lo que elijas se guarda en ese navegador.
+
+| Sección | Qué ajusta |
+|---|---|
+| General | Calidad de la imagen y el interruptor **Sonido**, que silencia todo |
+| Noha | Ladridos, jadeo, pasos y jalones |
+| Ambiente | Música, viento, pasos del enano y choques |
+
+- Cada sonido va de 0 a 150 %; 100 % es la mezcla original. Al mover un volumen escuchas una muestra.
+- El botón del altavoz silencia un sonido o una sección completa, y al reactivarlo vuelve a su volumen.
+- **Restablecer** devuelve los sonidos a su valor original y vuelve a medir el equipo para proponer la calidad.
+- Con audífonos, los jalones se oyen del lado hacia el que tira Noha.
+
 ## Calidad
 
-Se elige en el menú o en la pausa. La primera vez, el juego mide el equipo y propone un nivel; después recuerda el que elijas.
+Se elige en **Configuración**. La primera vez, el juego mide el equipo y propone un nivel; después recuerda el que elijas.
 
 | Nivel | Para qué equipos | Cómo se ve |
 |---|---|---|
@@ -38,7 +53,7 @@ Se elige en el menú o en la pausa. La primera vez, el juego mide el equipo y pr
 | Media | La mayoría | Personajes completos y todas las sombras; la resolución del paisaje se ajusta al equipo |
 | Alta | Computadoras con tarjeta gráfica dedicada | Además, rayos de sol, resplandor de atardecer, baldosas que reflejan la luz, el doble de pasto, bordes suaves y sombras más finas |
 
-Mediciones de referencia, que varían entre partidas:
+Mediciones de referencia, hechas antes de agregar el sonido y que varían entre partidas:
 
 | Equipo | Nivel | Fluidez |
 |---|---|---|
@@ -72,7 +87,7 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
 
 ```bash
-npm test                     # pruebas de las reglas, los gestos, la calidad y el sonido
+npm test                     # pruebas de las reglas, los gestos, la calidad, el sonido y los volúmenes
 node tools/difficulty.mjs    # dificultad estimada por nivel
 ```
 
@@ -86,3 +101,5 @@ node tools/bake.mjs models
 ```
 
 Con el servidor abierto, `tests/live.html` juega la página real, `tests/quality.html` prueba los tres niveles de calidad, `tests/sound.html` mide el sonido, `tests/settings.html` usa la configuración y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.
+
+Para medir sin que la calidad cambie, agrega `?fixed=1` a la dirección: el paisaje queda al 100 % y **Configuración** no muestra los niveles de calidad. Para jugar, usa la dirección sin eso.
