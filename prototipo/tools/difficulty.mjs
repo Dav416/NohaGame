@@ -1,6 +1,6 @@
-// Estimates how hard each level is, and how far each endless mode goes, with simulated people: node tools/difficulty.mjs [games]
+// Estimates how far simulated people get in each mode: node tools/difficulty.mjs [games]
 // They see everything late, by a time that varies, sometimes freeze, press too early or too late, and get worse when moves come in a row.
-import { createGame, step, openLane, gateAhead, LEVELS, ENDLESS } from '../src/rules.js';
+import { createGame, step, openLane, gateAhead, ENDLESS } from '../src/rules.js';
 
 const GAMES = Number(process.argv[2]) || 200, DT = 1 / 60;
 let seed = 7;
@@ -12,8 +12,8 @@ const PLAYERS = {
   skilled: { react: 0.26, spread: 0.05, lapse: 0.012, timing: 0.035 },
 };
 
-function play(options, who, id) {
-  const g = createGame({ ...options, seed: id }), plan = new Map(); let pull = null, busy = 0, before = -9;
+function play(mode, who, id) {
+  const g = createGame({ mode, seed: id }), plan = new Map(); let pull = null, busy = 0, before = -9;
   while ((g.phase === 'walk' || g.phase === 'chase') && g.t < 900) {
     const input = {}, gate = gateAhead(g);
     if (g.yank && pull?.yank !== g.yank) pull = { yank: g.yank, dir: 0 };
@@ -38,13 +38,8 @@ function play(options, who, id) {
   return g;
 }
 
-for (let level = 1; level <= LEVELS.length; level++) for (const [name, who] of Object.entries(PLAYERS)) {
-  let won = 0, clean = 0, lost = 0, time = 0;
-  for (let i = 1; i <= GAMES; i++) { const g = play({ level }, who, i); time += g.t; if (g.phase === 'won') { won++; lost += 6 - g.hp; if (g.hp === 6) clean++; } }
-  console.log(`level ${level} ${name.padEnd(8)} wins ${Math.round((won / GAMES) * 100)}%  without a hit ${Math.round((clean / GAMES) * 100)}%  hits when winning ${(lost / Math.max(1, won)).toFixed(1)}  avg ${Math.round(time / GAMES)} s`);
-}
 for (const mode of Object.keys(ENDLESS)) for (const [name, who] of Object.entries(PLAYERS)) {
-  const games = Array.from({ length: GAMES }, (_, i) => play({ mode }, who, i + 1)), at = (list, k) => Math.round(list.sort((a, b) => a - b)[Math.floor(k * (GAMES - 1))]);
+  const games = Array.from({ length: GAMES }, (_, i) => play(mode, who, i + 1)), at = (list, k) => Math.round(list.sort((a, b) => a - b)[Math.floor(k * (GAMES - 1))]);
   const far = games.map((g) => g.dist), long = games.map((g) => g.t);
   console.log(`${mode.padEnd(11)} ${name.padEnd(8)} metres ${at(far, 0.1)} / ${at(far, 0.5)} / ${at(far, 0.9)}  seconds ${at(long, 0.5)}`);
 }

@@ -16,13 +16,14 @@ async function runTo(metres) {
   n.game.hp = 1; n.game.safe = 0; n.game.rows.push({ id: 9001, z: n.game.dist + 2, type: 'solid', look: 'rock', lanes: [0, 1, 2], hit: false, passed: false }); await until(() => n.mode === 'end'); return Math.floor(n.game.dist);
 }
 try {
+  localStorage.setItem('noha-mode', 'levels'); await open(); check('who had chosen the old levels gets the free mode', $('modes').querySelector('input:checked').value === 'free' && $('modes').querySelectorAll('input').length === 2);
   KEYS.forEach((k) => localStorage.removeItem(k)); await open();
   check('free is the first choice', $('modes').querySelector('input:checked').value === 'free' && !$('modes').hidden);
-  $('go').click(); check('it starts without an end', n.game.mode === 'free' && n.game.goal === Infinity);
+  $('go').click(); check('it starts without an end', n.game.mode === 'free');
   check('no flag and no bar without a record', !n.world.flag.visible && $('bar').hidden);
   const first = await runTo(150); check('the first run is a record', text().includes('récord') && text().includes(`${first} m`), text());
 
-  $('go').click(); check('the next run has the flag at the record', -n.world.flag.position.z === first && !$('bar').hidden && $('bar').className === 'record', String(first));
+  $('go').click(); check('the next run has the flag at the record', -n.world.flag.position.z === first && !$('bar').hidden, String(first));
   await until(() => n.game.phase === 'chase'); await wait(50); check('its red flag is seen from afar', n.world.flag.visible === (first - n.game.dist < 130));
   n.game.rows.length = 0; n.game.nextRowAt = Infinity; n.game.dist = first - 4; n.game.yank = null; await until(() => n.game.dist < first && n.world.flag.visible);
   let said = false; for (let i = 0; i < 100 && !said; i++) { said = $('call').textContent.includes('récord'); await wait(20); } check('passing it is announced', said, $('call').textContent);
@@ -34,10 +35,6 @@ try {
   $('pause').click(); check('the mode cannot change in the middle of a run', $('modes').hidden && text().includes('competitivo'), text()); $('go').click();
   await until(() => n.game.phase === 'chase'); n.game.rows.length = 0; n.game.nextRowAt = Infinity; n.game.dist = 210; await wait(100); $('pause').click();
   await open(); check('mode and records are remembered, even when leaving halfway', $('modes').querySelector('input:checked').value === 'competitive' && JSON.parse(localStorage.getItem('noha-records')).competitive >= 210 && JSON.parse(localStorage.getItem('noha-records')).free === second, localStorage.getItem('noha-records'));
-
-  choose('levels'); $('go').click(); check('the levels go on as they were', n.game.mode === 'levels' && n.game.goal === 700 && !$('bar').hidden && $('bar').className === '' && !n.world.flag.visible);
-  await until(() => n.game.phase === 'chase'); n.game.rows.length = 0; n.game.nextRowAt = Infinity; n.game.dist = 699; await until(() => n.mode === 'end'); check('and are won', $('go').textContent.includes('nivel 2'), $('go').textContent);
-  $('go').click(); check('and go on to the next', n.game.level === 2);
 } catch (e) { bad++; console.log('FAIL ' + e.stack); }
 KEYS.forEach((k, i) => { if (saved[i] === null) localStorage.removeItem(k); else localStorage.setItem(k, saved[i]); });
 console.log(bad ? `RESULT ${bad} failed` : 'RESULT all passed');

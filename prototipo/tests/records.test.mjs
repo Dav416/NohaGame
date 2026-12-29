@@ -13,8 +13,8 @@ test('only going further counts', () => {
   assert.equal(r.beat('competitive', 500.7), false); assert.equal(r.beat('competitive', 120), false); assert.equal(r.best('competitive'), 500);
 });
 
-test('the levels keep no record', () => {
-  const r = new Records(); assert.equal(r.beat('levels', 700), false); assert.equal(r.best('levels'), 0);
+test('an unknown mode keeps no record', () => {
+  const r = new Records(); assert.equal(r.beat('other', 700), false); assert.equal(r.best('other'), 0);
 });
 
 test('it is remembered, and strange saved data is ignored', () => {

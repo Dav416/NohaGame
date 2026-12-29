@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, autopilot, cruise, progress, ENDLESS, LEVELS } from '../src/rules.js';
+import { createGame, step, autopilot, cruise, progress, ENDLESS } from '../src/rules.js';
 
 const DT = 1 / 60, MODES = Object.keys(ENDLESS);
 /** Plays without ever losing until `metres`, and returns every obstacle seen. */
@@ -15,7 +15,7 @@ test('there is a free mode and a competitive one, and neither has an end', () =>
   assert.deepEqual(MODES.sort(), ['competitive', 'free']);
   for (const mode of MODES) {
     const { g } = run(mode, 3, 6000);
-    assert.equal(g.goal, Infinity); assert.equal(g.phase, 'chase'); assert.ok(g.dist >= 6000);
+    assert.equal(g.phase, 'chase'); assert.ok(g.dist >= 6000);
   }
 });
 
@@ -67,11 +67,4 @@ test('she shifts up again and again, twice as often in competitive', () => {
 
 test('doing nothing loses in both modes', () => {
   for (const mode of MODES) assert.equal(run(mode, 2, 5000, () => ({})).g.phase, 'lost');
-});
-
-test('the levels are still there, and end where they did', () => {
-  const g = createGame({ level: 2, seed: 4 });
-  assert.equal(g.goal, LEVELS[1].goal); assert.equal(g.mode, 'levels');
-  while (g.phase === 'walk' || g.phase === 'chase') step(g, DT, autopilot(g));
-  assert.equal(g.phase, 'won');
 });

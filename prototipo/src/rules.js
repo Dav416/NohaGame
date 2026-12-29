@@ -4,22 +4,14 @@ export const LANES = [-1.55, 0, 1.55];
 export const MAX_HP = 6; // three hearts, two halves each
 
 /**
- * Pairs are [start of the level, end of the level].
- * base, top: metres per second. She climbs from one to the other with every metre; gears are added on top.
+ * The two ways to play, both without an end. Pairs go from the first metre towards a limit that is never quite reached.
+ * pace: metres to cover about two thirds of the way there. gear: metres between one shift and the next.
+ * base, top: metres per second. She climbs from one towards the other with every metre, and part of it arrives at once with each gear.
  * react: seconds between groups of obstacles. link: seconds between the obstacles of one group.
  * chain: chance that a group has more than one. longest: most obstacles in a group.
  * warn: seconds to hold her once she pulls. escape: seconds left to dodge if you could not.
- */
-export const LEVELS = [
-  { goal: 700, base: 11.5, top: 18.5, react: [0.74, 0.52], link: [0.76, 0.64], chain: [0.6, 0.9], longest: 3, warn: [0.68, 0.54], escape: [0.74, 0.64], hard: 0.5 },
-  { goal: 1200, base: 17, top: 23.5, react: [0.76, 0.42], link: [0.72, 0.57], chain: [0.6, 0.95], longest: 4, warn: [0.6, 0.47], escape: [0.67, 0.59], hard: 0.68 },
-  { goal: 1500, base: 20.5, top: 26.5, react: [0.72, 0.36], link: [0.69, 0.5], chain: [0.6, 0.97], longest: 5, warn: [0.54, 0.42], escape: [0.64, 0.56], hard: 0.8 },
-];
-
-/**
- * The walks without an end. Pairs go from the first metre towards a limit that is never quite reached.
- * pace: metres to cover about two thirds of the way there. gear: metres between one shift and the next.
- * Competitive uses half of both, so it gets hard twice as fast; its limit is the end of the last level.
+ * hard: chance that a solid obstacle closes two lanes.
+ * Competitive uses half the pace and gear of free, so it gets hard twice as fast, and its limits are higher.
  */
 export const ENDLESS = {
   free: { pace: 1600, gear: 600, base: 9.5, top: 20, react: [1.5, 0.85], link: [1.05, 0.76], chain: [0.2, 0.65], longest: 3, warn: [1, 0.7], escape: [1.05, 0.8], hard: 0.4 },
@@ -44,8 +36,6 @@ export const TUNING = {
   stumble: 0.36, // and then this long without control
   surge: 1.4,
   surgeTime: 1.7,
-  gears: [0.25, 0.5, 0.75], // where in the level she shifts up
-  gearBoost: 1, // extra m/s each gear adds, for good, on top of the steady climb
   busy: [0.4, 0.75], // chance that an obstacle arrives during a simple pull; the long ones always bring one
   hitSlow: 0.5,
   yankEvery: [2, 1], // least groups between pulls, at the start and at the end
@@ -57,11 +47,10 @@ function nextRandom(g) {
   return g.rng / 2147483647;
 }
 
-/** mode: 'levels', which uses `level`, or one of ENDLESS. */
-export function createGame({ mode = 'levels', level = 1, seed = 1 } = {}) {
-  const spec = ENDLESS[mode] ?? LEVELS[Math.min(level, LEVELS.length) - 1];
+/** mode: one of ENDLESS. */
+export function createGame({ mode = 'free', seed = 1 } = {}) {
   const g = {
-    mode, level, spec, goal: spec.goal ?? Infinity, rng: (seed * 7919 + level * 104729) % 2147483647 || 1,
+    mode, spec: ENDLESS[mode], rng: (seed * 7919 + 104729) % 2147483647 || 1,
     phase: 'walk', t: 0, dist: 0, speed: TUNING.walkSpeed, hp: MAX_HP,
     lane: 1, x: LANES[1], y: 0, vy: 0, duck: 0, safe: 0,
     rows: [], nextRowAt: 0, sinceYank: 0, free: 1, wantJump: 0, stumble: 0, wantSide: 0, surge: 0, surgeEnd: 0, gear: 0, yank: null, events: [], nextId: 1,
@@ -71,23 +60,19 @@ export function createGame({ mode = 'levels', level = 1, seed = 1 } = {}) {
 }
 
 /** How far the difficulty has come at that metre, from 0 to 1. */
-export const progress = (g, z = g.dist) => (g.spec.pace ? 1 - Math.exp(-Math.max(0, z) / g.spec.pace) : Math.min(1, z / g.goal));
+export const progress = (g, z = g.dist) => 1 - Math.exp(-Math.max(0, z) / g.spec.pace);
 
 /** Her speed at that metre, bursts aside. */
 export function cruise(g, z = g.dist) {
-  const p = progress(g, z), { gear } = g.spec;
-  if (gear) { // part of the climb is saved up and arrives at once with each gear
-    const n = Math.floor(z / gear), from = progress(g, (n - 1) * gear), to = progress(g, n * gear);
-    return g.spec.base + (g.spec.top - g.spec.base) * (0.65 * p + 0.35 * (from + (to - from) * Math.min(1, (z - n * gear) / 20)));
-  }
-  const shifted = TUNING.gears.reduce((sum, at) => sum + Math.min(1, Math.max(0, (p - at) / 0.03)), 0);
-  return g.spec.base + (g.spec.top - g.spec.base) * p + shifted * TUNING.gearBoost;
+  const { base, top, gear } = g.spec, n = Math.floor(z / gear), from = progress(g, (n - 1) * gear), to = progress(g, n * gear);
+  // Part of the climb is saved up and arrives at once with each gear
+  return base + (top - base) * (0.65 * progress(g, z) + 0.35 * (from + (to - from) * Math.min(1, (z - n * gear) / 20)));
 }
 const along = (g, [from, to], z) => from + (to - from) * progress(g, z);
 const pick = (g, list) => list[Math.floor(nextRandom(g) * list.length)];
 
 const put = (g, z, row) => g.rows.push({ id: g.nextId++, z, hit: false, passed: false, ...row });
-/** Metres she covers in some seconds at that point of the level, bursts included. */
+/** Metres she covers in some seconds at that point, bursts included. */
 const metres = (g, z, seconds) => cruise(g, z) * (z < g.surgeEnd ? TUNING.surge : 1) * seconds;
 
 /** One obstacle to jump, duck, sidestep, or sidestep and jump at once. `near`: the open lane must be one step away. */
@@ -116,7 +101,7 @@ function pickMove(g, last) {
 /** Adds the next group: sometimes a pull first, then one obstacle or a chain of them. */
 function addGroup(g) {
   let z = g.nextRowAt, trap = false;
-  if (g.sinceYank >= Math.round(along(g, TUNING.yankEvery, z)) && z < g.goal - cruise(g, z) * 5 && nextRandom(g) < along(g, TUNING.yankChance, z)) {
+  if (g.sinceYank >= Math.round(along(g, TUNING.yankEvery, z)) && nextRandom(g) < along(g, TUNING.yankChance, z)) {
     g.sinceYank = 0;
     const roll = nextRandom(g), kind = roll < 0.36 ? 'pull' : roll < 0.6 ? 'feint' : roll < 0.8 ? 'double' : 'surge';
     // Never the same warning twice, so it cannot be learnt by heart
@@ -139,7 +124,7 @@ function addGroup(g) {
   let count = 1;
   while (count < g.spec.longest && nextRandom(g) < along(g, g.spec.chain, z) / count ** 0.4) count++;
   let last = null;
-  for (let i = 0; i < count && z < g.goal - 6; i++) {
+  for (let i = 0; i < count; i++) {
     const move = trap && i === 0 ? (nextRandom(g) < 0.35 ? 'both' : 'side') : pickMove(g, last ?? g.lastMove);
     if (i) z += metres(g, z, Math.max(along(g, g.spec.link, z), jumps(last) && jumps(move) ? TUNING.jumpLink : 0) * (1 + 0.12 * nextRandom(g)));
     addGate(g, z, move, { near: i > 0, trap: trap && i === 0 });
@@ -227,7 +212,7 @@ function advance(g, dt) {
     if (g.t >= TUNING.walkTime) { g.phase = 'chase'; g.events.push('chase'); }
   } else {
     g.surge = Math.max(0, g.surge - dt);
-    if (g.dist >= (g.spec.gear ? (g.gear + 1) * g.spec.gear : TUNING.gears[g.gear] * g.goal)) { g.gear++; g.events.push('gear'); }
+    if (g.dist >= (g.gear + 1) * g.spec.gear) { g.gear++; g.events.push('gear'); }
     const want = cruise(g) * (g.surge > 0 ? TUNING.surge : 1);
     g.speed += Math.sign(want - g.speed) * Math.min(Math.abs(want - g.speed), 14 * dt);
   }
@@ -260,7 +245,7 @@ function advance(g, dt) {
   }
 
   if (g.phase !== 'chase') return;
-  while (g.nextRowAt < g.dist + 95 && g.nextRowAt < g.goal - 6) addGroup(g);
+  while (g.nextRowAt < g.dist + 95) addGroup(g);
 
   for (const row of g.rows) {
     if (row.passed) continue;
@@ -283,12 +268,6 @@ function advance(g, dt) {
     if (g.phase === 'lost') return;
   }
   if (g.rows.length && g.rows[0].z < g.dist - 15) g.rows.shift();
-
-  if (g.dist >= g.goal) {
-    g.dist = g.goal;
-    g.phase = 'won';
-    g.events.push('won');
-  }
 }
 
 /** Advances the game. `events` holds what happened during this call only. */

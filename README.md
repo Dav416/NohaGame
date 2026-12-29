@@ -2,7 +2,7 @@
 
 Juego 3D para el navegador. Un duende saca a pasear a Noha, una braco alemán con muchísima fuerza. El paseo empieza tranquilo, hasta que ella ve una ardilla y lo arrastra por todo el parque.
 
-Es un prototipo: hoy tiene un paisaje (un parque en la montaña), dos modos sin final y tres niveles.
+Es un prototipo: hoy tiene un paisaje (un parque en la montaña), dos modos sin final.
 
 ## Cómo jugar
 
@@ -35,13 +35,12 @@ Se eligen en el inicio o al terminar un paseo.
 |---|---|
 | Libre | Sin final. Menos obstáculos y más tiempo para frenar a Noha; se complica poco a poco |
 | Competitivo | Sin final. La dificultad sube el doble de rápido y llega más lejos |
-| Niveles | Tres paseos con meta. Ganas cuando Noha se cansa |
 
-En los modos sin final, una bandera roja marca tu récord en el camino y al final de la barra de arriba. Cada modo tiene el suyo y se guarda en ese navegador, aunque dejes la partida en pausa y te vayas.
+Una bandera roja marca tu récord en el camino y al final de la barra de arriba. Cada modo tiene el suyo y se guarda en ese navegador, aunque dejes la partida en pausa y te vayas.
 
 ## Configuración
 
-Se abre con el botón **Configuración**, en el inicio, en la pausa o al terminar un nivel. Lo que elijas se guarda en ese navegador.
+Se abre con el botón **Configuración**, en el inicio, en la pausa o al terminar un paseo. Lo que elijas se guarda en ese navegador.
 
 | Sección | Qué ajusta |
 |---|---|
@@ -82,8 +81,8 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 
 | Dentro de `prototipo/` | Qué contiene |
 |---|---|
-| `src/rules.js` | Reglas, modos y dificultad (`LEVELS`, `ENDLESS` y `TUNING`), sin gráficos |
-| `src/records.js` | Récord de cada modo sin final |
+| `src/rules.js` | Reglas, modos y dificultad (`ENDLESS` y `TUNING`), sin gráficos |
+| `src/records.js` | Récord de cada modo |
 | `src/swipes.js` | Convierte los gestos de los dedos en acciones, sin gráficos |
 | `src/mixer.js`, `src/settings.js` | Volumen de cada sonido, silencio y valores por defecto; se recuerdan en el navegador |
 | `src/pant.js` | Medidas del jadeo de un perro real, tomadas de "Dog Panting" de onehugeeye (freesound.org/s/511319, CC0) |
@@ -100,7 +99,7 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 
 ```bash
 npm test                     # pruebas de las reglas, los récords, los gestos, la calidad, el sonido y los volúmenes
-node tools/difficulty.mjs    # dificultad estimada por nivel y metros por modo
+node tools/difficulty.mjs    # metros que alcanzan los jugadores simulados en cada modo
 ```
 
 Para rehacer a Noha después de cambiar su forma o su pelaje, desde `prototipo/`:
