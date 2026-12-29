@@ -31,8 +31,9 @@ export function makeMaterials(assets, renderer) {
   pm.dispose();
   const HEAD = `vec3(${assets.headAt.map((v) => v.toFixed(4)).join(',')})`, HSC = assets.headScale.toFixed(3);
 
-  const park = { value: null }; // shadows of the park, worked out while loading
-  /** o.glsl may edit diffuseColor, H (relief in metres) and RG (roughness factor). o.rim: warm edge light. o.through: light through thin parts. o.under, o.live: see shade(). */
+  const recipes = new Map(), lights = new Map();
+  const park = { value: null, moving: { value: true } }; // shadows of the park, worked out while loading
+  /** o.glsl may edit diffuseColor, H (relief in metres) and RG (roughness factor). o.rim: warm edge light. o.through: light through thin parts. o.under, o.live: see shade(). o.fill: light from the sky, for matte materials that used to reflect it. o.gleam: the most sunlight it can mirror, so it shines without burning out. */
   function pbr(color, o = {}) {
     // Plants and soil fill most of the screen and never shine: the cheap matte model is enough for them.
     const m = o.matte ? new THREE.MeshLambertMaterial({ color, side: o.side ?? THREE.FrontSide, vertexColors: !!o.colors, ...o.maps }) : new THREE.MeshStandardMaterial({
@@ -40,8 +41,8 @@ export function makeMaterials(assets, renderer) {
       envMap: reflections, envMapIntensity: o.reflect ?? 0.5, ...o.maps,
     });
     if (o.normal) m.normalScale.setScalar(o.normal);
-    const under = o.under ?? 'rg', live = o.live ?? true, plain = !o.glsl && !o.rim && !o.through && !o.vertex;
-    const key = JSON.stringify([o.matte, o.glsl, o.rim, o.through, o.vertex, under, live]);
+    const under = o.under ?? 'rg', live = o.live ?? true, plain = !o.glsl && !o.rim && !o.through && !o.vertex && !o.fill && !o.gleam;
+    const key = JSON.stringify([o.matte, o.glsl, o.rim, o.through, o.vertex, o.fill, o.gleam, under, live]);
     m.customProgramCacheKey = () => key;
     m.onBeforeCompile = (s) => {
       shade(s, park, under, live);
@@ -54,14 +55,17 @@ export function makeMaterials(assets, renderer) {
         .replace('#include <common>', `#include <common>\nvarying vec3 vP;uniform vec3 sunView;\n#define HEAD ${HEAD}\n#define HSC ${HSC}\n${NOISE}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\nfloat H=0.,RG=1.;{vec3 p=vP;float PX=length(fwidth(vP));${o.glsl || ''}}`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor*RG,.05,1.);')
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.glsl && o.glsl.includes('H=') ? 'normal=bmp(normal,-vViewPosition,H);' : ''}`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.glsl && !o.fill && o.glsl.includes('H=') ? 'normal=bmp(normal,-vViewPosition,H);' : ''}`)
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${o.gleam ? `reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(${o.gleam}));` : ''}`)
         .replace('#include <opaque_fragment>', `{vec3 E=normalize(vViewPosition);
           float back=pow(max(dot(E,-sunView),0.),3.);
           ${o.rim ? `float fr=pow(1.-clamp(dot(normal,E),0.,1.),3.);outgoingLight+=vec3(1.,.68,.38)*fr*${o.rim.toFixed(2)}*(.25+.75*max(dot(normal,sunView),0.));` : ''}
+          ${o.fill ? `outgoingLight+=diffuseColor.rgb*vec3(${o.fill.toFixed(2)});` : ''}
           ${o.through ? `outgoingLight+=diffuseColor.rgb*vec3(1.25,1.,.45)*${o.through.toFixed(2)}*(.25+back)*.8;` : ''}}
           #include <opaque_fragment>`);
     };
     m.userData.sunView = sunView; m.userData.time = time;
+    recipes.set(m, [color, o]);
     return m;
   }
   const noiseMap = { value: noiseTexture() }, sunView = SUN.clone(), time = { value: 0 };
@@ -70,6 +74,11 @@ export function makeMaterials(assets, renderer) {
   const leafMaps = { map: tex.leaf, alphaTest: 0.5 };
   return {
     park,
+    /** Cheaper version of a material: matte, in plain colours or with the colour texture alone. */
+    light(material) {
+      if (!lights.has(material)) { const [color, o] = recipes.get(material); lights.set(material, pbr(color, { ...o, maps: o.maps && { map: o.maps.map }, normal: 0, glsl: '', matte: true, live: false, fill: 0.3 })); }
+      return lights.get(material);
+    },
     frame(camera, t) { sunView.copy(SUN).transformDirection(camera.matrixWorldInverse); time.value = t; },
     // Noha's coat is grown and baked in Blender: tools/noha.py
     coat: pbr('#fff', { rough: 0.58, maps: tex.noha, rim: 0.5 }),
@@ -90,6 +99,8 @@ export function makeMaterials(assets, renderer) {
     hair: pbr('#ddd6cb', { rough: 0.55, side: THREE.DoubleSide, through: 0.35 }),
     fur: pbr('#fff', { rough: 0.8, colors: true, rim: 1.4 }),
     path: pbr('#fff', { matte: true, maps: { map: tex.path.map, normalMap: tex.path.normalMap }, under: 'rgb' }),
+    // The same path for the high level: its tiles catch the low sun
+    tiles: pbr('#f0dcd2', { rough: 1.15, reflect: 0.2, gleam: '.42,.25,.10', maps: tex.path, under: 'rgb' }),
     ground: pbr('#fff', { matte: true, under: 'rgb', maps: tex.ground }),
     bark: pbr('#fff', { rough: 0.95, maps: tex.bark, reflect: 0.3, rim: 0.35 }),
     treeBark: pbr('#fff', { rough: 0.95, maps: tex.bark, reflect: 0.3, rim: 0.35, under: 'g', live: false }),

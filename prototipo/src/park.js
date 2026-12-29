@@ -75,13 +75,13 @@ export function bakeShade(renderer, casters) {
  * `live`: it also gets the moving shadows of the characters and obstacles.
  */
 export function shade(s, park, from, live) {
-  s.uniforms.park = park;
+  s.uniforms.park = park; s.uniforms.moving = park.moving;
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPark;')
     .replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>\n#ifdef USE_SHADOWMAP\nvPark=worldPosition.xz+${FALL}*worldPosition.y;\n#endif`);
   const lights = THREE.ShaderChunk.lights_fragment_begin.replace(/getShadow\( directionalShadowMap\[ i \].*?vDirectionalShadowCoord\[ i \] \)/,
     live ? 'liveShade(directionalShadowMap[ i ],directionalLightShadow,vDirectionalShadowCoord[ i ].xyz,parkShade())' : 'parkShade()');
   s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', lights).replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
-    uniform sampler2D park;varying vec2 vPark;
+    uniform sampler2D park;uniform bool moving;varying vec2 vPark;
     float parkShade(){
       vec4 t=texture2D(park,vec2(vPark.x/${WIDE.toFixed(1)}+.5,-vPark.y/${LOOP.toFixed(1)}));
       return mix(${[...from].map((c) => 't.' + c).join('*')},1.,smoothstep(${(WIDE / 2 - 2).toFixed(1)},${(WIDE / 2).toFixed(1)},abs(vPark.x)));
@@ -90,7 +90,7 @@ export function shade(s, park, from, live) {
     #define AT(X,Y) texture2DCompare(m,at.xy+vec2(X,Y),at.z)
     float liveShade(sampler2D m,DirectionalLightShadow l,vec3 at,float lit){
       at.z+=l.shadowBias;
-      if(lit<.004||at.x<0.||at.x>1.||at.y<0.||at.y>1.||at.z>1.)return lit; // under a tree there is no light left to take away
+      if(!moving||lit<.004||at.x<0.||at.x>1.||at.y<0.||at.y>1.||at.z>1.)return lit; // under a tree there is no light left to take away
       vec2 r=l.shadowRadius/l.shadowMapSize,h=r*.5;
       float s=AT(-r.x,-r.y)+AT(r.x,-r.y)+AT(-r.x,r.y)+AT(r.x,r.y)+AT(0.,0.);
       if(s>4.5)return lit;

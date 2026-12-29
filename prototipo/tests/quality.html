@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>Quality levels in the real page</title>
+<style>body{margin:0}iframe{border:0;width:100vw;height:100vh}</style>
+<iframe id="f"></iframe>
+<script type="module">
+// Uses the three buttons like a player would. Results go to the console.
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), saved = localStorage.getItem('noha-quality');
+let bad = 0; const check = (name, ok, info = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${info}`); };
+const f = document.getElementById('f'); let w, $;
+const until = async (ok) => { for (let i = 0; i < 1500 && !ok(); i++) await wait(20); if (!ok()) throw new Error('waited too long for ' + ok); };
+const open = async () => { f.src = '../index.html?seed=5&t=' + performance.now(); await wait(100); await until(() => f.contentWindow.noha && !f.contentDocument.getElementById('quality').hidden); w = f.contentWindow; $ = (id) => f.contentDocument.getElementById(id); };
+const chosen = () => f.contentDocument.querySelector('#quality input:checked')?.value;
+const pick = async (value) => { f.contentDocument.querySelector(`#quality [value=${value}]`).click(); await wait(50); await until(() => !$('quality').disabled); };
+const body = () => w.noha.dog.group.children.find((o) => o.geometry?.name.startsWith('dogBody')).geometry.name;
+try {
+  localStorage.removeItem('noha-quality'); await open();
+  check('first visit picks a level by itself', ['low', 'medium', 'high'].includes(chosen()), chosen());
+  check('and does not call it a choice', localStorage.getItem('noha-quality') === null);
+  const looks = { low: 'light', medium: 'normal', high: 'rich' };
+  for (const level of ['low', 'high', 'medium', 'low']) { await pick(level); check('menu ' + level, w.noha.stage.style === looks[level] && chosen() === level && body() === 'dogBody', `${w.noha.stage.style} ${body()}`); }
+  $('go').click(); await until(() => w.noha.mode === 'play');
+  check('low runs with light characters', body() === 'dogBodyLow', body());
+  const before = w.noha.game.dist; await wait(600); $('pause').click(); await wait(100); const paused = w.noha.game.dist;
+  check('the run moves', paused > before);
+  await pick('medium'); check('changing it in the pause keeps the run', w.noha.mode === 'pause' && w.noha.game.dist === paused && body() === 'dogBody', body());
+  await pick('low'); check('and back', body() === 'dogBodyLow'); $('go').click(); await until(() => w.noha.game.dist > paused);
+  w.noha.game.rows.length = 0; w.noha.game.dist = w.noha.game.goal; await until(() => w.noha.game.phase === 'won');
+  check('whole characters for the victory', body() === 'dogBody', body());
+  await open(); check('the choice is remembered', chosen() === 'low', chosen());
+} catch (e) { bad++; console.log('FAIL ' + e.stack); }
+if (saved) localStorage.setItem('noha-quality', saved); else localStorage.removeItem('noha-quality');
+console.log(bad ? `RESULT ${bad} failed` : 'RESULT all passed');
+</script>

@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { loadAssets } from './assets.js';
 import { makeMaterials } from './materials.js';
 import { World } from './world.js';
-import { Stage, toActors } from './stage.js';
+import { Stage, toActors, twoVersions } from './stage.js';
 import { Noha, damp } from './noha.js';
 import { Gnome } from './gnome.js';
 import { createSwipes } from './swipes.js';
-import { LADDER, Quality, choose } from './quality.js';
+import { PRESETS, Quality, choose, recommend } from './quality.js';
 import { createGame, step, autopilot, openLane, gateAhead, LANES, LEVELS, TUNING } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
@@ -36,7 +36,10 @@ const BUDGET = 10; // ms to draw a frame: 60 a second need 16.7, but a run adds 
 const fixed = query.has('fixed') || query.has('at'); // for tests: the picture never adapts
 let quality = null, sharp = 1;
 function resize() { barWidth = $('bar').clientWidth; stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2) * sharp); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-function apply({ scale, detail, sharp: s }) { world.quality(detail); stage.scale = scale; if (s === sharp) stage.setScale(scale); else { sharp = s; resize(); } }
+let preset = PRESETS[query.get('quality')] ? query.get('quality') : null, light = false, measuring = false, versions = [];
+/** The light characters are only for the run: in the menu and after winning the camera comes close. */
+function dress() { const on = light && (measuring || (mode !== 'menu' && game.phase !== 'won')); for (const change of versions) change(on); }
+function apply(s) { world.quality(s.detail, s.look === 'rich'); world.scenery(game.dist); light = s.look === 'light'; stage.look(s.look); dress(); stage.scale = s.scale; if (s.sharp === sharp) stage.setScale(s.scale); else { sharp = s.sharp; resize(); } }
 /** Draws the view of a run for a moment and returns what a frame takes, waiting for the graphics card each time. */
 async function cost(ms) {
   await new Promise(requestAnimationFrame);
@@ -44,18 +47,30 @@ async function cost(ms) {
   while (times.length < 6 || performance.now() - from < ms) { const t = performance.now(); stage.render(camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); times.push(performance.now() - t); }
   times.splice(0, 2); return times.sort((x, y) => x - y)[times.length >> 1];
 }
+/** Finds the best step of the chosen level, or first the best level when nobody has chosen one. */
 async function calibrate() {
-  const { fov } = camera; camera.fov = camera.aspect < 1 ? 78 : 60; camera.updateProjectionMatrix(); camera.position.set(0.2, 2, 3); camera.lookAt(0, 0.85, -3.4); camera.updateMatrixWorld(); stage.speed = 0.03;
+  measuring = true; $('quality').disabled = $('go').disabled = true;
+  const { fov } = camera, moved = mode === 'menu';
+  if (moved) { camera.fov = camera.aspect < 1 ? 78 : 60; camera.updateProjectionMatrix(); camera.position.set(0.2, 2, 3); camera.lookAt(0, 0.85, -3.4); camera.updateMatrixWorld(); stage.speed = 0.03; }
+  const draw = (ms) => async (s) => { const fresh = stage.style !== s.look; apply(s); if (fresh) await cost(300); return cost(ms); }; // a new look is prepared before timing it
   await cost(250); // graphics cards idle slowly: wake it up first
-  const step = await choose((i) => { apply(LADDER[i]); return cost(150); }, BUDGET);
-  camera.fov = fov; camera.updateProjectionMatrix();
-  return new Quality(step);
+  preset ??= await recommend(draw(150), BUDGET);
+  const step = await choose(PRESETS[preset], draw(150), BUDGET);
+  if (moved) { camera.fov = fov; camera.updateProjectionMatrix(); snap = true; }
+  quality = new Quality(step, PRESETS[preset].length); measuring = false; apply(PRESETS[preset][step]);
+  $('quality').disabled = $('go').disabled = false; $('quality').querySelector(`[value=${preset}]`).checked = true;
 }
+const SAVED = 'noha-quality';
+try { if (!preset && PRESETS[localStorage.getItem(SAVED)]) preset = localStorage.getItem(SAVED); } catch { /* storage may be blocked: it is measured again */ }
+$('quality').onchange = async (e) => {
+  preset = e.target.value; try { localStorage.setItem(SAVED, preset); } catch { /* it lasts until the page is closed */ }
+  await calibrate(); e.target.focus({ preventScroll: true });
+};
 function tune(ms) {
   if (!quality || mode !== 'play' || document.hidden) return;
-  const before = quality.seconds; if (quality.frame(ms) && !fixed) apply(LADDER[quality.step]);
+  const before = quality.seconds; if (quality.frame(ms) && !fixed) apply(PRESETS[preset][quality.step]);
   if (quality.seconds === before) return;
-  $('fps').textContent = `${Math.round(1000 / quality.average)} fps · ${stage.triangles.toLocaleString('es')} tri · paisaje ${Math.round(stage.scale * 100)}% · N${fixed ? '-' : LADDER[quality.step].detail}`;
+  $('fps').textContent = `${Math.round(1000 / quality.average)} fps · ${stage.triangles.toLocaleString('es')} tri · paisaje ${Math.round(stage.scale * 100)}% · ${fixed ? 'fija' : { low: 'baja', medium: 'media', high: 'alta' }[preset]}`;
   if (query.has('log')) console.log('FPS ' + $('fps').textContent + ' ' + mode + ' ' + Math.floor(game.dist));
 }
 
@@ -69,10 +84,10 @@ function call(text) { const c = $('call'); c.textContent = text; c.classList.rem
 function panel(title, text, button) { $('panel').hidden = !title; if (!title) return; $('panel').querySelector('h1').textContent = title; $('text').textContent = text; $('go').textContent = button; $('go').hidden = false; $('go').focus({ preventScroll: true }); }
 
 function start() {
-  if (quality?.rest() && !fixed) apply(LADDER[quality.step]);
+  if (quality?.rest() && !fixed) apply(PRESETS[preset][quality.step]);
   game = createGame({ level, seed: +query.get('seed') || 1 + ((Date.now() + runs++ * 7919) % 100000) });
   world.reset(); jumped.clear(); dogX = 0; endT = 0; coast = 0; lastX = 0; press = {}; mode = 'play'; gnome.fallen = 0; gnome.sit = 0;
-  $('hud').hidden = false; barWidth = $('bar').clientWidth; panel(null); hearts(); snap = true;
+  $('hud').hidden = false; barWidth = $('bar').clientWidth; panel(null); hearts(); dress(); snap = true;
 }
 let snap = true;
 $('go').onclick = () => { if (mode === 'pause') { mode = 'play'; panel(null); return; } if (game?.phase === 'won') level = level < LEVELS.length ? level + 1 : 1; start(); };
@@ -104,7 +119,7 @@ function react(events) {
     else if (e === 'surge') { shake = 0.7; call('¡Acelera!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
     else if (e === 'gear') { kick = 1; shake = Math.max(shake, 0.5); call('¡Más rápido!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
     else if (e === 'yank' || e === 'held') { $('tug').className = ''; if (e === 'yank') { const d = Math.sign(LANES[game.lane] - game.x) || 1; shake = 1; jolt = pullDir = d; dogDX += d * 6; gnome.tear(d); call('¡Tirón!'); navigator.vibrate?.(90); for (let i = 0; i < 14; i++) world.puff(game.x + (Math.random() - 0.5) * 0.5, 0.06, -game.dist, 0.4, 1.7); } else call('¡La frenaste!'); }
-    else if (e === 'won' || e === 'lost') { $('call').className = '';$('tug').className = ''; endT = 0; coast = game.speed; }
+    else if (e === 'won' || e === 'lost') { $('call').className = ''; $('tug').className = ''; dress(); endT = 0; coast = game.speed; }
   }
 }
 function dogPlan(dt) {
@@ -198,6 +213,7 @@ let last = 0, owed = 0, pace = 16.7;
 function smooth(ms) { if (ms > 100) { owed = 0; return 100; } pace += (ms - pace) * 0.1; owed += ms; const out = Math.max(0, Math.min(owed + 6, pace + (owed - pace) * 0.15)); owed -= out; return out; }
 function frame(now) {
   const ms = now - last; last = now;
+  if (measuring) { requestAnimationFrame(frame); return; }
   const dt = smooth(ms); if (mode !== 'pause') tick(dt / 1000);
   stage.render(camera);
   if (ms < 400) tune(ms);
@@ -208,12 +224,15 @@ function frame(now) {
   try {
     const assets = await loadAssets(renderer, (k) => { $('text').textContent = `Cargando… ${Math.round(k * 100)}%`; });
     mat = makeMaterials(assets, renderer); world = new World(scene, assets, mat); noha = new Noha(assets, mat); gnome = new Gnome(assets, mat);
-    scene.add(toActors(noha.group), toActors(gnome.group)); stage = new Stage(renderer, scene, world.sun, world.floor);
+    scene.add(toActors(noha.group), toActors(gnome.group)); stage = new Stage(renderer, scene, world.sun, world.floor, mat.park.moving);
+    versions = [noha.group, gnome.group].map((g) => twoVersions(g, assets, mat));
     game = createGame({ level: 1, seed: 5 });
     stage.scale = +query.get('fixed') || 1;
-    world.bake(renderer); world.quality(strong || !fixed ? 2 : 0); resize(); tick(0.001); world.warmUp(camera, () => stage.render(camera));
+    world.bake(renderer); world.quality(strong || !fixed ? 3 : 1); resize(); tick(0.001);
+    world.warmUp(camera, () => stage.render(camera)); // what only one level uses is prepared when it is measured
     addEventListener('resize', resize); // before measuring: a phone may be turned meanwhile
-    quality = fixed ? new Quality(0) : await calibrate(); snap = true; tick(0.001);
+    if (!fixed) await calibrate(); else { quality = new Quality(0, 1); if (preset) apply({ ...PRESETS[preset][0], scale: stage.scale }); }
+    snap = true; tick(0.001);
     window.noha = { get game() { return game; }, get mode() { return mode; }, tick, dog: noha, gnome, renderer, stage, world, render: (shadows = true) => stage.render(camera, shadows) };
     if (query.has('at')) { // frozen frame for checking poses: ?demo&at=seconds
       const at = +query.get('at'); if (at > 0) { start(); if (query.has('dist')) game.dist = +query.get('dist'); }
@@ -224,7 +243,7 @@ function frame(now) {
       (function hold() { stage.render(camera); requestAnimationFrame(hold); })();
       console.log(`READY hp ${game.hp} phase ${game.phase} dist ${game.dist.toFixed(1)} calls ${stage.calls} tri ${stage.triangles}`); return;
     }
-    panel('Noha', 'Agarra bien la correa: tiene mucha fuerza.', 'Salir a pasear');
+    panel('Noha', 'Agarra bien la correa: tiene mucha fuerza.', 'Salir a pasear'); $('quality').hidden = fixed;
     if (demo) start();
     requestAnimationFrame((t) => { last = t; frame(t); });
   } catch (e) { console.error(e); $('text').textContent = location.protocol === 'file:' ? 'Abre el juego desde http://localhost, no con doble clic.' : `No se pudo cargar: ${e.message}`; }

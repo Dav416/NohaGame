@@ -25,6 +25,14 @@ canvas{display:block;width:100%;height:100%}
 #keys{font-size:15px;font-weight:500;color:#f3dfc4}
 #go{min-width:220px;min-height:54px;padding:0 28px;border:0;border-radius:27px;background:#f0601c;color:#fff;font:800 20px system-ui;cursor:pointer;box-shadow:0 5px 16px #0007}
 #go:focus-visible,#pause:focus-visible{outline:4px solid #fff;outline-offset:3px}
+#quality{display:flex;justify-content:center;align-items:center;gap:6px;margin:16px 0 0;padding:0;border:0}
+#quality legend{float:left;margin-right:8px;padding:0;font-size:16px}
+#quality label{position:relative;cursor:pointer}
+#quality input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+#quality span{display:block;min-width:64px;padding:0 12px;border:2px solid #fff6e6;border-radius:22px;background:#0006;font-size:16px;line-height:40px}
+#quality input:checked+span{background:#fff6e6;color:#2b1d14}
+#quality input:focus-visible+span{outline:4px solid #fff;outline-offset:3px}
+#quality:disabled{opacity:.6}
 #fps{position:fixed;left:10px;bottom:8px;font:600 12px ui-monospace,monospace;color:#fff;opacity:.75;text-shadow:0 1px 3px #000;pointer-events:none}
 @media (max-width:640px){#bar{top:calc(82px + env(safe-area-inset-top));width:70vw}}
 @media (prefers-reduced-motion:reduce){#call.on,#tug.on{animation:none;opacity:1}}

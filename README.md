@@ -41,9 +41,9 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `src/world.js`, `src/materials.js` | Paisaje, luz y superficies |
 | `src/park.js` | Arma el parque en tramos que se repiten cada 160 m y calcula sus sombras una sola vez, al cargar |
 | `src/stage.js` | Dibuja el paisaje a su propia resolución y los personajes siempre nítidos |
-| `src/quality.js` | Elige la calidad al cargar y evita cambiarla en plena partida |
+| `src/quality.js` | Niveles de calidad (baja, media y alta); mide el equipo al cargar y evita cambios en plena partida |
 | `tools/bake.mjs` | Genera `assets/` (requiere `npm install`) |
-| `tools/lod.mjs` | Crea las versiones livianas de los árboles lejanos; `bake.mjs` lo usa al terminar |
+| `tools/lod.mjs` | Crea las versiones livianas de los árboles lejanos y de los personajes; `bake.mjs` lo usa al terminar |
 | `tools/noha.py` | Hace crecer el pelaje de Noha en Blender 4.5 y lo pasa al modelo liviano |
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
 
@@ -61,4 +61,4 @@ blender -b --factory-startup --python tools/noha.py -- tools/work
 node tools/bake.mjs models
 ```
 
-Con el servidor abierto, `tests/live.html` juega la página real y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.
+Con el servidor abierto, `tests/live.html` juega la página real, `tests/quality.html` prueba los tres niveles de calidad y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.

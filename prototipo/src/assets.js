@@ -37,7 +37,7 @@ export async function loadAssets(renderer, onProgress = () => {}) {
   const cache = {};
   const geometry = (name) => {
     if (cache[name]) return cache[name];
-    const g = new THREE.BufferGeometry();
+    const g = new THREE.BufferGeometry(); g.name = name;
     for (const [key, [type, offset, length]] of Object.entries(manifest.parts[name])) {
       const data = new TYPES[type](bin, offset, length);
       if (key === 'index') g.setIndex(new THREE.BufferAttribute(data, 1));
