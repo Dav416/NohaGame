@@ -19,6 +19,13 @@ function note(x, from, length = 0.06, sure = false) {
   const all = []; for (let lag = 80; lag <= 480; lag++) all.push(like(lag));
   const best = Math.max(...all); if (sure) return best; return 48000 / (80 + all.findIndex((v) => v > best * 0.9)); // the first good match: later ones are whole multiples
 }
+/** What is left on a small speaker, which hardly plays anything below 500 Hz. */
+async function small(r) {
+  const ctx = new OfflineAudioContext(1, r.x.length, 48000), s = ctx.createBufferSource(), b = ctx.createBuffer(1, r.x.length, 48000); b.copyToChannel(r.x, 0); s.buffer = b;
+  let last = s; for (let i = 0; i < 2; i++) { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 500; last = last.connect(f); }
+  last.connect(ctx.destination); s.start(); return (await ctx.startRendering()).getChannelData(0);
+}
+const power = (x, from, to) => { let s = 0; const a = from * 48000 | 0, b = to * 48000 | 0; for (let i = a; i < b; i++) s += x[i] ** 2; return Math.sqrt(s / (b - a)); };
 const db = (v) => (20 * Math.log10(v + 1e-9)).toFixed(0) + ' dB';
 try {
   const still = await hear({}), slow = await hear({ speed: 6 }), fast = await hear({ speed: 14 }), top = await hear({ speed: 24 });
@@ -46,8 +53,19 @@ try {
   const beats = (x) => Array.from({ length: 50 }, (_, k) => { let s = 0; for (let i = 0; i < 960; i++) s += x[24000 + k * 960 + i] ** 2; return Math.sqrt(s / 960); });
   const air = beats(pant.x), crest = Math.max(...air) / (air.reduce((a, b) => a + b) / air.length);
   check('panting is air that comes and goes, not puffs', crest < 2.4, crest.toFixed(1));
+  const sung = [0.6, 0.88, 1.16, 1.44, 1.7].map((t) => note(pant.x, t, 0.05, true)).sort()[2];
+  check('it is breath, with no buzz or whistle in it', sung < 0.45, sung.toFixed(2));
+  check('and it stays below her paws', pant.peak < 0.25, db(pant.peak));
+  console.log('INFO bark ' + (20 * Math.log10(power(bark.x, 0.5, 0.7))).toFixed(1) + ' dB');
   const jumped = await hear({}, (s, _, i) => { if (i === 30) s.boing?.(); }), notes = [0.52, 0.58, 0.64, 0.7, 0.76].map((t) => note(jumped.x, t, 0.04));
   check('the jump goes boing: up, and wobbling', jumped.peak > 0.2 && notes[1] > notes[0] * 1.15 && Math.max(...notes) < 600, `${db(jumped.peak)}, ${notes.map((v) => v.toFixed(0)).join(' ')} Hz`);
+  const early = power(jumped.x, 0.51, 0.58), later = power(jumped.x, 0.76, 0.86);
+  check('the "oing" lasts, it is not only the first knock', later > early * 0.3, `${db(early)} then ${db(later)}`);
+  const busy = { speed: 14, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } }, jumpAir = { phase: 0, air: 1, low: 0, fallen: 0 };
+  const hop = await small(await hear({ ...busy, dog: { ...busy.dog }, gnome: { ...jumpAir } }, (s, _, i) => { if (i === 60) s.boing(); })), noHop = await small(await hear({ ...busy, dog: { ...busy.dog }, gnome: { ...jumpAir } }));
+  check('a small speaker plays the boing over the chase', power(hop, 1, 1.35) > power(noHop, 1, 1.35) * 4, `${db(power(hop, 1, 1.35))} over ${db(power(noHop, 1, 1.35))}`);
+  const still2 = { phase: 0, t: 0, air: 1, gallop: 0 }, boots = await small(await hear({ speed: 14, steps: true, dog: { ...still2 } })), breeze = await small(await hear({ speed: 14, dog: { ...still2 } })), top2 = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  check('a small speaker plays his boots over the wind', top2(boots) > top2(breeze) * 4, `${db(top2(boots))} over ${db(top2(breeze))}`);
   const mute = await hear({ speed: 24, steps: true }, (s) => { s.on = false; }); check('switched off nothing new plays', mute.peak < 0.001, db(mute.peak));
 } catch (e) { bad++; console.log('FAIL ' + e.stack); }
 
@@ -59,7 +77,7 @@ try {
   const $ = (id) => f.contentDocument.getElementById(id), n = f.contentWindow.noha;
   check('no audio before the first tap', n.sound.ctx === null);
   $('go').click(); await until(() => n.sound.ctx?.state === 'running'); check('it starts with the button', true);
-  let boings = 0; const boing = n.sound.boing; n.sound.boing = function () { boings++; return boing?.call(this); };
+  let boings = 0; const boing = n.sound.boing; n.sound.boing = function () { if (this.live) boings++; return boing?.call(this); };
   await until(() => n.game.phase === 'chase'); // there is no jumping during the calm walk
   f.contentWindow.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown', { code: 'ArrowUp' })); await until(() => n.game.y > 0 || n.game.phase === 'lost'); await wait(100); check('one jump, one boing', boings === 1, String(boings));
   $('pause').click(); await until(() => n.sound.ctx.state === 'suspended'); check('the pause silences it', true);
