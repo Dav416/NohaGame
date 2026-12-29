@@ -13,14 +13,16 @@
 <div id="hud" hidden>
   <div id="hearts" role="img"></div>
   <div id="bar"><svg id="goal" viewBox="0 0 20 28" aria-hidden="true"><path d="M3 2v25" stroke="#fff6e6" stroke-width="2.500" stroke-linecap="round"/><path d="M4 3l14 5.500L4 14z" fill="#e02a3c"/></svg><i><b id="fill"></b></i><div id="face">
-    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18.5" fill="#fff" stroke="#f0701c" stroke-width="2.6"/><ellipse cx="20" cy="17.5" rx="8.6" ry="8.8" fill="#5b2c1b"/><path d="M13 11q-6 2-5.500 10 .3 5 3.500 6 3-3 3.200-8zM27 11q6 2 5.500 10-.3 5-3.500 6-3-3-3.200-8z" fill="#3b1a0e"/><path d="M17.800 28h4.400v4.500q-2.200 2.200-4.400 0z" fill="#e8697a"/><ellipse cx="20" cy="24.500" rx="5.200" ry="5.600" fill="#774330"/><ellipse cx="20" cy="22" rx="2.700" ry="1.900" fill="#a9604f"/><circle cx="16.300" cy="16.500" r="1.700" fill="#c98a2e"/><circle cx="23.700" cy="16.500" r="1.700" fill="#c98a2e"/><circle cx="16.300" cy="16.500" r=".9" fill="#120805"/><circle cx="23.700" cy="16.500" r=".9" fill="#120805"/></svg>
+    <svg viewBox="0 0 40 40" aria-hidden="true"><symbol id="coin" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18.5" fill="#fff" stroke="#f0701c" stroke-width="2.6"/><ellipse cx="20" cy="17.5" rx="8.6" ry="8.8" fill="#5b2c1b"/><path d="M13 11q-6 2-5.500 10 .3 5 3.500 6 3-3 3.200-8zM27 11q6 2 5.500 10-.3 5-3.500 6-3-3-3.200-8z" fill="#3b1a0e"/><path d="M17.800 28h4.400v4.500q-2.200 2.200-4.400 0z" fill="#e8697a"/><ellipse cx="20" cy="24.500" rx="5.200" ry="5.600" fill="#774330"/><ellipse cx="20" cy="22" rx="2.700" ry="1.900" fill="#a9604f"/><circle cx="16.300" cy="16.500" r="1.700" fill="#c98a2e"/><circle cx="23.700" cy="16.500" r="1.700" fill="#c98a2e"/><circle cx="16.300" cy="16.500" r=".9" fill="#120805"/><circle cx="23.700" cy="16.500" r=".9" fill="#120805"/></symbol><use href="#coin"/></svg>
   </div></div>
   <div id="metres">0 m</div>
   <button id="pause" aria-label="Pausa">II</button>
 </div>
 <div id="call" role="status"></div>
+<div id="triumph" role="status"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#coin"/></svg><b></b></div>
 <div id="tug" aria-hidden="true"><b>&#10148;</b></div>
 <div id="panel">
+  <svg viewBox="0 0 40 40" aria-hidden="true"><use href="#coin"/></svg>
   <h1>Noha</h1>
   <p id="text">Cargando…</p>
   <fieldset id="modes" class="choice" hidden>
@@ -30,6 +32,7 @@
   </fieldset>
   <button id="go" hidden>Salir a pasear</button>
   <button id="config" hidden>Configuración</button>
+  <button id="leave" hidden>Salir</button>
   <p id="keys">Teclado: flechas para mover la correa, saltar y agacharte · P pausa · M sonido<br>Celular: desliza el dedo en esa dirección</p>
 </div>
 <dialog id="settings" aria-labelledby="settings-title">

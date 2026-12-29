@@ -20,7 +20,7 @@ Abre <http://localhost:8123/>. Con doble clic en `index.html` no funciona.
 | Mover la correa | Flechas izquierda y derecha, o A y D | Deslizar a los lados |
 | Saltar | Flecha arriba, W o espacio | Deslizar hacia arriba |
 | Agacharse | Flecha abajo o S | Deslizar hacia abajo |
-| Pausa | P o Esc | Botón de pausa |
+| Pausa | P o Esc | Botón de pausa. Desde ahí, **Salir** vuelve al inicio |
 | Activar o quitar el sonido | M | **Configuración**, en el inicio o en la pausa |
 
 - En el celular puedes encadenar movimientos sin levantar el dedo y usar los dos pulgares.
@@ -36,7 +36,7 @@ Se eligen en el inicio o al terminar un paseo.
 | Libre | Sin final. Menos obstáculos y más tiempo para frenar a Noha; se complica poco a poco |
 | Competitivo | Sin final. La dificultad sube el doble de rápido y llega más lejos |
 
-Una bandera roja marca tu récord en el camino y al final de la barra de arriba. Cada modo tiene el suyo y se guarda en ese navegador, aunque dejes la partida en pausa y te vayas.
+Un estandarte rojo con la cara de Noha y tus metros cruza el camino donde quedó tu récord, y una bandera lo marca al final de la barra de arriba. Al superarlo hay fanfarria y confeti, y los metros quedan en dorado. Cada modo tiene el suyo y se guarda en ese navegador, aunque dejes la partida en pausa y te vayas.
 
 ## Configuración
 
@@ -46,7 +46,7 @@ Se abre con el botón **Configuración**, en el inicio, en la pausa o al termina
 |---|---|
 | General | Calidad de la imagen y el interruptor **Sonido**, que silencia todo |
 | Noha | Ladridos, jadeo, pasos y jalones |
-| Ambiente | Música, viento, pasos del enano y choques |
+| Ambiente | Música (con la fanfarria del récord), viento, pasos del enano y choques |
 
 - Cada sonido va de 0 a 150 %; 100 % es la mezcla original. Al mover un volumen escuchas una muestra.
 - El botón del altavoz silencia un sonido o una sección completa, y al reactivarlo vuelve a su volumen.

@@ -9,7 +9,7 @@ const f = document.getElementById('f'); let w, $, n;
 const until = async (ok) => { for (let i = 0; i < 1500 && !ok(); i++) await wait(20); if (!ok()) throw new Error('waited too long for ' + ok); };
 const open = async () => { f.src = '../index.html?seed=5&fixed=0.5&t=' + performance.now(); await wait(100); await until(() => f.contentWindow.noha && f.contentWindow.noha !== n && !f.contentDocument.getElementById('config').hidden); w = f.contentWindow; n = w.noha; $ = (id) => f.contentDocument.getElementById(id); };
 const choose = (kind) => $('modes').querySelector(`[value=${kind}]`).click();
-const text = () => $('text').textContent;
+const text = () => $('text').textContent, title = () => $('panel').querySelector('h1').textContent, seen = (id) => $(id).getClientRects().length > 0;
 /** Runs up to some metres with nothing in the way, then falls. */
 async function runTo(metres) {
   await until(() => n.game.phase === 'chase'); n.game.rows.length = 0; n.game.nextRowAt = Infinity; n.game.yank = null; n.game.dist = metres - 1; await until(() => n.game.dist >= metres);
@@ -21,20 +21,30 @@ try {
   check('free is the first choice', $('modes').querySelector('input:checked').value === 'free' && !$('modes').hidden);
   $('go').click(); check('it starts without an end', n.game.mode === 'free');
   check('no flag and no bar without a record', !n.world.flag.visible && $('bar').hidden);
-  const first = await runTo(150); check('the first run is a record', text().includes('récord') && text().includes(`${first} m`), text());
+  const first = await runTo(150); check('the first run is a record', title() === '¡Nuevo récord!' && text().includes(`${first} m`) && $('panel').className === 'record', text()); check('there is nothing to leave at the end', !seen('leave'));
 
   $('go').click(); check('the next run has the flag at the record', -n.world.flag.position.z === first && !$('bar').hidden, String(first));
   await until(() => n.game.phase === 'chase'); await wait(50); check('its red flag is seen from afar', n.world.flag.visible === (first - n.game.dist < 130));
   n.game.rows.length = 0; n.game.nextRowAt = Infinity; n.game.dist = first - 4; n.game.yank = null; await until(() => n.game.dist < first && n.world.flag.visible);
-  let said = false; for (let i = 0; i < 100 && !said; i++) { said = $('call').textContent.includes('récord'); await wait(20); } check('passing it is announced', said, $('call').textContent);
-  const second = await runTo(260); check('further is a new record', second > first && text().includes('Nuevo récord'), text());
-  $('go').click(); const third = await runTo(80); check('falling short shows the record to beat', text().includes(`${third} m`) && text().includes(`${second} m`) && !text().includes('Nuevo'), text());
+  let said = false; for (let i = 0; i < 100 && !said; i++) { said = $('triumph').className === 'on' && $('triumph').textContent.includes('¡Nuevo récord!'); await wait(20); } check('passing it is celebrated', said && n.world.confetti.visible, $('triumph').textContent); check('and the metres stay marked', $('hud').className === 'record');
+  const second = await runTo(260); check('further is a new record', second > first && title() === '¡Nuevo récord!' && text().includes(`${second} m`) && text().includes(`${first} m`), text());
+  $('go').click(); const third = await runTo(80); check('falling short shows the record to beat', text().includes(`${third} m`) && text().includes(`${second} m`) && title() === '¡Al suelo!' && $('panel').className === '' && $('hud').className === '', text());
 
   choose('competitive'); check('the mode changes at the end of a run', text().length > 10 && $('go').textContent === 'Salir a pasear', text());
   $('go').click(); check('competitive has its own record', n.game.mode === 'competitive' && !n.world.flag.visible && $('bar').hidden);
   $('pause').click(); check('the mode cannot change in the middle of a run', $('modes').hidden && text().includes('competitivo'), text()); $('go').click();
   await until(() => n.game.phase === 'chase'); n.game.rows.length = 0; n.game.nextRowAt = Infinity; n.game.dist = 210; await wait(100); $('pause').click();
+  check('the pause marks a new record', text().includes('¡Nuevo récord!') && seen('leave'), text());
+  check('and hides the celebration', $('triumph').className === '');
+  $('leave').click(); await wait(100); check('leaving goes to the start, with the record marked', n.mode === 'menu' && $('hud').hidden && title() === '¡Nuevo récord!' && text().includes('21') && !seen('leave') && seen('modes') && $('go').textContent === 'Salir a pasear' && n.game.dist < 1, text());
+  const far = JSON.parse(localStorage.getItem('noha-records')).competitive;
+  $('go').click(); check('and the next run starts clean, with that record ahead', n.mode === 'play' && n.game.hp === 6 && n.game.rows.length === 0 && -n.world.flag.position.z === far && $('hud').className === '', String(far));
+  await until(() => n.game.phase === 'chase'); $('pause').click(); check('without a record the pause says nothing', !text().includes('récord'), text());
+  $('leave').click(); check('nor does leaving', title() === 'Noha' && text().includes(`${far} m`) && $('panel').className === '', text());
   await open(); check('mode and records are remembered, even when leaving halfway', $('modes').querySelector('input:checked').value === 'competitive' && JSON.parse(localStorage.getItem('noha-records')).competitive >= 210 && JSON.parse(localStorage.getItem('noha-records')).free === second, localStorage.getItem('noha-records'));
+  // On a phone on its side everything has to fit, also with the coin
+  f.style.height = '360px'; f.style.width = '740px'; choose('free'); $('go').click(); await runTo(second + 40);
+  const box = $('panel').querySelector('svg').getBoundingClientRect(); check('the end of a record fits on a phone on its side', title() === '¡Nuevo récord!' && box.width > 40 && box.top >= 0 && $('keys').getBoundingClientRect().bottom <= 360, `from ${box.top.toFixed(0)} to ${$('keys').getBoundingClientRect().bottom.toFixed(0)}`);
 } catch (e) { bad++; console.log('FAIL ' + e.stack); }
 KEYS.forEach((k, i) => { if (saved[i] === null) localStorage.removeItem(k); else localStorage.setItem(k, saved[i]); });
 console.log(bad ? `RESULT ${bad} failed` : 'RESULT all passed');

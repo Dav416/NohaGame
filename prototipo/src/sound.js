@@ -197,6 +197,21 @@ export class Sound {
     }
   }
 
+  /** A new record: a short fanfare of horns, up to a long chord. It belongs to the music. */
+  cheer() {
+    if (!this.live) return;
+    const { ctx } = this, now = ctx.currentTime + 0.02; this.hush();
+    const horn = (note, wait, length, level) => {
+      const t = now + wait, f = ctx.createBiquadFilter(), g = ctx.createGain(), hz = 392 * 2 ** (note / 12); f.type = 'lowpass'; f.Q.value = 1;
+      f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(3600, t + 0.05); f.frequency.exponentialRampToValueAtTime(1300, t + length);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + 0.018); g.gain.setValueAtTime(level, t + length * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + length);
+      for (const cents of [-7, 7]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.detune.value = cents; o.connect(f); o.start(t); o.stop(t + length + 0.02); }
+      f.connect(g).connect(this.lanes.music);
+    };
+    [0, 4, 7].forEach((note, i) => horn(note, 0.12 * i, 0.15, 0.17));
+    for (const [note, level] of [[12, 0.17], [7, 0.09], [4, 0.09], [0, 0.08]]) horn(note, 0.38, 1.3, level);
+  }
+
   whistle(pitch) { for (const { ratio, bands } of this.whistles) for (const f of bands) f.frequency.setTargetAtTime(pitch * ratio, this.ctx.currentTime, 0.25); }
   /** One boot on the ground. `run`: from 0, walking, to 1. */
   boot(run, wait = 0) {

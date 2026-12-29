@@ -63,13 +63,13 @@ try {
   console.log('INFO bark ' + (20 * Math.log10(power(bark.x, 0.5, 0.7))).toFixed(1) + ' dB');
   const busy = { speed: 14, steps: true, dog: { phase: 0, t: 0, air: 0, gallop: 1 } };
   const chase = (change) => hear({ ...busy, dog: { ...busy.dog }, gnome: { phase: 0, air: 0, low: 0, fallen: 0 } }, change), plain = await small(await chase());
-  for (const [name, play] of [['her pull', (s) => s.pull(1)], ['his crash', (s) => s.crash()]]) {
+  for (const [name, play] of [['her pull', (s) => s.pull(1)], ['his crash', (s) => s.crash()], ['the fanfare', (s) => s.cheer()]]) {
     const r = await small(await chase((s, _, i) => { if (i === 60) play(s); }));
     check(`a small speaker plays ${name} over the chase`, power(r, 1, 1.25) > power(plain, 1, 1.25) * 2.5, `${db(power(r, 1, 1.25))} over ${db(power(plain, 1, 1.25))}`);
   }
   const song = await hear({ music: true }), quiet = power(song.x, 0.5, 2);
   check('the music plays, in the background', quiet > 0.04 && quiet < 0.07, db(quiet));
-  const full = await hear({ ...busy, speed: 24, music: true, dog: { ...busy.dog }, gnome: { phase: 0, air: 0, low: 0, fallen: 0 } }, (s, _, i) => { if (i === 40) s.pull(-1); if (i === 60) { s.tug(1); s.crash(); s.bark(0, 2); } });
+  const full = await hear({ ...busy, speed: 24, music: true, dog: { ...busy.dog }, gnome: { phase: 0, air: 0, low: 0, fallen: 0 } }, (s, _, i) => { if (i === 40) s.pull(-1); if (i === 60) { s.tug(1); s.crash(); s.bark(0, 2); s.cheer(); } });
   check('all of it with music does not break up', full.peak < 0.99, db(full.peak));
   const still2 = { phase: 0, t: 0, air: 1, gallop: 0 }, boots = await small(await hear({ speed: 14, steps: true, dog: { ...still2 } })), breeze = await small(await hear({ speed: 14, dog: { ...still2 } })), top2 = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
   check('a small speaker plays his boots over the wind', top2(boots) > top2(breeze) * 3, `${db(top2(boots))} over ${db(top2(breeze))}`);
