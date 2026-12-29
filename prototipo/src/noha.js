@@ -45,6 +45,7 @@ export class Noha {
     this.ears = ['L', 'R'].map((side) => ({ side, sign: side === 'R' ? 1 : -1,
       lift: [new Swing(210, 11, -0.12, 1.5), new Swing(150, 8, -0.5, 1.0), new Swing(110, 6.5, -0.7, 1.1)],
       back: [new Swing(120, 9, -1.0, 0.35), new Swing(110, 8, -0.8, 0.5), new Swing(90, 7, -0.8, 0.6)] }));
+    this.tongue = { swing: [new Swing(130, 9, -0.35, 0.9), new Swing(95, 7, -0.5, 0.9)], sway: [new Swing(110, 8, -0.6, 0.6), new Swing(80, 6, -0.7, 0.7)] };
     this.ring = new THREE.Vector3();
   }
 
@@ -115,6 +116,14 @@ export class Noha {
     this.headY = y; this.headV = v;
     acc = THREE.MathUtils.clamp(acc, -45, 45);
     const n = Math.max(1, Math.ceil(dt / 0.006)), h = dt / n, wind = Math.min(1, s.speed / 12);
+    // The tongue flaps with the head, trails to the side in turns, and pumps in and out while she pants
+    const pump = Math.sin(this.t * TAU * 3.6) * s.tired, { swing, sway } = this.tongue;
+    for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) {
+      swing[j].step(h, -acc * [2.2, 2.8][j], -0.22 * wind + 0.10 * pump);
+      sway[j].step(h, -s.dx * [7, 9][j] + Math.sin(this.t * 13 + j) * 5 * wind, 0.10 * Math.sin(this.t * 2.3) * s.tired);
+    }
+    for (let j = 0; j < 2; j++) { b[`tongue${j + 1}`].rotation.set(swing[j].a, 0, sway[j].a); }
+    b.tongue1.scale.y = 1 + 0.10 * pump;
     for (const e of this.ears) {
       const side = 1 + e.sign * 0.16; // both ears never move exactly alike
       for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) {

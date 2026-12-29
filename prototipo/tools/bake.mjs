@@ -1,6 +1,9 @@
 // Offline step: sculpts every model and texture and writes them to assets/.
-// Usage: npm install && npm run bake            (all)
-//        node tools/bake.mjs models | textures  (one half; they are independent)
+// Usage: npm install, then
+//   node tools/bake.mjs textures     landscape textures
+//   node tools/bake.mjs shapes       1. Noha's light meshes, to tools/work/
+//   blender -b --factory-startup --python tools/noha.py -- tools/work    2. her coat (Blender 4.5)
+//   node tools/bake.mjs models       3. packs every model and Noha's textures into assets/
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +12,9 @@ import sharp from 'sharp';
 import { MeshoptSimplifier } from 'meshoptimizer';
 
 const OUT = process.env.OUT || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
-const WHAT = process.argv[2] || 'all';
+const WHAT = process.argv[2];
+if (!['textures', 'shapes', 'models'].includes(WHAT)) { console.error('Say which step: textures, shapes or models'); process.exit(1); }
+const WORK = process.env.WORK || path.join(path.dirname(fileURLToPath(import.meta.url)), 'work');
 fs.mkdirSync(OUT, { recursive: true });
 await MeshoptSimplifier.ready;
 
@@ -73,15 +78,15 @@ function nets(f, lo, hi, h) {
   return { position, normal, index };
 }
 
-/** Tube with varying elliptical section. pts: [x, y, z, rx, ry?] */
-function loft(pts, n = 14, sub = 8, disp) {
+/** Tube with varying elliptical section. pts: [x, y, z, rx, ry?]. side: keeps the width along one axis, for ribbons that bend past vertical. */
+function loft(pts, n = 14, sub = 8, disp, side) {
   const A = pts[0], B = pts.at(-1), up = Math.abs(B[1] - A[1]) > Math.hypot(B[0] - A[0], B[2] - A[2]) ? V(0, 0, 1) : V(0, 1, 0);
   const c = new THREE.CatmullRomCurve3(pts.map((p) => V(p[0], p[1], p[2])), false, 'centripetal'), N = (pts.length - 1) * sub, pos = [], idx = [], uv = [];
   const length = c.getLength();
   for (let i = 0; i <= N; i++) {
     const t = i / N, f = t * (pts.length - 1), q = Math.min(f | 0, pts.length - 2), u = f - q, e = i === 0 || i === N ? 0.02 : 1;
     const rx = mix(pts[q][3], pts[q + 1][3], u) * e, ry = mix(pts[q][4] ?? pts[q][3], pts[q + 1][4] ?? pts[q + 1][3], u) * e;
-    const o = c.getPoint(t), T = c.getTangent(t), S = V().crossVectors(T, up).normalize(), U = V().crossVectors(S, T);
+    const o = c.getPoint(t), T = c.getTangent(t), S = (side ? side.clone().addScaledVector(T, -side.dot(T)) : V().crossVectors(T, up)).normalize(), U = V().crossVectors(S, T);
     for (let k = 0; k <= n; k++) {
       const a = (k / n) * Math.PI * 2, r = disp ? disp(o, a, t) : 1, p = o.clone().addScaledVector(S, Math.cos(a) * rx * r).addScaledVector(U, Math.sin(a) * ry * r);
       pos.push(p.x, p.y, p.z); uv.push(k / n, t * length);
@@ -121,7 +126,7 @@ function skin(g, bones, weights) {
 
 /** Triangle budget per part. The run is seen from behind and a few metres away. */
 const BUDGET = {
-  dogBody: 13000, dogStrap: 3200, dogVest: 3600, dogHead: 7500, dogJaw: 1400, dogMouth: 400, dogTongue: 1100, dogNose: 1100,
+  dogBody: 13000, dogStrap: 3200, dogVest: 3600, dogHead: 7500, dogJaw: 1400, dogMouth: 400, dogNose: 1100,
   gnCoat: 5500, gnLeather: 2800, gnPants: 2000, gnBoots: 2200, gnSkin: 4800, gnHat: 3200, squirrel: 1800, rock: 1400, valley: 9000,
 };
 /** Drops triangles where the shape barely changes, then drops the vertices nobody uses. */
@@ -138,6 +143,14 @@ function simplify(g, triangles) {
   }
 }
 
+const shapes = {}; let combed;
+/** Parts that go through Blender: written out by the first step, read back with their atlas by the last one. */
+function viaBlender(name, g) {
+  if (WHAT === 'shapes') { if (BUDGET[name]) simplify(g, BUDGET[name]); shapes[name] = { position: g.position, normal: g.normal, index: g.index }; return g; }
+  combed ??= JSON.parse(fs.readFileSync(path.join(WORK, 'noha_uv.json'), 'utf8'));
+  return combed[name];
+}
+
 function bakeModels() {
   // ======== NOHA, standing. Withers at height 1, facing -Z.
   const hd = [0, 1.285, -0.765], HS = 1.08;
@@ -149,6 +162,7 @@ function bakeModels() {
     dog.push([`ear1${n}`, 'head', earAt(s, 0.062, 0.042, 0.01)], [`ear2${n}`, `ear1${n}`, earAt(s, 0.101, -0.015, 0.026)], [`ear3${n}`, `ear2${n}`, earAt(s, 0.105, -0.080, 0.030)]);
   }
   dog.push(['jaw', 'head', [0, hd[1] - 0.045, hd[2] - 0.03]]);
+  dog.push(['tongue1', 'jaw', [0, hd[1] - 0.056 * HS, hd[2] - 0.208 * HS]], ['tongue2', 'tongue1', [0, hd[1] - 0.095 * HS, hd[2] - 0.233 * HS]]);
   skeletons.dog = dog;
 
   const torso = (x, y, z) => {
@@ -159,20 +173,26 @@ function bakeModels() {
     d = smin(d, rc(x, y, z, [0, 0.945, -0.3], [0, 0.915, 0.42], 0.062, 0.06), 0.09);
     d = smin(d, rc(x, y, z, [0, 0.90, -0.38], [0, 1.17, -0.62], 0.128, 0.087), 0.13);
     d = smin(d, rc(x, y, z, [0, 1.17, -0.62], [0, 1.25, -0.72], 0.087, 0.075), 0.05);
+    const X = Math.abs(x);
+    d = smin(d, el(X, y, z, [0.108, 0.86, -0.27], [0.040, 0.125, 0.072]), 0.045); // shoulder blade
+    d = smin(d, rc(X, y, z, [0.050, 1.13, -0.555], [0.098, 0.88, -0.37], 0.040, 0.046), 0.05); // neck muscle
+    d = smin(d, el(X, y, z, [0.074, 0.932, 0.34], [0.030, 0.028, 0.055]), 0.05); // hip bone
     return d + 0.0035 * Math.sin(z * 62 + y * 14) * Math.exp(-(((z + 0.02) / 0.17) ** 2) - ((y - 0.77) / 0.13) ** 2);
   };
   const toes = (d, X, y, z, p) => { for (const t of [-0.024, -0.008, 0.008, 0.024]) d = smin(d, rc(X, y, z, [p[0] + t * 0.7, p[1] + 0.002, p[2]], [p[0] + t, p[1] - 0.018, p[2] - 0.052 + Math.abs(t) * 0.6], 0.018, 0.0145), 0.012); return d; };
   const legs = (x, y, z) => {
     const X = Math.abs(x), hk = [0.112, 0.555, 0.35], hh = [0.1, 0.33, 0.56], ha = [0.098, 0.115, 0.52], hp = [0.098, 0.040, 0.485];
     let d = rc(X, y, z, [0.075, 0.80, 0.42], hk, 0.118, 0.068);
-    d = smin(d, el(X, y, z, [0.09, 0.68, 0.43], [0.066, 0.15, 0.125]), 0.07);
+    d = smin(d, el(X, y, z, [0.100, 0.705, 0.385], [0.064, 0.165, 0.092]), 0.05); // front of the thigh
+    d = smin(d, el(X, y, z, [0.090, 0.690, 0.492], [0.056, 0.150, 0.062]), 0.032); // back of the thigh, with the groove between both
+    d = smin(d, el(X, y, z, [0.110, 0.485, 0.428], [0.036, 0.088, 0.046]), 0.035); // calf
     d = smin(d, rc(X, y, z, hk, hh, 0.062, 0.026), 0.05);
     d = smin(d, rc(X, y, z, [hk[0], 0.51, 0.42], [hh[0], 0.38, 0.535], 0.034, 0.016), 0.04);
     d = smin(d, el(X, y, z, [hh[0], hh[1], hh[2] + 0.008], [0.026, 0.034, 0.032]), 0.03);
     d = smin(d, rc(X, y, z, hh, ha, 0.026, 0.022), 0.025); d = toes(smin(d, rc(X, y, z, ha, hp, 0.024, 0.03), 0.03), X, y, z, hp);
     const fe = [0.112, 0.585, -0.29], fw = [0.104, 0.30, -0.325], fa = [0.1, 0.105, -0.34], fp = [0.1, 0.040, -0.365];
     let e = rc(X, y, z, [0.092, 0.84, -0.36], fe, 0.092, 0.05);
-    e = smin(e, el(X, y, z, [0.118, 0.72, -0.28], [0.05, 0.12, 0.085]), 0.05);
+    e = smin(e, el(X, y, z, [0.120, 0.725, -0.265], [0.050, 0.120, 0.088]), 0.038);
     e = smin(e, rc(X, y, z, fe, fw, 0.05, 0.027), 0.035); e = smin(e, el(X, y, z, [0.116, 0.50, -0.295], [0.036, 0.07, 0.045]), 0.03);
     e = smin(e, el(X, y, z, fw, [0.029, 0.031, 0.031]), 0.02); e = smin(e, rc(X, y, z, fw, fa, 0.026, 0.022), 0.02);
     e = toes(smin(e, rc(X, y, z, fa, fp, 0.024, 0.03), 0.03), X, y, z, fp);
@@ -196,7 +216,7 @@ function bakeModels() {
     return w;
   };
   const whole = (x, y, z) => smin(smin(torso(x, y, z), legs(x, y, z), 0.055), tail(x, y, z), 0.04);
-  parts.dogBody = skin(nets(whole, [-0.3, -0.02, -0.92], [0.3, 1.36, 0.86], 0.013), dog, dogW);
+  parts.dogBody = skin(viaBlender('dogBody', nets(whole, [-0.3, -0.02, -0.92], [0.3, 1.36, 0.86], 0.0105)), dog, dogW);
   const slab = (x, y, z, c, n, w) => Math.abs((x - c[0]) * n[0] + (y - c[1]) * n[1] + (z - c[2]) * n[2]) - w, nz = (a, b) => { const l = Math.hypot(a, b); return [0, a / l, b / l]; };
   const shell = (t, ...ks) => (x, y, z) => { const b = smin(torso(x, y, z), legs(x, y, z), 0.055); let m = 1e9; for (const f of ks) m = Math.min(m, f(x, y, z)); return smax(smax(b - t, m, 0.008), -(b + 0.01), 0.005); };
   parts.dogStrap = skin(nets(shell(0.013, (x, y, z) => slab(x, y, z, [0, 0.8, -0.07], nz(0.05, 1), 0.026), (x, y, z) => Math.max(slab(x, y, z, [0, 0.86, -0.40], nz(-0.75, 0.66), 0.024), z + 0.15, -(z + 0.62)), (x, y, z) => Math.max(Math.abs(x) - 0.05, z, -z - 0.36, 0.85 - y)), [-0.24, 0.45, -0.72], [0.24, 1.1, 0.06], 0.0085), dog, dogW);
@@ -206,29 +226,39 @@ function bakeModels() {
 
   const headF = (x, y, z) => {
     const X = Math.abs(x);
-    let d = el(x, y, z, [0, 0.004, 0.012], [0.080, 0.074, 0.105]);
-    d = smin(d, el(X, y, z, [0.045, -0.028, -0.02], [0.036, 0.044, 0.062]), 0.04); d = smin(d, el(X, y, z, [0.036, 0.040, -0.058], [0.030, 0.020, 0.036]), 0.055);
-    d = smin(d, rc(x, y, z, [0, 0, -0.095], [0, -0.006, -0.245], 0.043, 0.031), 0.045); d = smin(d, el(X, y, z, [0.022, -0.026, -0.185], [0.028, 0.038, 0.085]), 0.03);
-    d = smin(d, el(X, y, z, [0.017, -0.022, -0.243], [0.021, 0.026, 0.028]), 0.02); d = smin(d, rc(x, y, z, [0, -0.02, 0.05], [0, -0.05, 0.14], 0.075, 0.08), 0.06);
+    let d = el(x, y, z, [0, 0.002, 0.012], [0.083, 0.069, 0.105]);
+    d = smin(d, el(X, y, z, [0.045, -0.028, -0.02], [0.036, 0.044, 0.062]), 0.04); d = smin(d, el(X, y, z, [0.038, 0.041, -0.060], [0.033, 0.022, 0.036]), 0.055);
+    d = smin(d, rc(x, y, z, [0, 0, -0.095], [0, -0.006, -0.245], 0.043, 0.031), 0.045); d = smin(d, el(X, y, z, [0.023, -0.028, -0.183], [0.029, 0.041, 0.086]), 0.03);
+    d = smin(d, el(X, y, z, [0.017, -0.022, -0.243], [0.021, 0.026, 0.028]), 0.02); d = smin(d, rc(x, y, z, [0, -0.022, 0.045], [0, -0.058, 0.115], 0.072, 0.062), 0.06);
     d = smax(d, -el(X, y, z, [0.063, 0.023, -0.083], [0.020, 0.0145, 0.021]), 0.012);
     return smax(d, -rc(x, y, z, [0, 0.062, -0.10], [0, 0.088, 0], 0.004, 0.006), 0.03);
   };
   const jawF = (x, y, z) => { const X = Math.abs(x); let j = rc(X, y, z, [0.026, -0.052, -0.04], [0.013, -0.072, -0.205], 0.022, 0.013); return smin(j, rc(x, y, z, [0, -0.060, -0.04], [0, -0.078, -0.19], 0.026, 0.013), 0.02); };
   const H = at(...hd, HS), rigid = (n) => () => ({ [n]: 1 });
   const lids = [];
-  for (const s of [1, -1]) lids.push(loft([[s * 0.030, 0.022, -0.101, 0.0035], [s * 0.047, 0.0395, -0.0985, 0.0055], [s * 0.066, 0.0385, -0.084, 0.0055], [s * 0.0735, 0.023, -0.066, 0.0035]], 8, 6), loft([[s * 0.030, 0.021, -0.101, 0.003], [s * 0.046, 0.0060, -0.0985, 0.004], [s * 0.064, 0.0065, -0.083, 0.004], [s * 0.0735, 0.021, -0.066, 0.003]], 8, 6));
+  for (const s of [1, -1]) lids.push(loft([[s * 0.030, 0.026, -0.101, 0.0032], [s * 0.046, 0.0385, -0.0970, 0.0070], [s * 0.066, 0.0355, -0.0815, 0.0088], [s * 0.0745, 0.023, -0.063, 0.0055]], 8, 6), loft([[s * 0.030, 0.021, -0.101, 0.003], [s * 0.046, 0.0085, -0.0990, 0.0052], [s * 0.064, 0.0090, -0.0835, 0.0052], [s * 0.0735, 0.021, -0.066, 0.003]], 8, 6));
   for (const l of lids) delete l.uv;
-  parts.dogHead = skin(move(merge([nets(headF, [-0.12, -0.16, -0.31], [0.12, 0.11, 0.24], 0.0058), ...lids]), H), dog, rigid('head'));
-  parts.dogJaw = skin(move(nets(jawF, [-0.07, -0.12, -0.24], [0.07, -0.01, 0.0], 0.0055), H), dog, rigid('jaw'));
-  const mouth = nets((x, y, z) => el(x, y, z, [0, -0.045, -0.11], [0.034, 0.018, 0.09]), [-0.06, -0.08, -0.22], [0.06, 0, 0.0], 0.008);
+  parts.dogHead = skin(viaBlender('dogHead', move(merge([nets(headF, [-0.12, -0.16, -0.31], [0.12, 0.11, 0.24], 0.0058), ...lids]), H)), dog, rigid('head'));
+  parts.dogJaw = skin(viaBlender('dogJaw', move(nets(jawF, [-0.07, -0.12, -0.24], [0.07, -0.01, 0.0], 0.0055), H)), dog, rigid('jaw'));
+  const mouth = nets((x, y, z) => el(x, y, z, [0, -0.057, -0.11], [0.031, 0.013, 0.085]), [-0.06, -0.08, -0.22], [0.06, 0, 0.0], 0.008);
   parts.dogMouth = skin(move(mouth, H), dog, rigid('jaw'));
-  parts.dogTongue = skin(move(nets((x, y, z) => { let d = rc(x, y, z, [0, -0.045, -0.08], [0.004, -0.040, -0.222], 0.02, 0.021); d = smin(d, rc(x, y, z, [0.004, -0.040, -0.222], [0.012, -0.108, -0.252], 0.021, 0.018), 0.02); const m = z > -0.216 ? y + 0.045 + (z + 0.08) * 0.035 : (z + 0.232) + (y + 0.085) * -0.45; return smax(d, Math.abs(m) - 0.006, 0.006); }, [-0.04, -0.15, -0.28], [0.05, -0.01, -0.05], 0.004), H), dog, rigid('jaw'));
+  // Tongue: lies on the lower jaw, rolls over its front edge and hangs close to the chin
+  const tongue = loft([[0, -0.046, -0.060, 0.0180, 0.0080], [0, -0.0415, -0.125, 0.0205, 0.0085], [0, -0.0460, -0.180, 0.0210, 0.0078], [0.001, -0.0525, -0.207, 0.0214, 0.0070], [0.002, -0.0640, -0.2245, 0.0220, 0.0066], [0.003, -0.0800, -0.2310, 0.0230, 0.0062], [0.004, -0.0980, -0.2330, 0.0232, 0.0057], [0.005, -0.1140, -0.2325, 0.0205, 0.0050], [0.0055, -0.1250, -0.2310, 0.0150, 0.0040], [0.0058, -0.1310, -0.2300, 0.0070, 0.0025]], 28, 4,
+    (o, a) => 1 - 0.30 * Math.exp(-((Math.cos(a) / 0.20) ** 2)) * (Math.sin(a) > 0 ? 1 : 0), V(1, 0, 0)); // soft groove on the upper side
+  delete tongue.uv;
+  parts.dogTongue = skin(move(tongue, H), dog, (x, y, z) => { const t = ss(-0.198, -0.226, (z - hd[2]) / HS), u = ss(-0.080, -0.112, (y - hd[1]) / HS); return { jaw: 1 - t, tongue1: t * (1 - u), tongue2: t * u }; });
   parts.dogNose = skin(move(nets((x, y, z) => { const X = Math.abs(x); let d = el(x, y, z, [0, 0.002, -0.268], [0.0245, 0.020, 0.017]); d = smin(d, el(X, y, z, [0.013, -0.002, -0.272], [0.014, 0.014, 0.014]), 0.01); return smax(d, -rc(X, y, z, [0.011, -0.001, -0.292], [0.020, -0.004, -0.276], 0.0052, 0.0035), 0.004); }, [-0.035, -0.03, -0.3], [0.035, 0.03, -0.24], 0.0024), H), dog, rigid('head'));
   const eyes = [1, -1].map((s) => { const g = fromGeo(new THREE.SphereGeometry(0.0172, 24, 16)); return move(g, new THREE.Matrix4().makeTranslation(s * 0.0535, 0.0215, -0.0795).multiply(new THREE.Matrix4().makeRotationY(-s * 0.75 + Math.PI / 2))); });
   parts.dogEyes = skin(move(merge(eyes), H), dog, rigid('head'));
   // Ears hang down; three bones each let them bounce.
-  const ears = [1, -1].map((s) => { const g = loft([[s * 0.050, 0.045, 0.008, 0.010, 0.024], [s * 0.084, 0.034, 0.018, 0.010, 0.046], [s * 0.102, -0.018, 0.026, 0.0085, 0.060], [s * 0.106, -0.075, 0.030, 0.007, 0.064], [s * 0.103, -0.128, 0.027, 0.006, 0.050], [s * 0.099, -0.160, 0.022, 0.003, 0.018]], 20, 7, (o, a, t) => 1 + 0.05 * Math.sin(t * 9 + a * 2)); delete g.uv; return g; });
-  parts.dogEars = skin(move(merge(ears), H), dog, (x, y) => { const s = x > 0 ? 'R' : 'L', q = (y - hd[1]) / HS, X = Math.abs(x) / HS, a = ss(0.056, 0.082, X), b = ss(0.015, -0.040, q), c = ss(-0.055, -0.105, q); return { head: 1 - a, [`ear1${s}`]: a * (1 - b), [`ear2${s}`]: a * b * (1 - c), [`ear3${s}`]: a * b * c }; });
+  const ears = [1, -1].map((s) => { const g = loft([[s * 0.050, 0.045, 0.008, 0.010, 0.028], [s * 0.083, 0.034, 0.014, 0.011, 0.052], [s * 0.098, -0.018, 0.022, 0.0095, 0.067], [s * 0.099, -0.080, 0.026, 0.008, 0.072], [s * 0.092, -0.140, 0.022, 0.0065, 0.057], [s * 0.085, -0.180, 0.015, 0.003, 0.020]], 20, 7, (o, a, t) => 1 + 0.05 * Math.sin(t * 9 + a * 2)); delete g.uv; return g; });
+  parts.dogEars = skin(viaBlender('dogEars', move(merge(ears), H)), dog, (x, y) => { const s = x > 0 ? 'R' : 'L', q = (y - hd[1]) / HS, X = Math.abs(x) / HS, a = ss(0.056, 0.082, X), b = ss(0.015, -0.040, q), c = ss(-0.055, -0.105, q); return { head: 1 - a, [`ear1${s}`]: a * (1 - b), [`ear2${s}`]: a * b * (1 - c), [`ear3${s}`]: a * b * c }; });
+
+  if (WHAT === 'shapes') {
+    fs.mkdirSync(WORK, { recursive: true });
+    fs.writeFileSync(path.join(WORK, 'noha_shapes.json'), JSON.stringify({ headAt: hd, headScale: HS, parts: shapes }));
+    return console.log('shapes: ' + Object.entries(shapes).map(([n, g]) => `${n} ${g.index.length / 3}`).join(', '));
+  }
 
   // ======== THE GNOME, standing, hands forward on the leash
   const gn = [['pelvis', null, [0, 0.40, 0.02]], ['spine', 'pelvis', [0, 0.56, 0.02]], ['ghead', 'spine', [0, 0.92, 0.02]], ['hat1', 'ghead', [0, 1.20, 0.04]], ['hat2', 'hat1', [0.03, 1.34, 0.12]]];
@@ -333,7 +363,7 @@ function bakeModels() {
       for (const [nn, u, v] of [[V(1, 0, 0), V(0, 0, 1), V(0, 1, 0)], [V(-1, 0, 0), V(0, 0, 1), V(0, 1, 0)], [V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)], [V(0, 1, 0), V(1, 0, 0), V(0, 0, 1)]]) { const b = c.position.length / 3, col = lit(x, y, z, nn, k); for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const o = V(x, y + h / 2, z).addScaledVector(nn, nn.y ? h / 2 : w / 2).addScaledVector(u, (p * w) / 2).addScaledVector(v, (q * (v.y ? h : w)) / 2); c.position.push(o.x, o.y, o.z); c.color.push(...col); } c.index.push(b, b + 1, b + 2, b, b + 2, b + 3); } }
     parts.city = c; }
 
-  for (const [name, triangles] of Object.entries(BUDGET)) simplify(parts[name], triangles);
+  for (const [name, triangles] of Object.entries(BUDGET)) if (!combed[name]) simplify(parts[name], triangles);
   const manifest = { skeletons, headAt: hd, headScale: HS, parts: {} }, chunks = []; let off = 0, tris = 0;
   const T = { index: Uint32Array, skinIndex: Uint8Array, skinWeight: Float32Array };
   for (const [name, g] of Object.entries(parts)) {
@@ -386,5 +416,5 @@ async function bakeTextures() {
     jobs.push(sharp(b, { raw: { width: w, height: h, channels: 3 } }).webp({ quality: 96 }).toFile(path.join(OUT, 'sky.webp'))); }
   await Promise.all(jobs); console.log('textures: done');
 }
-if (WHAT !== 'textures') bakeModels();
-if (WHAT !== 'models') await bakeTextures();
+if (WHAT === 'textures') await bakeTextures(); else bakeModels();
+if (WHAT === 'models') await Promise.all([['color', 86], ['normal', 84]].map(([tag, quality]) => sharp(path.join(WORK, `noha_${tag}.png`)).removeAlpha().webp({ quality }).toFile(path.join(OUT, `noha_${tag}.webp`))));

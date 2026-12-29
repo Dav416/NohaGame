@@ -50,6 +50,10 @@ clear(); n.game.lane = 1; n.game.x = 0; n.game.hp = 6; n.game.rows.push({ id: 92
 let tilt = 0, lift = 0; for (let i = 0; i < 100; i++) { n.tick(1 / 60); tilt = Math.min(tilt, n.gnome.body.rotation.z); lift = Math.max(lift, n.gnome.group.position.y); }
 check('thrown by the pull', tilt < -0.6 && lift > 0.1 && Math.abs(n.gnome.body.rotation.z) < 0.2, `tilt ${tilt.toFixed(2)} lift ${lift.toFixed(2)} after ${n.gnome.body.rotation.z.toFixed(2)}`);
 
+// The tongue swings while she runs, and never folds back on itself
+clear(); let low = 9, high = -9; for (let i = 0; i < 90; i++) { n.tick(1 / 60); const r = n.dog.rig.bone.tongue1.rotation.x; low = Math.min(low, r); high = Math.max(high, r); }
+check('tongue swings', high - low > 0.1 && low >= -0.36 && high <= 0.91, `${low.toFixed(2)}..${high.toFixed(2)} rad`);
+
 // Ears must really move while she runs, and stay within reason
 await until(() => n.game.phase === 'chase'); clear(); let lo = 9, hi = -9, foot = 9; const v = new n.dog.ring.constructor();
 for (let i = 0; i < 240; i++) { clear(); n.tick(1 / 60); const a = n.dog.ears[1].lift[0].a; lo = Math.min(lo, a); hi = Math.max(hi, a); for (const b of ['hind4L', 'fore4L', 'hind4R', 'fore4R']) { n.dog.rig.bone[b].getWorldPosition(v); foot = Math.min(foot, v.y); } }

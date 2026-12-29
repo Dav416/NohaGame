@@ -7,29 +7,11 @@ vec3 bmp(vec3 N,vec3 p,float h){vec3 sx=dFdx(p),sy=dFdy(p),a=cross(sy,N),b=cross
  vec3 g=sign(det)*(dFdx(h)*a+dFdy(h)*b);return normalize(abs(det)*N-g);}
 #define FINE(v,size) mix(v,.5,smoothstep(size*.35,size*1.1,PX))`;
 
-// Coat of a German Shorthaired Pointer, computed on the rest pose so it stays put while she runs.
-const COAT = `vec3 q=p;
- float n=vn(q*vec3(84.,60.,30.)+2.5*vn(q*8.)),n2=FINE(vn(q*vec3(240.,165.,80.)+9.),.006),n3=vn(q*vec3(16.,14.,10.)+4.);
- float v=n*.50+n2*.26+n3*.24,up=smoothstep(.38,.86,q.y);
- float th=mix(.555,.43,up)+.05*smoothstep(-.3,-.62,q.z)*(1.-up);
- float s=smoothstep(th-.07,th+.07,v),ed=.05*(vn(q*30.)-.5);
- s=max(s,smoothstep(.012,-.012,length((q-vec3(0.,.95,.33))/vec3(1.25,1.,1.25))-.145+ed));
- s=max(s,smoothstep(.02,-.02,length(q-vec3(0.,1.27,-.74))-.165+ed*1.2));
- s=max(s,smoothstep(.014,-.014,length((q.yz-vec2(.80,.13))/vec2(1.,1.15))-.105+ed)*step(.05,abs(q.x)));
- s*=1.-smoothstep(.56,.66,q.z)*smoothstep(.9,.98,q.y)*.75;
- vec3 br=mix(vec3(.040,.016,.010),vec3(.085,.035,.020),n3),wh=mix(vec3(.40,.35,.31),vec3(.70,.66,.61),smoothstep(.35,.7,n3*.6+.4*(1.-up)));
- float st=FINE(vn(q*vec3(430.,430.,55.)),.004);
- diffuseColor.rgb=mix(wh,br,s)*(.78+.44*st);H=st*.0010;RG=.85+.3*st;`;
-const liver = (muzzle) => `vec3 q=(p-HEAD)/HSC;float st=FINE(vn(q*vec3(620.,620.,90.)),.003),mz=${muzzle};
- vec3 c=mix(vec3(.036,.014,.009),vec3(.066,.026,.015),vn(q*20.));
- c=mix(c,vec3(.34,.25,.19),smoothstep(.62,.70,vn(q*vec3(150.,150.,95.)))*mz*.5);
- c=mix(c,vec3(.17,.075,.05),smoothstep(-.018,-.055,q.y)*mz*.7);
- diffuseColor.rgb=c*(.78+.44*st);H=st*.0007;RG=.8+.35*st;`;
 const EYE = `vec3 q=(p-HEAD)/HSC;float sd=sign(q.x);vec3 e=normalize(q-vec3(sd*.0535,.0215,-.0795));
  float r=acos(clamp(dot(e,normalize(vec3(sd*.42,.02,-1.))),-1.,1.))/1.05;
- vec3 ir=mix(vec3(.11,.045,.012),vec3(.27,.125,.03),vn(vec3(e.xy*22.,1.)));
- vec3 c=mix(vec3(.004),ir,smoothstep(.42,.48,r));c=mix(c,vec3(.015,.006,.004),smoothstep(.72,.84,r));
- diffuseColor.rgb=mix(c,vec3(.07,.035,.025),smoothstep(.98,1.06,r));`;
+ vec3 ir=mix(vec3(.050,.020,.006),vec3(.150,.064,.016),vn(vec3(e.xy*22.,1.)));
+ vec3 c=mix(vec3(.004),ir,smoothstep(.50,.57,r));c=mix(c,vec3(.015,.006,.004),smoothstep(.82,.95,r));
+ diffuseColor.rgb=mix(c,vec3(.030,.015,.011),smoothstep(1.,1.1,r));`;
 const WOOL = `float w=sin(p.x*480.+p.z*480.)*sin(p.y*480.),n=vn(p*14.)*.6+vn(p*31.)*.4,z=FINE(vn(p*260.),.005);w=(FINE(w*.5+.5,.008)-.5)*2.;H=w*.0005+z*.0011+n*.004;diffuseColor.rgb*=.55+.75*n+.25*z;`;
 const LEATHER = `float n=vn(p*30.)*.6+vn(p*70.)*.4,m=FINE(vn(p*190.),.006);H=n*.004+m*.0008;diffuseColor.rgb*=.45+.95*n;RG=.7+.6*n;`;
 
@@ -86,13 +68,14 @@ export function makeMaterials(assets, renderer) {
   const leafMaps = { map: tex.leaf, alphaTest: 0.5 };
   return {
     frame(camera, t) { sunView.copy(SUN).transformDirection(camera.matrixWorldInverse); time.value = t; },
-    coat: pbr('#fff', { rough: 0.56, glsl: COAT, rim: 0.55 }),
-    liver: pbr('#fff', { rough: 0.42, glsl: liver('smoothstep(-.14,-.26,q.z)'), rim: 0.8 }),
-    ear: pbr('#fff', { rough: 0.42, glsl: liver('0.'), rim: 1.3, through: 0.5, side: THREE.DoubleSide }),
-    nose: pbr('#4a2219', { rough: 0.25, reflect: 1, glsl: 'float c=vn(p*480.);H=c*.0004;diffuseColor.rgb*=.75+.4*c;' }),
+    // Noha's coat is grown and baked in Blender: tools/noha.py
+    coat: pbr('#fff', { rough: 0.58, maps: tex.noha, rim: 0.5 }),
+    liver: pbr('#fff', { rough: 0.44, maps: tex.noha, normal: 0.4, rim: 0.45 }),
+    ear: pbr('#fff', { rough: 0.48, maps: tex.noha, normal: 0.4, rim: 0.45, through: 0.5, side: THREE.DoubleSide }),
+    nose: pbr('#52261c', { rough: 0.25, reflect: 1, glsl: 'float c=vn(p*480.);H=c*.0004;diffuseColor.rgb*=.75+.4*c;' }),
     eye: pbr('#fff', { rough: 0.06, reflect: 1.3, glsl: EYE }),
     mouth: pbr('#3a1216', { rough: 0.5 }),
-    tongue: pbr('#d8606c', { rough: 0.3, glsl: 'H=vn(p*400.)*.0005;', through: 0.3 }),
+    tongue: pbr('#c4545c', { rough: 0.38, glsl: 'float k=vn(p*620.);H=k*.00012;diffuseColor.rgb*=(.86+.22*vn(p*45.))*(.94+.12*k);diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.55,.42,.45),diffuseColor.rgb,smoothstep(.10,.20,-(p.z-HEAD.z)/HSC));RG=.8+.5*k;', through: 0.22, rim: 0.25 }),
     strap: pbr('#15161a', { rough: 0.65, rim: 0.5 }),
     vest: pbr('#e8560a', { rough: 0.62, glsl: 'float w=(FINE(sin((p.y+p.z)*760.)*sin((p.y-p.z)*760.)*.5+.5,.005)-.5)*2.;H=w*.0004;diffuseColor.rgb*=.75+.4*vn(p*22.);', rim: 0.7 }),
     coatCloth: pbr('#4a5a34', { rough: 0.92, glsl: WOOL, rim: 0.7 }),

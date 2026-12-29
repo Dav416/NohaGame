@@ -6,7 +6,7 @@ const SIZE = { position: 3, normal: 3, color: 3, uv: 2, skinIndex: 4, skinWeight
 export async function loadAssets(renderer, onProgress = () => {}) {
   const base = new URL('../assets/', import.meta.url).href;
   let done = 0;
-  const total = 12;
+  const total = 14;
   const tick = (v) => { onProgress(++done / total); return v; };
   const get = async (file, kind) => {
     const r = await fetch(base + file);
@@ -27,9 +27,9 @@ export async function loadAssets(renderer, onProgress = () => {}) {
     ]);
     return { map, normalMap, ...(roughnessMap && { roughnessMap }) };
   };
-  const [manifest, bin, path, ground, bark, stone, leaf, sky] = await Promise.all([
+  const [manifest, bin, path, ground, bark, stone, noha, leaf, sky] = await Promise.all([
     get('models.json', 'json'), get('models.bin', 'arrayBuffer').then(tick),
-    surface('path', true), surface('ground'), surface('bark'), surface('stone'),
+    surface('path', true), surface('ground'), surface('bark'), surface('stone'), surface('noha'),
     texture('leaf', { repeat: false }), texture('sky', { repeat: false }),
   ]);
   sky.mapping = THREE.EquirectangularReflectionMapping;
@@ -45,7 +45,7 @@ export async function loadAssets(renderer, onProgress = () => {}) {
     }
     return (cache[name] = g);
   };
-  return { geometry, skeletons: manifest.skeletons, headAt: manifest.headAt, headScale: manifest.headScale, tex: { path, ground, bark, stone, leaf, sky } };
+  return { geometry, skeletons: manifest.skeletons, headAt: manifest.headAt, headScale: manifest.headScale, tex: { path, ground, bark, stone, noha, leaf, sky } };
 }
 
 /** Bones from the baked rest pose. All rest rotations are zero, so animation angles are absolute. */

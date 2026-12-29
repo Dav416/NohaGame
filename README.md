@@ -30,7 +30,7 @@ Si va lento y tu computadora tiene dos tarjetas gráficas, elige **Alto rendimie
 
 ## Cómo está hecho
 
-Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin paso de compilación. Los modelos y texturas se generan con código.
+Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin paso de compilación. Los modelos y texturas se generan con código, y el pelaje de Noha se hace en [Blender](https://www.blender.org).
 
 | Dentro de `prototipo/` | Qué contiene |
 |---|---|
@@ -39,11 +39,21 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `src/world.js`, `src/materials.js` | Paisaje, luz y superficies |
 | `src/stage.js` | Dibuja los personajes nítidos y adapta la resolución del paisaje |
 | `tools/bake.mjs` | Genera `assets/` (requiere `npm install`) |
+| `tools/noha.py` | Hace crecer el pelaje de Noha en Blender 4.5 y lo pasa al modelo liviano |
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
 
 ```bash
 npm test                     # pruebas de las reglas
 node tools/difficulty.mjs    # dificultad estimada por nivel
+```
+
+Para rehacer a Noha después de cambiar su forma o su pelaje, desde `prototipo/`:
+
+```bash
+npm install
+node tools/bake.mjs shapes
+blender -b --factory-startup --python tools/noha.py -- tools/work
+node tools/bake.mjs models
 ```
 
 Con el servidor abierto, `tests/live.html` juega la página real y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.
