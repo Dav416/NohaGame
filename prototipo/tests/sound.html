@@ -70,6 +70,16 @@ try {
   check('all of it with music does not break up', full.peak < 0.99, db(full.peak));
   const still2 = { phase: 0, t: 0, air: 1, gallop: 0 }, boots = await small(await hear({ speed: 14, steps: true, dog: { ...still2 } })), breeze = await small(await hear({ speed: 14, dog: { ...still2 } })), top2 = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
   check('a small speaker plays his boots over the wind', top2(boots) > top2(breeze) * 4, `${db(top2(boots))} over ${db(top2(breeze))}`);
+  // The balance while she runs: each sound on its own, so none hides the others
+  const alone = (state, change) => hear({ speed: 18, steps: true, gnome: { phase: 0, air: 1, low: 0, fallen: 0 }, ...state }, change), noWind = (s, i) => { if (!i) s.wind.disconnect(); }, dogs = (air) => ({ phase: 0, t: 0, air, gallop: 1 });
+  const parts = {
+    wind: await alone({ dog: dogs(1) }, (s) => { s.breathe = () => {}; }), breath: await alone({ dog: dogs(1) }, (s, _, i) => noWind(s, i)),
+    paws: await alone({ dog: dogs(0) }, (s, _, i) => { s.breathe = () => {}; noWind(s, i); }), music: await alone({ dog: dogs(1), music: true }, (s, _, i) => { s.breathe = () => {}; noWind(s, i); }),
+  };
+  const mean = Object.fromEntries(Object.entries(parts).map(([k, r]) => [k, power(r.mono, 0.5, 2)]));
+  check('running, the wind is heard over her breath', mean.wind > mean.breath * 1.4, `${db(mean.wind)} over ${db(mean.breath)}`);
+  check('running, her paws stand out over her breath', top2(parts.paws.mono) > top2(parts.breath.mono) * 3, `${db(top2(parts.paws.mono))} over ${db(top2(parts.breath.mono))}`);
+  check('the music is present, above the wind but below the paws', mean.music > mean.wind * 2 && top2(parts.music.mono) < top2(parts.paws.mono), `${db(mean.music)}, peak ${db(top2(parts.music.mono))}`);
   const mute = await hear({ speed: 24, steps: true }, (s) => { s.on = false; }); check('switched off nothing new plays', mute.peak < 0.001, db(mute.peak));
 } catch (e) { bad++; console.log('FAIL ' + e.stack); }
 

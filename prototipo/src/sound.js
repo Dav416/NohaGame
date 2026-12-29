@@ -17,6 +17,7 @@ export const breath = ({ gallop, tired }) => Math.max(0.45 * gallop, tired);
 const CHORDS = [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]], PICK = [null, null, 1, 2, null, 0, 1, null];
 const MELODY = '4..7.42.' + '4.2.0...' + '0..4.20.' + '2...7...' + '4..7.97.' + '4.7.4...' + '0.2.4.2.' + '2.......';
 const STEP = 60 / 88 / 2; // seconds
+const MUSIC = 1.6; // how loud the whole band is
 
 /** Notes that start at a half beat of the song. The melody plays for eight bars and rests for eight. */
 export function tune(step) {
@@ -61,7 +62,7 @@ export class Sound {
     const breeze = ctx.createBiquadFilter(), low = ctx.createGain(); breeze.type = 'lowpass'; breeze.frequency.value = 280; low.gain.value = 0.1;
     hiss.connect(breeze).connect(low).connect(this.wind);
     // The whistle: very narrow bands whose note wanders, each at its own uneven pace
-    this.whistles = [[1, 0.9, [0.23, 0.61, 1.37]], [1.52, 0.4, [0.31, 0.83, 1.71]]].map(([ratio, level, paces]) => {
+    this.whistles = [[1, 1.3, [0.23, 0.61, 1.37]], [1.52, 0.65, [0.31, 0.83, 1.71]]].map(([ratio, level, paces]) => {
       const first = ctx.createBiquadFilter(), second = ctx.createBiquadFilter(), g = ctx.createGain(); g.gain.value = level;
       for (const f of [first, second]) { f.type = 'bandpass'; f.Q.value = 16; f.frequency.value = 480 * ratio; }
       paces.forEach((pace, i) => { const o = ctx.createOscillator(), bend = ctx.createGain(); o.frequency.value = pace; bend.gain.value = [170, 110, 50][i]; o.connect(bend); for (const f of [first, second]) bend.connect(f.detune); o.start(); }); // cents
@@ -70,7 +71,7 @@ export class Sound {
     });
     hiss.start();
     const warm = ctx.createBiquadFilter(); warm.type = 'lowpass'; warm.frequency.value = 2200;
-    this.band = ctx.createGain(); this.band.gain.value = 1; this.band.connect(warm).connect(this.out);
+    this.band = ctx.createGain(); this.band.gain.value = MUSIC; this.band.connect(warm).connect(this.out);
   }
 
   /** Writes the notes that are about to play. The clock stops with the pause, so the song goes on where it was. */
@@ -85,7 +86,7 @@ export class Sound {
     for (const [ratio, much] of part === 'melody' ? [[1, 1], [2, 0.25], [3, 0.08]] : [[1, 1]]) { const o = ctx.createOscillator(), v = ctx.createGain(); o.type = type; o.frequency.value = hz * ratio; v.gain.value = much; o.connect(v).connect(g); o.start(t); o.stop(t + length); }
   }
   /** The music steps back for a moment, so what matters is heard. */
-  hush() { const t = this.ctx.currentTime; this.band.gain.cancelScheduledValues(t); this.band.gain.setTargetAtTime(0.3, t, 0.03); this.band.gain.setTargetAtTime(1, t + 0.6, 0.4); }
+  hush() { const t = this.ctx.currentTime; this.band.gain.cancelScheduledValues(t); this.band.gain.setTargetAtTime(0.3 * MUSIC, t, 0.03); this.band.gain.setTargetAtTime(MUSIC, t + 0.6, 0.4); }
 
   /** Stops everything at once: pause, another tab, or sound switched off. */
   pause(paused = this.paused) {
@@ -194,12 +195,12 @@ export class Sound {
       this.side = -this.side; const v = vary(), pan = 0.12 * this.side;
       this.puff({ level: (0.17 + 0.2 * run) * v, tone: 1050 * v, q: 0.9, length: 0.08, pan }); this.thud({ level: (0.12 + 0.12 * run) * v, from: 170 * v, to: 70, length: 0.07, pan });
     }
-    if (dog.air < 0.4) (dog.gallop > 0.5 ? GALLOP : WALK).forEach((mark, i) => { if (passed(paws, this.paws, mark)) this.puff({ level: (0.16 + 0.21 * run) * vary(), tone: 2300 * vary(), q: 1.3, length: 0.045, pan: i % 2 ? 0.2 : -0.2 }); });
+    if (dog.air < 0.4) (dog.gallop > 0.5 ? GALLOP : WALK).forEach((mark, i) => { if (passed(paws, this.paws, mark)) this.puff({ level: (0.25 + 0.33 * run) * vary(), tone: 2300 * vary(), q: 1.3, length: 0.045, pan: i % 2 ? 0.2 : -0.2 }); });
 
     // Tired she pants without a pause; running, dogs breathe once a stride
-    const resting = s.tired > 0.3; this.panting.gain.setTargetAtTime(resting ? 0.17 * s.tired : 0, now, 0.15);
+    const resting = s.tired > 0.3; this.panting.gain.setTargetAtTime(resting ? 0.12 * s.tired : 0, now, 0.15);
     if (resting || dog.gallop < 0.1) return;
-    if (passed(paws, this.paws, 0.45)) this.breathe(true, 0.34 * breath({ gallop: dog.gallop, tired: 0 }) * vary());
-    if (passed(paws, this.paws, 0.95)) this.breathe(false, 0.27 * breath({ gallop: dog.gallop, tired: 0 }) * vary());
+    if (passed(paws, this.paws, 0.45)) this.breathe(true, 0.1 * breath({ gallop: dog.gallop, tired: 0 }) * vary());
+    if (passed(paws, this.paws, 0.95)) this.breathe(false, 0.08 * breath({ gallop: dog.gallop, tired: 0 }) * vary());
   }
 }
