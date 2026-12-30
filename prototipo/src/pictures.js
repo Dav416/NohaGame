@@ -1,16 +1,12 @@
 import * as THREE from 'three';
 
 /**
- * What is always far away, drawn once while loading and shown as a picture during the run.
- * Both pictures keep the final colours, with light and shadows, so they match the models they stand for.
+ * What is always far away is a picture. The valley comes from Blender (tools/valley.py); the trees are drawn once while loading.
+ * Both keep the final colours, with light and shadows.
  */
 export const TURNS = 8; // directions a tree can face, one picture each
 const TILE = [256, 320]; // pixels of each tree
-const ARC = (160 * Math.PI) / 180, LOW = -0.42, HIGH = 0.33; // what the horizon covers: around, and up and down as height over distance
-const SLICES = 32;
-
-/** Whether the picture of the horizon fills the view. `yaw`: how far from straight ahead it looks. `half`: half its width. In radians. */
-export const covers = (yaw, half) => Math.abs(yaw) + half < ARC / 2 - 0.05;
+const ARC = Math.PI, LOW = -0.42, HIGH = 0.33; // what the valley covers: around, and up and down as height over distance. The same as in tools/valley.py
 
 /** Same colour output as the screen: see Stage. */
 function canvas(width, height, options) {
@@ -33,30 +29,13 @@ function paint(renderer, scene, subjects, target, [w, h], list) {
   for (const o of hidden) o.visible = true;
 }
 
-/** Valley and city seen from the path, in narrow slices so straight lines stay straight. `far`: the group that holds `meshes`. */
-export function bakeHorizon(renderer, scene, far, meshes) {
-  const wide = Math.min(4096, renderer.capabilities.maxTextureSize), high = wide / 4, w = wide / SLICES, half = Math.tan(ARC / SLICES / 2);
-  const target = canvas(wide, high), others = far.children.filter((o) => !meshes.includes(o) && o.visible), was = far.position.clone();
-  for (const o of others) o.visible = false;
-  far.position.set(0, 0, 0);
-  paint(renderer, scene, [far], target, [w, high], Array.from({ length: SLICES }, (_, i) => {
-    const camera = new THREE.Camera(); camera.position.set(0, 2.6, 5); camera.rotation.y = -((i + 0.5) / SLICES - 0.5) * ARC; camera.updateMatrixWorld();
-    camera.projectionMatrix.makePerspective(-half, half, HIGH, LOW, 1, 4000); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    return [camera, i * w, 0];
-  }));
-  for (const o of others) o.visible = true;
-  far.position.copy(was); return target.texture;
-}
-
-/** The sky, with the picture of the horizon in front of it when `far` is on. */
-export const SKY = `uniform sampler2D map,horizon;uniform bool far;varying vec3 d;
+/** The sky, with the valley in front of it. */
+export const SKY = `uniform sampler2D map,valley;varying vec3 d;
 void main(){
   vec3 n=normalize(d);vec4 h=vec4(0.);
-  if(far){
-    vec2 at=vec2(atan(n.x,-n.z)/${ARC.toFixed(5)}+.5,(n.y/length(n.xz)-(${LOW.toFixed(2)}))/${(HIGH - LOW).toFixed(2)});
-    if(at.y<1.)h=textureLod(horizon,clamp(at,.0005,.9995),0.);
-    if(h.a>.99){gl_FragColor=h;return;}
-  }
+  vec2 at=vec2(atan(n.x,-n.z)/${ARC.toFixed(5)}+.5,(n.y/length(n.xz)-(${LOW.toFixed(2)}))/${(HIGH - LOW).toFixed(2)});
+  if(at.y<1.&&abs(at.x-.5)<.5)h=textureLod(valley,vec2(at.x,max(at.y,.001)),0.);
+  if(h.a>.99){gl_FragColor=h;return;}
   gl_FragColor=vec4(textureLod(map,vec2(atan(n.z,n.x)*.15915494+.5,asin(clamp(n.y,-1.,1.))*.31830989+.5),0.).rgb,1.);
   #include <colorspace_fragment>
   gl_FragColor.rgb=h.rgb+gl_FragColor.rgb*(1.-h.a);

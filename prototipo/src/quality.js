@@ -6,6 +6,7 @@
  */
 export const PRESETS = {
   low: [
+    { scale: 0.85, detail: 1, sharp: 1, look: 'light' },
     { scale: 0.7, detail: 0, sharp: 1, look: 'light' },
     { scale: 0.55, detail: 0, sharp: 1, look: 'light' },
     { scale: 0.5, detail: 0, sharp: 0.9, look: 'light' },

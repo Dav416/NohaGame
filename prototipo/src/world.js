@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { LANES } from './rules.js';
 import { LOOP, SUN, Strip, bakeShade } from './park.js';
 import { toActors } from './stage.js';
-import { SKY, TURNS, TreePictures, bakeHorizon, covers } from './pictures.js';
+import { SKY, TURNS, TreePictures } from './pictures.js';
 import { FAR_SHARE, bladeEdges, evenOut, farPatch, fullUntil } from './grass.js';
 
 const HALF = 2.5; // half the width of the path
@@ -20,9 +20,8 @@ export class World {
     // Far away: always centred on the player
     this.far = new THREE.Group(); scene.add(this.far);
     this.far.add(this.sky(assets.tex.sky));
-    this.far.add(mesh(assets.geometry('valley'), mat.distant, false), mesh(assets.geometry('city'), mat.distant, false));
     for (const o of this.far.children) { o.receiveShadow = false; o.frustumCulled = false; }
-    this.valley = this.far.children.slice(1); this.far.add(this.glow());
+    this.far.add(this.glow());
     scene.fog = new THREE.FogExp2(new THREE.Color(0.80, 0.60, 0.46), 0.0085);
 
     // Ground, shifted in whole texture periods so it never appears to jump
@@ -58,7 +57,7 @@ export class World {
   sky(map) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 1, 3, -1, 1, -1, 3, 1], 3));
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: (this.view = { map: { value: map }, horizon: { value: null }, far: { value: false } }), depthWrite: false, toneMapped: false,
+      uniforms: { map: { value: map }, valley: { value: this.assets.tex.valley } }, depthWrite: false, toneMapped: false,
       vertexShader: 'varying vec3 d;void main(){vec4 p=inverse(projectionMatrix)*vec4(position.xy,1.,1.);d=(vec4(p.xyz/p.w,0.)*viewMatrix).xyz;gl_Position=vec4(position.xy,1.,1.);}',
       fragmentShader: SKY,
     }));
@@ -94,12 +93,11 @@ export class World {
     this.casters = [0, 1].flatMap((k) => [{ geometry: G('trunk' + k), matrices: trees[k], channel: 0 }, { geometry: G('leaves' + k), matrices: trees[k], channel: 1, map: assets.tex.leaf }]);
   }
 
-  /** Works out the shadows of the park and the pictures of what is far away. Once, while loading. */
+  /** Works out the shadows of the park and the pictures of its trees. Once, while loading. */
   bake(renderer) {
     const still = (mesh, channel) => ({ geometry: mesh.geometry, channel, matrices: Array.from({ length: mesh.count }, (_, i) => { const m = new THREE.Matrix4(); mesh.getMatrixAt(i, m); return m; }) });
     this.mat.park.value = bakeShade(renderer, [...this.casters, still(this.lamps[0], 0), still(this.curb, 2)]);
     this.pictures.bake(renderer, this.scene, [0, 1].map((k) => this.casters[k * 2].matrices[0]), (camera) => this.mat.frame(camera, 0));
-    this.view.horizon.value = bakeHorizon(renderer, this.scene, this.far, this.valley);
   }
 
   /** Lamps, fallen leaves, flowers and drifting leaves: near things passing by are what make speed visible. */
@@ -302,12 +300,6 @@ export class World {
     this.bounce.target.position.set(0, 1, z - 3); this.bounce.position.set(3, 4, z + 8);
     actors.forEach((a, i) => { const b = this.blobs[i]; b.position.set(a.x, 0.02, a.z); b.material.opacity = 0.6 * Math.max(0.15, 1 - a.y); });
     for (const p of this.puffs) { if (p.life <= 0) continue; p.life -= dt; if (p.life <= 0) { p.s.visible = false; continue; } const k = 1 - p.life / p.max; p.s.position.addScaledVector(p.v, dt); p.v.multiplyScalar(1 - 2 * dt); p.s.scale.setScalar(p.size * (0.5 + k * 1.8)); p.s.material.opacity = 0.42 * (1 - k); }
-  }
-
-  /** The picture of the valley replaces its model whenever it fills the view: always, except in the menu. */
-  look(camera) {
-    const ahead = camera.getWorldDirection((this._d ??= new THREE.Vector3())), half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
-    const flat = covers(Math.atan2(ahead.x, -ahead.z), half); this.view.far.value = flat; for (const m of this.valley) m.visible = !flat;
   }
 
   /** Plants and soil with every pixel lit on its own (rich), or the quick ones. */

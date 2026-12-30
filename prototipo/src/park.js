@@ -6,6 +6,9 @@ export const LOOP = 160;
 export const WIDE = 32; // metres of ground, across, that keep park shadows
 /** Follows the sun from a point down to the height of the path: everything on one ray of light ends at the same place. */
 export const FALL = `vec2(${(-SUN.x / SUN.y).toFixed(5)},${(-SUN.z / SUN.y).toFixed(5)})`;
+/** Light of the sky left at a point `g` of the ground, following the sun: a very blurred copy of the shade tells how much is covered around it. */
+export const SKY_LEFT = `float skyLeft(vec2 g){vec4 t=textureLod(park,vec2(g.x/${WIDE.toFixed(1)}+.5,-g.y/${LOOP.toFixed(1)}),5.);
+  return mix(.45+.55*t.g*mix(t.b,1.,.4),1.,smoothstep(${(WIDE / 2 - 5).toFixed(1)},${(WIDE / 2).toFixed(1)},abs(g.x)));}`;
 const wrap = THREE.MathUtils.euclideanModulo;
 
 /** Things repeated along the park, cut in stretches of `size` metres. Each stretch has a near and a far version. */
@@ -81,8 +84,9 @@ export function shade(s, park, from, live) {
     .replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>\n#ifdef USE_SHADOWMAP\nvPark=worldPosition.xz+${FALL}*worldPosition.y;\n#endif`);
   const lights = THREE.ShaderChunk.lights_fragment_begin.replace(/getShadow\( directionalShadowMap\[ i \].*?vDirectionalShadowCoord\[ i \] \)/,
     live ? 'liveShade(directionalShadowMap[ i ],directionalLightShadow,vDirectionalShadowCoord[ i ].xyz,parkShade())' : 'parkShade()');
-  s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', lights).replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
+  s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', lights + (from === 'rgb' ? '\n#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0\nirradiance*=skyLeft(vPark);\n#endif' : '')).replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
     uniform sampler2D park;uniform bool moving;varying vec2 vPark;
+    ${SKY_LEFT}
     float parkShade(){
       vec4 t=texture2D(park,vec2(vPark.x/${WIDE.toFixed(1)}+.5,-vPark.y/${LOOP.toFixed(1)}));
       return mix(${[...from].map((c) => 't.' + c).join('*')},1.,smoothstep(${(WIDE / 2 - 2).toFixed(1)},${(WIDE / 2).toFixed(1)},abs(vPark.x)));

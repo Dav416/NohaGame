@@ -125,6 +125,5 @@ export function makeMaterials(assets, renderer) {
     glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.1, 1.0) }),
     petals: pbr('#fff', { matte: true, side: THREE.DoubleSide, colors: true, through: 0.9, vertex: sway }),
     drift: pbr('#fff', { matte: true, side: THREE.DoubleSide, maps: leafMaps, through: 1.4, under: 'rgb' }),
-    distant: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }),
   };
 }

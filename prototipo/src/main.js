@@ -256,7 +256,7 @@ function tick(dt) {
   if (speed > 5 && (stepSide += dt * speed) > 2.6) { stepSide = 0; world.puff(dogX, 0.05, -dist - lead + 0.4, 0.26); if (game.y === 0) world.puff(game.x, 0.05, -dist, 0.24); }
   shake = Math.max(0, shake - dt * 2.4);
   view(dt, dist, speed);
-  mat.frame(camera, clock); world.look(camera);
+  mat.frame(camera, clock);
   if (mode !== 'menu') {
     const k = record ? Math.min(1, game.dist / record) : 0;
     // Moving layers is free; repainting them is not
@@ -345,7 +345,7 @@ async function coin() {
       const at = +query.get('at'); if (at > 0) { start(); if (query.has('dist')) game.dist = +query.get('dist'); }
       for (let t = 0; t < Math.max(at, 0.5); t += 1 / 60) { tick(1 / 60); if (mode === 'end') mode = 'play'; }
       if (query.has('tear')) { handsOff = true; game.rows.length = 0; game.lane = 1; game.x = 0; game.y = 0; game.yank = { dir: 1, t: 0, limit: 0.5, row: {} }; for (let t = 0; t < 0.5; t += 1 / 60) tick(1 / 60); for (let t = 0; t < +query.get('tear'); t += 1 / 60) tick(1 / 60); }
-      if (query.has('cam')) { const c = query.get('cam').split(',').map(Number), d = noha.group.position; camera.position.set(d.x + c[0], c[1], d.z + c[2]); camera.lookAt(d.x + (c[3] || 0), c[4] ?? 0.8, d.z + (c[5] || 0)); camera.fov = c[6] || 40; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); mat.frame(camera, clock); world.look(camera); }
+      if (query.has('cam')) { const c = query.get('cam').split(',').map(Number), d = noha.group.position; camera.position.set(d.x + c[0], c[1], d.z + c[2]); camera.lookAt(d.x + (c[3] || 0), c[4] ?? 0.8, d.z + (c[5] || 0)); camera.fov = c[6] || 40; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); mat.frame(camera, clock); }
       if (!query.has('ui')) { $('panel').hidden = true; } $('fps').textContent = '';
       (function hold() { stage.render(camera); requestAnimationFrame(hold); })();
       console.log(`READY hp ${game.hp} phase ${game.phase} dist ${game.dist.toFixed(1)} calls ${stage.calls} tri ${stage.triangles}`); return;
@@ -354,5 +354,6 @@ async function coin() {
     for (const e of TOUCHES) addEventListener(e, wake); wake();
     if (demo) start();
     requestAnimationFrame((t) => { last = t; frame(t); });
+    navigator.serviceWorker?.register('sw.js').catch(() => {}); // only where it is allowed: https or localhost
   } catch (e) { console.error(e); $('text').textContent = location.protocol === 'file:' ? 'Abre el juego desde http://localhost, no con doble clic.' : `No se pudo cargar: ${e.message}`; }
 })();

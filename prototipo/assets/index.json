@@ -1,0 +1,22 @@
+{
+ "bark_color.webp": "33a6fe340e",
+ "bark_normal.webp": "18cdb870ce",
+ "gnome.bin": "a4fca3892e",
+ "gnome.json": "675bf33544",
+ "ground_color.webp": "8cfcfe093c",
+ "ground_normal.webp": "4c72658510",
+ "leaf.webp": "bf3d7459ca",
+ "noha.bin": "7d674e7651",
+ "noha.json": "a18c642f4a",
+ "noha_color.webp": "352c6a1f4a",
+ "noha_normal.webp": "b3c68a8e45",
+ "park.bin": "fa76b73b52",
+ "park.json": "46aa20a502",
+ "path_color.webp": "d0e442bc50",
+ "path_normal.webp": "251cd8dfd6",
+ "path_rough.webp": "ae194bd22d",
+ "sky.webp": "5c1a6badb8",
+ "stone_color.webp": "438f77862d",
+ "stone_normal.webp": "7b193e7a2a",
+ "valley.webp": "ce44dbb0e9"
+}

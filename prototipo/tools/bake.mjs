@@ -3,6 +3,7 @@
 //   node tools/bake.mjs textures     landscape textures
 //   node tools/bake.mjs shapes       1. Noha's light meshes, to tools/work/
 //   blender -b --factory-startup --python tools/noha.py -- tools/work    2. her coat (Blender 4.5)
+//   blender -b --factory-startup --python tools/valley.py    the valley and its city, to assets/valley.webp
 //   node tools/bake.mjs models       3. packs every model and Noha's textures into assets/
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,6 +12,7 @@ import * as THREE from 'three';
 import sharp from 'sharp';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { addLightModels } from './lod.mjs';
+import { pack } from './pack.mjs';
 
 const OUT = process.env.OUT || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
 const WHAT = process.argv[2];
@@ -349,21 +351,6 @@ function bakeModels() {
       g.index.push(b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4); }
     parts.grass = g; }
 
-  // ======== VALLEY, light and haze painted into the vertices (always far away)
-  { const N = 220, M = 74, SUN = V(-0.42, 0.36, -0.83).normalize(), haze = [0.62, 0.47, 0.40];
-    const hgt = (x, z) => { const d = Math.hypot(x, z); let rd = 0, a = 1, f = 0.0016; for (let i = 0; i < 6; i++) { rd += a * (1 - Math.abs(vn(x * f + 31, z * f + 17, i) * 2 - 1)); f *= 2.05; a *= 0.48; } const w = clamp((d - 620) / 900); return -95 + rd * rd * 78 * w * w * (3 - 2 * w) + 18 * vn(x * 0.01 + 90, z * 0.01 + 90, 4) * (1 - w); };
-    const g = { position: [], normal: [], index: [] };
-    for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const a = Math.PI * (0.98 + (i / N) * 1.04), d = 90 * (2900 / 90) ** (j / M), x = Math.cos(a) * d, z = Math.sin(a) * d; g.position.push(x, hgt(x, z), z); if (i < N && j < M) { const k = j * (N + 1) + i; g.index.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1); } }
-    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(g.position, 3)); bg.setIndex(g.index); bg.computeVertexNormals(); g.normal = [...bg.attributes.normal.array];
-    const lit = (x, y, z, n, c) => { const d = Math.hypot(x, z), l = 0.35 + 1.7 * Math.max(0, n.dot(SUN)), f = 1 - Math.exp(-((d * 0.00040) ** 1.2)); return mix3(c.map((v) => v * l), haze, f); };
-    g.color = []; const n = V();
-    for (let i = 0; i < g.position.length; i += 3) { n.set(g.normal[i], g.normal[i + 1], g.normal[i + 2]); if (n.y < 0) n.negate(); const [x, y, z] = g.position.slice(i, i + 3); g.color.push(...lit(x, y, z, n, mix3([0.045, 0.075, 0.025], [0.14, 0.13, 0.055], ss(0.35, 0.6, fb(x * 0.012 + 90, z * 0.012 + 90, 0, 4))))); }
-    parts.valley = { position: g.position, color: g.color, index: g.index };
-    const c = { position: [], color: [], index: [] }, cols = [[0.55, 0.35, 0.24], [0.45, 0.17, 0.10], [0.68, 0.58, 0.47], [0.36, 0.25, 0.20]];
-    for (let i = 0; i < 2600; i++) { const a = RR(Math.PI * 1.05, Math.PI * 1.9), d = RR(260, 850), x = Math.cos(a) * d, z = Math.sin(a) * d, tall = vn(x * 0.012 + 90, z * 0.012 + 90, 9) > 0.62 && R() > 0.5, h = tall ? RR(24, 62) : RR(5, 13), w = RR(5, 11), y = hgt(x, z) - 2, k = cols[i % 4].map((v) => v * RR(0.7, 1.15));
-      for (const [nn, u, v] of [[V(1, 0, 0), V(0, 0, 1), V(0, 1, 0)], [V(-1, 0, 0), V(0, 0, 1), V(0, 1, 0)], [V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)], [V(0, 1, 0), V(1, 0, 0), V(0, 0, 1)]]) { const b = c.position.length / 3, col = lit(x, y, z, nn, k); for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const o = V(x, y + h / 2, z).addScaledVector(nn, nn.y ? h / 2 : w / 2).addScaledVector(u, (p * w) / 2).addScaledVector(v, (q * (v.y ? h : w)) / 2); c.position.push(o.x, o.y, o.z); c.color.push(...col); } c.index.push(b, b + 1, b + 2, b, b + 2, b + 3); } }
-    parts.city = c; }
-
   for (const [name, triangles] of Object.entries(BUDGET)) if (!combed[name]) simplify(parts[name], triangles);
   const manifest = { skeletons, headAt: hd, headScale: HS, parts: {} }, chunks = []; let off = 0, tris = 0;
   const T = { index: Uint32Array, skinIndex: Uint8Array, skinWeight: Float32Array };
@@ -417,5 +404,5 @@ async function bakeTextures() {
     jobs.push(sharp(b, { raw: { width: w, height: h, channels: 3 } }).webp({ quality: 96 }).toFile(path.join(OUT, 'sky.webp'))); }
   await Promise.all(jobs); console.log('textures: done');
 }
-if (WHAT === 'textures') await bakeTextures(); else { bakeModels(); if (WHAT !== 'shapes') await addLightModels(); }
+if (WHAT === 'textures') await bakeTextures(); else { bakeModels(); if (WHAT !== 'shapes') { await addLightModels(); pack(); } }
 if (WHAT === 'models') await Promise.all([['color', 86], ['normal', 84]].map(([tag, quality]) => sharp(path.join(WORK, `noha_${tag}.png`)).removeAlpha().webp({ quality }).toFile(path.join(OUT, `noha_${tag}.webp`))));

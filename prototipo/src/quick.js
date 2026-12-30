@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FALL, LOOP, SUN, WIDE } from './park.js';
+import { FALL, LOOP, SKY_LEFT, SUN, WIDE } from './park.js';
 import { TURF } from './grass.js';
 
 /**
@@ -16,6 +16,7 @@ vec3 skylight(vec3 n){return vec3(1.,.86,.70)*1.15*max(dot(n,TO_BOUNCE),0.)+mix(
 vec3 screen(vec3 c){c=ACESFilmicToneMapping(c);return mix(pow(c,vec3(.41666))*1.055-.055,c*12.92,vec3(lessThanEqual(c,vec3(.0031308))));}
 `;
 const SHADE = `uniform sampler2D park;
+${SKY_LEFT}
 float parkShade(vec3 at){vec2 g=at.xz+${FALL}*at.y;vec4 t=textureLod(park,vec2(g.x/${WIDE.toFixed(1)}+.5,-g.y/${LOOP.toFixed(1)}),1.);
   return mix(t.r*t.g*t.b,1.,smoothstep(${(WIDE / 2 - 2).toFixed(1)},${(WIDE / 2).toFixed(1)},abs(g.x)));}`;
 const REF = 0.36; // the middle tone of the leaf picture: colours are exact there, and very close elsewhere
@@ -46,10 +47,10 @@ export function quickPlant({ through, map, shaded, vertex = '', attributes = '',
         vec3 transformed=position;${vertex}
         vec4 at=place*vec4(transformed,1.),mvPosition=viewMatrix*at;gl_Position=projectionMatrix*mvPosition;
         mat3 m=mat3(place);vec3 n=normalize(m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
-        float lit=${shaded ? 'parkShade(at.xyz)' : '1.'},back=pow(max(dot(normalize(cameraPosition-at.xyz),-TO_SUN),0.),3.);
+        float lit=${shaded ? 'parkShade(at.xyz)' : '1.'},open=${shaded ? `skyLeft(at.xz+${FALL}*at.y)` : '1.'},back=pow(max(dot(normalize(cameraPosition-at.xyz),-TO_SUN),0.),3.);
         vec3 across=vec3(1.25,1.,.45)*${(through * 0.8).toFixed(3)}*(.25+back),tone=vColor${map ? `*${REF}` : ''};
-        vFront=screen(tone*((sunlight(n)*lit+skylight(n))*RECIPROCAL_PI+across))${map ? `/${Math.sqrt(REF).toFixed(4)}` : ''};
-        vBack=screen(tone*((sunlight(-n)*lit+skylight(-n))*RECIPROCAL_PI+across))${map ? `/${Math.sqrt(REF).toFixed(4)}` : ''};
+        vFront=screen(tone*((sunlight(n)*lit+skylight(n)*open)*RECIPROCAL_PI+across))${map ? `/${Math.sqrt(REF).toFixed(4)}` : ''};
+        vBack=screen(tone*((sunlight(-n)*lit+skylight(-n)*open)*RECIPROCAL_PI+across))${map ? `/${Math.sqrt(REF).toFixed(4)}` : ''};
         vAt=uv;
         #include <fog_vertex>
       }`,
@@ -83,7 +84,7 @@ export function quickSoil({ map, park }) {
       ${LIGHT}${SHADE}
       void main(){
         vec4 diffuseColor=texture2D(map,vMapUv);{${TURF}}
-        gl_FragColor=vec4(screen(diffuseColor.rgb*(vSun*parkShade(vPlace)+vSky)),1.);
+        gl_FragColor=vec4(screen(diffuseColor.rgb*(vSun*parkShade(vPlace)+vSky*skyLeft(vPlace.xz+${FALL}*vPlace.y))),1.);
         #include <fog_fragment>
       }`,
   });
