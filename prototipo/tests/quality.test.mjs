@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESETS, Quality, choose, recommend } from '../src/quality.js';
+import { PRESETS, Quality, choose, drawingTime, recommend } from '../src/quality.js';
 
 const STEPS = 8;
 /** Plays some seconds in which every frame takes `ms`, and returns the changes asked for. */
@@ -23,6 +23,22 @@ test('the first time it recommends the best level that the device can keep', asy
   assert.equal(await recommend(at({ low: 1, medium: 2, high: 30 }), 10), 'medium');
   assert.equal(await recommend(at({ low: 1, medium: 20, high: 30 }), 10), 'low');
   assert.equal(await recommend(at({ low: 50, medium: 60, high: 70 }), 10), 'low');
+});
+
+test('medium is recommended up to its own limit, a bit over the one that high has to meet', async () => {
+  const at = (medium, high) => async (step) => (PRESETS.high.includes(step) ? high : medium);
+  assert.equal(await recommend(at(15, 40), 14, 16.7), 'medium');
+  assert.equal(await recommend(at(17, 40), 14, 16.7), 'low');
+  assert.equal(await recommend(at(12, 15), 14, 16.7), 'medium');
+});
+
+test('what waiting for the graphics chip takes is not counted as drawing', async () => {
+  for (const waiting of [0, 5, 40]) for (const ms of [2, 9, 14, 40]) {
+    let now = 0, batch = 0; const pause = () => (++batch === 2 ? 300 : 0); // the device stops for a moment once
+    const got = await drawingTime(() => { now += ms; }, () => { now += waiting + pause(); }, 150, () => now);
+    assert.ok(Math.abs(got - ms) < 0.01, `${ms} ms, waiting ${waiting}: ${got}`);
+    assert.ok(now <= 300 + Math.max(150, 0) + 3 * (8 * ms + 2 * waiting), `took ${now} ms`);
+  }
 });
 
 test('inside a level every step costs less than the one before', () => {

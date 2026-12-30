@@ -3,13 +3,28 @@ import { SUN } from './park.js';
 
 /** Layer 0: scenery, drawn at a resolution that adapts. Layer 1: whatever the player looks at, always drawn at full resolution. */
 export const ACTORS = 1;
+/** Layer 2: seen only by the sun. Simple bodies that cast the shadows of the characters. */
+const CASTERS = 2;
 export const toActors = (object) => { object.traverse((o) => o.layers.set(ACTORS)); return object; };
 
-/** Gives a character a light version of every part, and returns the switch between both. Eyes and nose keep their shine: they are tiny. */
-export function twoVersions(group, assets, mat) {
+/**
+ * Gives a character simpler versions of every part, and returns the switch between them:
+ * 'full', to be seen up close; 'run', fewer triangles and the same materials; 'matte', materials without reflections; 'light', plain ones. Eyes and nose keep their shine: they are tiny.
+ * Its shadow always comes from the simple parts, so it is not drawn whole twice.
+ */
+export function versionsOf(group, assets, mat) {
   const parts = [];
-  group.traverse((o) => { if (o.isSkinnedMesh) parts.push([o, o.geometry, o.material, assets.geometry(o.geometry.name + 'Low'), o.material === mat.eye || o.material === mat.nose ? o.material : mat.light(o.material)]); });
-  return (light) => { for (const [o, g, m, g2, m2] of parts) { o.geometry = light ? g2 : g; o.material = light ? m2 : m; } };
+  group.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const { material: m } = o, shiny = m === mat.eye || m === mat.nose;
+    parts.push([o, o.geometry, assets.geometry(o.geometry.name + 'Low'), { full: m, run: m, matte: shiny ? m : mat.matte(m), light: shiny ? m : mat.light(m) }]);
+  });
+  for (const [o, , simple, { full: material }] of parts) {
+    if (!o.castShadow) continue;
+    const m = new THREE.SkinnedMesh(simple, material); m.bind(o.skeleton, o.bindMatrix); m.castShadow = true; m.frustumCulled = false; m.layers.set(CASTERS);
+    o.castShadow = false; o.parent.add(m);
+  }
+  return (version) => { for (const [o, whole, simple, looks] of parts) { o.geometry = version === 'full' ? whole : simple; o.material = looks[version]; } };
 }
 
 /**
@@ -24,7 +39,7 @@ export class Stage {
     // Shadows are drawn after three.js has chosen what is visible: from here on the actors count too,
     // so they cast shadows on the scenery without being drawn in the scenery pass.
     const shadow = sun.shadow, update = shadow.updateMatrices;
-    shadow.updateMatrices = (light) => { this.camera.layers.enable(ACTORS); update.call(shadow, light); };
+    shadow.updateMatrices = (light) => { this.camera.layers.enable(ACTORS); this.camera.layers.enable(CASTERS); update.call(shadow, light); };
 
     this.target = new THREE.WebGLRenderTarget(4, 4, { colorSpace: THREE.SRGBColorSpace });
     // Same colour output as the screen, so materials shared by both passes need one shader, not two.

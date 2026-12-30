@@ -1,51 +1,66 @@
 import * as THREE from 'three';
 
-const TYPES = { Float32Array, Uint16Array, Uint32Array, Uint8Array };
+const TYPES = { Float32Array, Uint16Array, Uint32Array, Uint8Array, Int8Array };
 const SIZE = { position: 3, normal: 3, color: 3, uv: 2, skinIndex: 4, skinWeight: 4 };
 
-export async function loadAssets(renderer, onProgress = () => {}) {
+/** The same picture at half its size, already turned the way the card wants it. Older browsers keep the whole one. */
+async function halve(t) {
+  try {
+    const { width, height } = t.image, image = await createImageBitmap(t.image, { resizeWidth: width / 2, resizeHeight: height / 2, resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    t.image = image; t.flipY = false;
+  } catch { /* as it was */ }
+}
+
+/** `packs`: the landscape and the characters to load. `modest`: relief at half its size, for devices with little memory to spare. */
+export async function loadAssets(renderer, onProgress = () => {}, modest = false, packs = ['park', 'noha', 'gnome']) {
   const base = new URL('../assets/', import.meta.url).href;
+  const marks = await fetch(base + 'index.json').then((r) => r.json()), at = (file) => `${base + file}?v=${marks[file]}`; // see sw.js
   let done = 0;
-  const total = 14;
+  const total = 14 + packs.length;
   const tick = (v) => { onProgress(++done / total); return v; };
   const get = async (file, kind) => {
-    const r = await fetch(base + file);
+    const r = await fetch(at(file));
     if (!r.ok) throw new Error(`${file}: ${r.status}`);
     return r[kind]();
   };
   const loader = new THREE.TextureLoader();
-  const texture = async (file, { color = true, repeat = true } = {}) => {
-    const t = await loader.loadAsync(`${base + file}.webp`);
+  const texture = async (file, { color = true, repeat = true, relief = false } = {}) => {
+    const t = await loader.loadAsync(at(`${file}.webp`)); if (relief && modest) await halve(t);
     if (color) t.colorSpace = THREE.SRGBColorSpace;
     if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    t.anisotropy = color ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 1; // relief far away is not seen, and this is costly
     return tick(t);
   };
   const surface = async (name, rough) => {
     const [map, normalMap, roughnessMap] = await Promise.all([
-      texture(`${name}_color`), texture(`${name}_normal`, { color: false }), rough ? texture(`${name}_rough`, { color: false }) : null,
+      texture(`${name}_color`), texture(`${name}_normal`, { color: false, relief: true }), rough ? texture(`${name}_rough`, { color: false, relief: true }) : null,
     ]);
     return { map, normalMap, ...(roughnessMap && { roughnessMap }) };
   };
-  const [manifest, bin, path, ground, bark, stone, noha, leaf, sky] = await Promise.all([
-    get('models.json', 'json'), get('models.bin', 'arrayBuffer').then(tick),
+  const [models, path, ground, bark, stone, noha, leaf, sky, valley] = await Promise.all([
+    Promise.all(packs.map(async (p) => { const [index, bin] = await Promise.all([get(p + '.json', 'json'), get(p + '.bin', 'arrayBuffer')]); return tick({ ...index, bin }); })),
     surface('path', true), surface('ground'), surface('bark'), surface('stone'), surface('noha'),
-    texture('leaf', { repeat: false }), texture('sky', { repeat: false }),
+    texture('leaf', { repeat: false }), texture('sky', { repeat: false }), texture('valley', { color: false, repeat: false }),
   ]);
   sky.mapping = THREE.EquirectangularReflectionMapping;
+  Object.assign(valley, { generateMipmaps: false, minFilter: THREE.LinearFilter, premultiplyAlpha: true, anisotropy: 1 });
 
-  const cache = {};
+  const cache = {}, parts = {}, skeletons = {};
+  for (const m of models) { for (const n in m.parts) parts[n] = [m.parts[n], m.bin]; Object.assign(skeletons, m.skeletons); }
+  const { headAt, headScale } = models.find((m) => m.headAt);
   const geometry = (name) => {
     if (cache[name]) return cache[name];
-    const g = new THREE.BufferGeometry(); g.name = name;
-    for (const [key, [type, offset, length]] of Object.entries(manifest.parts[name])) {
+    const g = new THREE.BufferGeometry(), [part, bin] = parts[name]; g.name = name;
+    for (const [key, [type, offset, length]] of Object.entries(part)) {
       const data = new TYPES[type](bin, offset, length);
       if (key === 'index') g.setIndex(new THREE.BufferAttribute(data, 1));
-      else g.setAttribute(key, new THREE.BufferAttribute(data, SIZE[key]));
+      else { // small whole numbers stand for fractions: see tools/pack.mjs
+        const whole = key !== 'skinIndex' && type !== 'Float32Array'; g.setAttribute(key, new THREE.BufferAttribute(data, type === 'Int8Array' ? 4 : SIZE[key], whole));
+      }
     }
     return (cache[name] = g);
   };
-  return { geometry, skeletons: manifest.skeletons, headAt: manifest.headAt, headScale: manifest.headScale, tex: { path, ground, bark, stone, noha, leaf, sky } };
+  return { geometry, skeletons, headAt, headScale, tex: { path, ground, bark, stone, noha, leaf, sky, valley } };
 }
 
 /** Bones from the baked rest pose. All rest rotations are zero, so animation angles are absolute. */

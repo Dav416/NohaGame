@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noha: tirones y elección de calidad</title>
+<!-- For a real device: why the game picks a level, and what happens in every frame that arrives late. First the game chooses its level by itself
+     and its measures are kept, next to other ways of timing the same picture. Then it plays itself in medium, and each late frame is written down
+     with what the game was doing: new obstacles, shaders, memory, changes of resolution. Nothing in the game is changed.
+     Results stay on the screen; on a local server they are also asked for as ?result=, in numbered pieces, which leaves them in its log.
+     ?auto starts alone. ?seconds=90 of play (default). ?tries=3 choices (default). -->
+<style>
+body{margin:0;background:#1c1512;color:#fff6e6;font:16px/1.45 system-ui,sans-serif}iframe{position:fixed;inset:0;border:0;width:100vw;height:100vh}
+#out{padding:20px}h1{font-size:25px;margin:0 0 8px}h2{font-size:18px;margin:20px 0 4px}p{margin:6px 0}button{font:inherit;margin-top:10px;padding:12px 22px;border:0;border-radius:99px;background:#f0701c;color:#fff}
+#now{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2;padding:4px 14px;border-radius:99px;background:#000b;white-space:nowrap}
+</style>
+<div id="out"><h1>Tirones y elección de calidad</h1><p id="text">El juego corre solo y anota cada tirón. Dura unos tres minutos. No toques la pantalla ni cambies de aplicación.</p><div id="table"></div><button id="go">Empezar</button></div>
+<div id="now" hidden></div>
+<script type="module">
+import { freshGame } from './fresh.js';
+const $ = (id) => document.getElementById(id), query = new URLSearchParams(location.search), seconds = +query.get('seconds') || 90, tries = +query.get('tries') || 3;
+const SAVED = 'noha-quality', LATE = 28, KEPT = 60, PIECE = 5000; // ms of a late frame; late frames kept; characters of each piece sent
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), median = (list) => list.toSorted((a, b) => a - b)[list.length >> 1] ?? 0, one = (v) => Math.round(v * 10) / 10;
+const say = (text) => { $('now').textContent = text; }, id = Date.now().toString(36);
+let hidden = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hidden++; });
+
+/** Leaves a result in the log of a local server. */
+async function send(name, data) {
+  const text = JSON.stringify(data); console.log(`DATA ${name} ${text}`); if (location.protocol !== 'http:') return;
+  const pieces = encodeURIComponent(text).match(new RegExp(`.{1,${PIECE}}`, 'g'));
+  for (let i = 0; i < pieces.length; i++) await fetch(`${location.pathname}?result=${id}.${name}.${i + 1}.${pieces.length}.${pieces[i]}`, { method: 'HEAD', cache: 'no-store' }).catch(() => {});
+}
+
+async function open(address, ready) {
+  const f = document.createElement('iframe'), lines = []; f.src = `../index.html?${address}`; document.body.append(f);
+  let heard = null;
+  for (const from = performance.now(); performance.now() - from < 90000;) {
+    const win = f.contentWindow;
+    if (win && win.console.log !== heard) { // the page has another console once it starts to load
+      const { console } = win, { log } = console; heard = console.log = (...a) => { lines.push(a.join(' ')); log.apply(console, a); };
+    }
+    if (win?.noha && ready(win.noha)) return { f, win, n: win.noha, lines };
+    await wait(win?.noha ? 20 : 4);
+  }
+  f.remove(); throw new Error('El juego no abrió');
+}
+
+/** What the game measures to choose its level, as on a first visit. */
+async function choice() {
+  localStorage.removeItem(SAVED);
+  const { f, n, lines } = await open('log&seed=3', (g) => g.mode === 'menu');
+  const r = { level: f.contentDocument.querySelector('#quality input:checked')?.value, scale: n.stage.scale, costs: lines.filter((l) => l.startsWith('COST')).map((l) => l.slice(5)) };
+  f.remove(); await wait(500); return r;
+}
+
+/** The last step of medium timed in several ways: batches with one wait at the end, and the pace of the frames without waiting. */
+async function ways() {
+  const { f, win, n } = await open('quality=medium&fixed=0.6&seed=3&demo&mode=competitive', (g) => g.mode === 'play');
+  const { stage, world, renderer } = n, gl = renderer.getContext(), pixel = new Uint8Array(4), next = () => new Promise(win.requestAnimationFrame); world.quality(1);
+  let times = 1; const draw = stage.render, own = n.camera, out = {};
+  await wait(4000); f.contentDocument.getElementById('pause').click(); f.contentDocument.getElementById('panel').hidden = true; await wait(500); // the same picture as parts.html
+  const batch = (count) => { const from = performance.now(); for (let i = 0; i < count; i++) draw.call(stage, own); const asked = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); return [asked - from, performance.now() - from]; };
+  for (const count of [2, 6, 12]) { const list = []; for (let i = 0; i < 6; i++) { await next(); list.push(batch(count)); } out[`batch${count}`] = { asked: one(Math.min(...list.map((l) => l[0]))), best: one(Math.min(...list.map((l) => l[1]))), usual: one(median(list.map((l) => l[1]))) }; }
+  out.asTheGame = one((out.batch6.best - out.batch2.best) / 4); out.larger = one((out.batch12.best - out.batch6.best) / 6);
+  stage.render = (camera, shadows) => { for (let i = 0; i < times; i++) draw.call(stage, camera, shadows); };
+  for (times of [1, 3, 4]) { for (let i = 0; i < 8; i++) await next(); const from = await next(); let last = from, count = 0; while (last - from < 1500) { last = await next(); count++; } out[`pace${times}`] = one((last - from) / count / times); }
+  f.remove(); await wait(500); return out;
+}
+
+async function play() {
+  const { f, win, n } = await open('quality=medium&demo&seed=3&mode=competitive&log', (g) => g.mode === 'play');
+  const { stage, world, renderer } = n, frames = [], notes = []; let now = null;
+  /** Adds up what a function of the game takes in each frame, and lets `tell` write something down. */
+  const watch = (object, name, key, tell) => { const real = object[name]; object[name] = function (...a) { const t = performance.now(), out = real.apply(this, a); if (now) { now[key] = (now[key] || 0) + performance.now() - t; if (tell) now.did.push(tell(...a)); } return out; }; };
+  watch(stage, 'render', 'draw'); watch(world, 'update', 'world'); watch(world, 'makeRow', 'row', (r) => 'row ' + r.look);
+  watch(world, 'quality', 'step', (level) => 'detail ' + level); watch(stage, 'setScale', 'scale', (s) => 'scale ' + s);
+  const state = () => ({ shaders: renderer.info.programs.length, textures: renderer.info.memory.textures, shapes: renderer.info.memory.geometries, heap: win.performance.memory?.usedJSHeapSize ?? 0 });
+  let was = state(), last = 0; const real = win.requestAnimationFrame;
+  win.requestAnimationFrame = (go) => real.call(win, (at) => {
+    now = { gap: last ? at - last : 0, did: [] }; last = at; const t = win.performance.now(); go(at); now.busy = win.performance.now() - t; now.late = t - at; // late: the frame was due, and the page was still busy
+    const is = state();
+    for (const k of ['shaders', 'textures', 'shapes']) if (is[k] !== was[k]) now.did.push(`${k} ${is[k] - was[k] > 0 ? '+' : ''}${is[k] - was[k]}`);
+    if (was.heap - is.heap > 1e6) now.did.push(`freed ${one((was.heap - is.heap) / 1e6)} MB`);
+    was = is; Object.assign(now, { dist: n.game.dist, speed: n.game.speed, phase: n.game.phase, mode: n.mode, tri: stage.triangles, calls: stage.calls }); frames.push(now); now = null;
+  });
+  let tasks = 0; try { new win.PerformanceObserver((l) => { for (const e of l.getEntries()) { tasks++; if (notes.length < 40) notes.push(`task ${Math.round(e.startTime)} ${Math.round(e.duration)} ms`); } }).observe({ entryTypes: ['longtask'] }); } catch { /* not every browser tells */ }
+  for (let s = 0; s < seconds; s++) { say(`Jugando: faltan ${seconds - s} s`); await wait(1000); }
+  win.requestAnimationFrame = real; const size = `${stage.width}x${stage.height}`, scale = stage.scale; f.remove();
+
+  const list = frames.slice(2), short = (o) => ({ gap: one(o.gap), busy: one(o.busy), late: one(o.late), draw: one(o.draw || 0), world: one(o.world || 0), row: one(o.row || 0), did: o.did, dist: Math.round(o.dist), speed: one(o.speed || 0), phase: o.phase, mode: o.mode, tri: o.tri, calls: o.calls });
+  // The gap says how long the frame before took to appear, so both are kept
+  const late = list.map((o, i) => [o, i]).filter(([o]) => o.gap > LATE), worst = late.toSorted(([a], [b]) => b.gap - a.gap).slice(0, KEPT).toSorted(([, a], [, b]) => a - b).map(([, i]) => { let t = 0; for (let k = 0; k <= i; k++) t += list[k].gap; return { t: Math.round(t), before: i > 1 ? short(list[i - 2]) : null, frame: i ? short(list[i - 1]) : null, after: short(list[i]) }; });
+  const each = []; let sum = 0, part = []; // second by second: frames, usual processor time, metres, triangles
+  for (const o of list) { sum += o.gap; part.push(o); if (sum >= 1000) { each.push([Math.round((1000 * part.length) / sum), one(median(part.map((p) => p.busy))), Math.round(o.dist), Math.round(o.tri / 1000), one(Math.max(...part.map((p) => p.gap)))]); sum = 0; part = []; } }
+  const total = list.reduce((a, o) => a + o.gap, 0), kinds = {}; for (const o of list) for (const d of o.did.map((d) => d.replace(/^freed.*/, "freed"))) { const k = kinds[d] ??= { times: 0, first: 0, busy: 0 }; if (!k.times++) k.first = one(o.busy); k.busy = Math.max(k.busy, one(o.busy)); }
+  return { fps: one((1000 * list.length) / total), onTime: Math.round((100 * list.filter((o) => o.gap < 20).length) / list.length), late: late.length, longest: one(Math.max(...list.map((o) => o.gap))), busy: one(median(list.map((o) => o.busy))), draw: one(median(list.map((o) => o.draw || 0))), size, scale, tasks, notes, kinds, each, worst };
+}
+
+async function run() {
+  $('out').hidden = true; $('now').hidden = false; say('Cargando'); try { await navigator.wakeLock?.request('screen'); } catch { /* it may dim */ }
+  let failed = null, saved = null; try { saved = localStorage.getItem(SAVED); } catch { /* storage may be blocked */ }
+  try {
+    const mark = await freshGame(), choices = [];
+    for (let i = 0; i < tries; i++) { say(`Eligiendo la calidad: ${i + 1} de ${tries}`); choices.push(await choice()); }
+    say('Comparando formas de medir'); const compared = await ways();
+    await send('choice', { mark, saved, choices, compared, agent: navigator.userAgent, screen: `${innerWidth}x${innerHeight}x${devicePixelRatio}` });
+    const r = await play(); r.hidden = hidden; await send('play', r);
+    if (choices.some((c) => c.costs.length < 2)) throw new Error('No se oyeron las medidas de la elección');
+    const NAMES = { low: 'Baja', medium: 'Media', high: 'Alta' };
+    $('table').innerHTML = `<h2>Elección: ${choices.map((c) => NAMES[c.level]).join(', ')}</h2><p>${choices.map((c) => c.costs.join('<br>')).join('</p><p>')}</p><h2>Media: ${Math.round(r.fps)} fps</h2><p>${r.onTime} % a tiempo, ${r.late} tirones, el más largo de ${Math.round(r.longest)} ms. Paisaje al ${Math.round(r.scale * 100)} %.</p>`;
+    $('text').textContent = hidden ? 'Terminó, pero la pantalla se ocultó en algún momento: conviene repetirla.' : 'Listo. El resultado ya se envió a la computadora.'; $('go').textContent = 'Repetir';
+    console.log('PASS choice and play');
+  } catch (e) { failed = e; $('text').textContent = `No terminó: ${e.message}. Haz una captura de este mensaje.`; console.log('FAIL ' + e.stack); await send('failed', { message: e.message }); }
+  try { if (saved) localStorage.setItem(SAVED, saved); else localStorage.removeItem(SAVED); } catch { /* nothing to put back */ }
+  for (const f of document.querySelectorAll('iframe')) f.remove();
+  $('now').hidden = true; $('out').hidden = false; scrollTo(0, 0); console.log(`RESULT ${failed ? 'failed' : 'all passed'}`);
+}
+$('go').onclick = run; if (query.has('auto')) run();
+</script>
+</html>

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { loadAssets } from './assets.js';
 import { makeMaterials } from './materials.js';
 import { World } from './world.js';
-import { Stage, toActors, twoVersions } from './stage.js';
+import { Stage, toActors, versionsOf } from './stage.js';
 import { Noha, damp } from './noha.js';
 import { Gnome } from './gnome.js';
 import { createSwipes } from './swipes.js';
@@ -10,7 +10,7 @@ import { Records } from './records.js';
 import { standAt } from './framing.js';
 import { Sound } from './sound.js';
 import { createVolumes, ICON } from './settings.js';
-import { PRESETS, Quality, choose, recommend } from './quality.js';
+import { PRESETS, Quality, choose, drawingTime, recommend } from './quality.js';
 import { createGame, step, autopilot, openLane, gateAhead, boneState, LANES, TUNING } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
@@ -36,29 +36,27 @@ let dogX = 0, dogDX = 0, endT = 0, coast = 0, shake = 0, lastX = 0, clock = 0, s
 const jumped = new Set(), camAt = new THREE.Vector3(), camTo = new THREE.Vector3();
 
 // ---------- quality: chosen while loading, see quality.js. The characters use every pixel of the screen until the last steps
-const BUDGET = 10; // ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
+const BUDGET = 10, ENOUGH = 16.7; // ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot. Medium is worth it even without that margin
 const fixed = query.has('fixed') || query.has('at'); // for tests: the picture never adapts
 let quality = null, sharp = 1;
 function resize() { barWidth = $('bar').clientWidth; stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2) * sharp); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-let preset = PRESETS[query.get('quality')] ? query.get('quality') : null, light = false, measuring = false, versions = [];
-/** The light characters are only for the run: in the menu the camera comes close. */
-function dress() { const on = light && (measuring || mode !== 'menu'); for (const change of versions) change(on); }
-function apply(s) { world.quality(s.detail, s.look === 'rich'); world.scenery(game.dist); light = s.look === 'light'; stage.look(s.look); dress(); stage.scale = s.scale; if (s.sharp === sharp) stage.setScale(s.scale); else { sharp = s.sharp; resize(); } }
-/** Draws the view of a run for a moment and returns what a frame takes, waiting for the graphics card each time. */
+let preset = PRESETS[query.get('quality')] ? query.get('quality') : null, look = 'normal', measuring = false, versions = [];
+/** The simpler characters are only for the run: in the menu the camera comes close. */
+function dress() { const near = mode === 'menu' && !measuring, version = near ? 'full' : { light: 'light', normal: 'matte', rich: 'run' }[look]; for (const change of versions) change(version); }
+function apply(s) { world.quality(s.detail, s.look === 'rich'); world.scenery(game.dist); look = s.look; stage.look(s.look); dress(); stage.scale = s.scale; if (s.sharp === sharp) stage.setScale(s.scale); else { sharp = s.sharp; resize(); } }
+/** Draws the view of a run for a moment and returns what a frame takes. */
 async function cost(ms) {
   await new Promise(requestAnimationFrame);
-  const gl = renderer.getContext(), pixel = new Uint8Array(4), times = [], from = performance.now();
-  while (times.length < 6 || performance.now() - from < ms) { const t = performance.now(); stage.render(camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); times.push(performance.now() - t); }
-  times.splice(0, 2); return times.sort((x, y) => x - y)[times.length >> 1];
+  const pixel = new Uint8Array(4); return drawingTime(() => stage.render(camera), () => context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, pixel), ms);
 }
 /** Finds the best step of the chosen level, or first the best level when nobody has chosen one. */
 async function calibrate() {
   measuring = true; $('quality').disabled = $('go').disabled = $('defaults').disabled = true;
   const { fov } = camera, moved = mode === 'menu';
   if (moved) { camera.fov = camera.aspect < 1 ? 78 : 60; camera.updateProjectionMatrix(); camera.position.set(0.2, 2, 3); camera.lookAt(0, 0.85, -3.4); camera.updateMatrixWorld(); stage.speed = 0.03; }
-  const draw = (ms) => async (s) => { const fresh = stage.style !== s.look; apply(s); if (fresh) await cost(300); return cost(ms); }; // a new look is prepared before timing it
+  const draw = (ms) => async (s) => { const fresh = stage.style !== s.look; apply(s); if (fresh) await cost(0); const took = await cost(ms); if (query.has('log')) console.log(`COST ${s.look} ${s.scale} ${took.toFixed(1)} ms`); return took; }; // a new look is prepared before timing it
   await cost(250); // graphics cards idle slowly: wake it up first
-  preset ??= await recommend(draw(150), BUDGET);
+  preset ??= await recommend(draw(150), BUDGET, ENOUGH);
   const step = await choose(PRESETS[preset], draw(150), BUDGET);
   if (moved) { camera.fov = fov; camera.updateProjectionMatrix(); snap = true; }
   quality = new Quality(step, PRESETS[preset].length); measuring = false; apply(PRESETS[preset][step]);
@@ -329,10 +327,10 @@ async function coin() {
 
 (async () => {
   try {
-    const assets = await loadAssets(renderer, (k) => { $('text').textContent = `Cargando… ${Math.round(k * 100)}%`; });
+    const assets = await loadAssets(renderer, (k) => { $('text').textContent = `Cargando… ${Math.round(k * 100)}%`; }, !strong);
     mat = makeMaterials(assets, renderer); world = new World(scene, assets, mat, await coin()); noha = new Noha(assets, mat); gnome = new Gnome(assets, mat);
     scene.add(toActors(noha.group), toActors(gnome.group)); stage = new Stage(renderer, scene, world.sun, world.floor, mat.park.moving);
-    versions = [noha.group, gnome.group].map((g) => twoVersions(g, assets, mat));
+    versions = [noha.group, gnome.group].map((g) => versionsOf(g, assets, mat));
     game = createGame({ seed: 5 });
     stage.scale = +query.get('fixed') || 1;
     world.bake(renderer); world.quality(strong || !fixed ? 3 : 1); resize(); tick(0.001);
@@ -354,5 +352,6 @@ async function coin() {
     for (const e of TOUCHES) addEventListener(e, wake); wake();
     if (demo) start();
     requestAnimationFrame((t) => { last = t; frame(t); });
+    navigator.serviceWorker?.register('sw.js').catch(() => {}); // only where it is allowed: https or localhost
   } catch (e) { console.error(e); $('text').textContent = location.protocol === 'file:' ? 'Abre el juego desde http://localhost, no con doble clic.' : `No se pudo cargar: ${e.message}`; }
 })();

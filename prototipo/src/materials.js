@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { SUN, shade } from './park.js';
+import { GROW } from './grass.js';
+import { quickPath, quickPlant, quickSoil } from './quick.js';
 
 const NOISE = `
 uniform sampler3D noiseMap;
@@ -14,7 +16,9 @@ const EYE = `vec3 q=(p-HEAD)/HSC;float sd=sign(q.x);vec3 e=normalize(q-vec3(sd*.
  vec3 c=mix(vec3(.004),ir,smoothstep(.50,.57,r));c=mix(c,vec3(.015,.006,.004),smoothstep(.82,.95,r));
  diffuseColor.rgb=mix(c,vec3(.030,.015,.011),smoothstep(1.,1.1,r));`;
 const WOOL = `float w=sin(p.x*480.+p.z*480.)*sin(p.y*480.),n=vn(p*14.)*.6+vn(p*31.)*.4,z=FINE(vn(p*260.),.005);w=(FINE(w*.5+.5,.008)-.5)*2.;H=w*.0005+z*.0011+n*.004;diffuseColor.rgb*=.55+.75*n+.25*z;`;
-const LEATHER = `float n=vn(p*30.)*.6+vn(p*70.)*.4,m=FINE(vn(p*190.),.006);H=n*.004+m*.0008;diffuseColor.rgb*=.45+.95*n;RG=.7+.6*n;`;
+// The same wool from where the camera runs: the weave is thinner than a pixel, so only its average colour is left
+const WOOL_FAR = 'float n=vn(p*14.)*.6+vn(p*31.)*.4;diffuseColor.rgb*=.675+.75*n;';
+const LEATHER =`float n=vn(p*30.)*.6+vn(p*70.)*.4,m=FINE(vn(p*190.),.006);H=n*.004+m*.0008;diffuseColor.rgb*=.45+.95*n;RG=.7+.6*n;`;
 
 /** Random values on a 64-cell grid that repeats. One lookup replaces eight hashes per noise call. */
 function noiseTexture() {
@@ -31,7 +35,8 @@ export function makeMaterials(assets, renderer) {
   pm.dispose();
   const HEAD = `vec3(${assets.headAt.map((v) => v.toFixed(4)).join(',')})`, HSC = assets.headScale.toFixed(3);
 
-  const recipes = new Map(), lights = new Map();
+  const recipes = new Map(), lights = new Map(), mattes = new Map();
+  const lawn = { value: new THREE.Vector4(6, 80, 1, 1) }; // see grass.js
   const park = { value: null, moving: { value: true } }; // shadows of the park, worked out while loading
   /** o.glsl may edit diffuseColor, H (relief in metres) and RG (roughness factor). o.rim: warm edge light. o.through: light through thin parts. o.under, o.live: see shade(). o.fill: light from the sky, for matte materials that used to reflect it. o.gleam: the most sunlight it can mirror, so it shines without burning out. */
   function pbr(color, o = {}) {
@@ -48,7 +53,7 @@ export function makeMaterials(assets, renderer) {
       shade(s, park, under, live);
       if (plain) return;
       s.uniforms.sunView = { value: m.userData.sunView };
-      s.uniforms.time = m.userData.time; s.uniforms.noiseMap = noiseMap;
+      s.uniforms.time = m.userData.time; s.uniforms.noiseMap = noiseMap; s.uniforms.lawn = lawn;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;uniform float time;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>\nvP=position;${o.vertex || ''}`);
       s.fragmentShader = s.fragmentShader
@@ -71,13 +76,18 @@ export function makeMaterials(assets, renderer) {
   const noiseMap = { value: noiseTexture() }, sunView = SUN.clone(), time = { value: 0 };
   const sway = 'transformed.x+=sin(time*1.7+position.x*2.+position.z*1.3+instanceMatrix[3].z)*.05*max(position.y,0.)*max(position.y,0.);';
   const { tex } = assets;
-  const leafMaps = { map: tex.leaf, alphaTest: 0.5 };
   return {
-    park,
+    park, lawn,
     /** Cheaper version of a material: matte, in plain colours or with the colour texture alone. */
     light(material) {
       if (!lights.has(material)) { const [color, o] = recipes.get(material); lights.set(material, pbr(color, { ...o, maps: o.maps && { map: o.maps.map }, normal: 0, glsl: '', matte: true, live: false, fill: 0.3 })); }
       return lights.get(material);
+    },
+    /** For the medium level: the same colours, pattern and relief textures without mirroring the sky, which phones pay for in every pixel. What has no recipe stays as it is. */
+    matte(material) {
+      if (!recipes.has(material)) return material;
+      if (!mattes.has(material)) { const [color, o] = recipes.get(material); mattes.set(material, o.matte ? material : pbr(color, { ...o, maps: o.maps && { map: o.maps.map, normalMap: o.maps.normalMap }, matte: true, gleam: '', fill: 0.18, glsl: o.glsl === WOOL ? WOOL_FAR : o.glsl, live: (o.live ?? true) && 'quick' })); }
+      return mattes.get(material);
     },
     frame(camera, t) { sunView.copy(SUN).transformDirection(camera.matrixWorldInverse); time.value = t; },
     // Noha's coat is grown and baked in Blender: tools/noha.py
@@ -98,22 +108,23 @@ export function makeMaterials(assets, renderer) {
     skin: pbr('#c98a68', { rough: 0.55, glsl: 'float n=vn(p*42.);H=n*.003;diffuseColor.rgb*=.75+.45*n;', rim: 0.7 }),
     hair: pbr('#ddd6cb', { rough: 0.55, side: THREE.DoubleSide, through: 0.35 }),
     fur: pbr('#fff', { rough: 0.8, colors: true, rim: 1.4 }),
-    path: pbr('#fff', { matte: true, maps: { map: tex.path.map, normalMap: tex.path.normalMap }, under: 'rgb' }),
+    path: quickPath({ ...tex.path, park }),
     // The same path for the high level: its tiles catch the low sun
-    tiles: pbr('#f0dcd2', { rough: 1.15, reflect: 0.2, gleam: '.42,.25,.10', maps: tex.path, under: 'rgb' }),
-    ground: pbr('#fff', { matte: true, under: 'rgb', maps: tex.ground }),
+    tiles: pbr('#f0dcd2', { rough: 1.15, reflect: 0.2, gleam: '.15,.09,.04', maps: tex.path, under: 'rgb' }),
+    ground: quickSoil({ map: tex.ground.map, park }),
     bark: pbr('#fff', { rough: 0.95, maps: tex.bark, reflect: 0.3, rim: 0.35 }),
-    treeBark: pbr('#fff', { rough: 0.95, maps: tex.bark, reflect: 0.3, rim: 0.35, under: 'g', live: false }),
+    // Bark far from the path hardly reflects: the matte model is enough
+    treeBark: pbr('#fff', { matte: true, maps: tex.bark, rim: 0.35, fill: 0.1, under: 'g', live: false }),
     stone: pbr('#fff', { rough: 0.9, glsl: 'float n=vn(p*7.)*.5+vn(p*18.)*.3+vn(p*50.)*.2;H=n*.02;diffuseColor.rgb=mix(vec3(.13,.12,.105),vec3(.42,.39,.34),n);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.09,.02),smoothstep(.5,.66,vn(p*3.+4.))*.6);' }),
     curb: pbr('#fff', { matte: true, glsl: 'float n=vn(p*18.)*.6+vn(p*50.)*.4;diffuseColor.rgb=mix(vec3(.15,.14,.12),vec3(.40,.37,.32),n);' }),
     bin: pbr('#1c6b48', { rough: 0.45, side: THREE.DoubleSide, glsl: 'float n=vn(p*24.);diffuseColor.rgb*=.7+.5*n;', rim: 0.6 }),
-    leaves: pbr('#fff', { matte: true, side: THREE.DoubleSide, colors: true, maps: leafMaps, through: 1.5 }),
-    grass: pbr('#fff', { matte: true, side: THREE.DoubleSide, colors: true, through: 1.1, under: 'rgb', vertex: sway }),
+    // Plants and soil have their own cheaper light: see quick.js
+    leaves: quickPlant({ through: 1.5, map: tex.leaf, park }),
+    grass: quickPlant({ through: 1.1, shaded: true, vertex: sway + GROW, attributes: 'attribute vec3 blade;uniform vec4 lawn;', uniforms: { time, lawn }, park }),
     lamp: pbr('#1d2420', { rough: 0.45, rim: 0.8, under: 'g', live: false }),
     leash: pbr('#15161a', { rough: 0.7, side: THREE.DoubleSide }),
     glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.1, 1.0) }),
-    petals: pbr('#fff', { matte: true, side: THREE.DoubleSide, colors: true, through: 0.9, vertex: sway }),
-    drift: pbr('#fff', { matte: true, side: THREE.DoubleSide, maps: leafMaps, through: 1.4, under: 'rgb' }),
-    distant: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }),
+    petals: quickPlant({ through: 0.9, shaded: true, vertex: sway, uniforms: { time }, park }),
+    drift: quickPlant({ through: 1.4, shaded: true, map: tex.leaf, colors: false, park }),
   };
 }

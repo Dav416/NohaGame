@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { LANES } from './rules.js';
 import { LOOP, SUN, Strip, bakeShade } from './park.js';
 import { toActors } from './stage.js';
+import { SKY, TURNS, TreePictures } from './pictures.js';
+import { FAR_SHARE, bladeEdges, evenOut, farPatch, fullUntil } from './grass.js';
 
 const HALF = 2.5; // half the width of the path
 const FLAG = { wide: 5.8, high: 2.13, top: 4.75 }; // metres
@@ -18,14 +20,13 @@ export class World {
     // Far away: always centred on the player
     this.far = new THREE.Group(); scene.add(this.far);
     this.far.add(this.sky(assets.tex.sky));
-    this.far.add(mesh(assets.geometry('valley'), mat.distant, false), mesh(assets.geometry('city'), mat.distant, false));
     for (const o of this.far.children) { o.receiveShadow = false; o.frustumCulled = false; }
     this.far.add(this.glow());
     scene.fog = new THREE.FogExp2(new THREE.Color(0.80, 0.60, 0.46), 0.0085);
 
     // Ground, shifted in whole texture periods so it never appears to jump
     this.ground = new THREE.Group(); scene.add(this.ground);
-    const path = new THREE.PlaneGeometry(HALF * 2, 170); path.rotateX(-Math.PI / 2); path.translate(0, 0.01, -70);
+    const path = new THREE.PlaneGeometry(HALF * 2, 170, 5, 136); path.rotateX(-Math.PI / 2); path.translate(0, 0.01, -70);
     this.uv(path, 5);
     this.ground.add(mesh(path, mat.path, false));
     for (const s of [-1, 1]) {
@@ -56,9 +57,9 @@ export class World {
   sky(map) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 1, 3, -1, 1, -1, 3, 1], 3));
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { map: { value: map } }, depthWrite: false, toneMapped: false,
+      uniforms: { map: { value: map }, valley: { value: this.assets.tex.valley } }, depthWrite: false, toneMapped: false,
       vertexShader: 'varying vec3 d;void main(){vec4 p=inverse(projectionMatrix)*vec4(position.xy,1.,1.);d=(vec4(p.xyz/p.w,0.)*viewMatrix).xyz;gl_Position=vec4(position.xy,1.,1.);}',
-      fragmentShader: 'uniform sampler2D map;varying vec3 d;void main(){vec3 n=normalize(d);gl_FragColor=vec4(textureLod(map,vec2(atan(n.z,n.x)*.15915494+.5,asin(clamp(n.y,-1.,1.))*.31830989+.5),0.).rgb,1.);\n#include <colorspace_fragment>\n}',
+      fragmentShader: SKY,
     }));
     m.frustumCulled = false; m.renderOrder = 5; return m;
   }
@@ -69,7 +70,7 @@ export class World {
     for (let k = 0; k < places; k++) for (const s of [-1, 1, 2]) {
       const id = k * 3 + s; if (rnd(id, 1) > (s < 0 ? 0.42 : s === 1 ? 0.72 : 0.8)) continue; // the left side stays open to the valley
       const x = s < 0 ? -5 - 2.8 * rnd(id, 2) : s === 1 ? 5.2 + 2.5 * rnd(id, 2) : 11 + 7 * rnd(id, 2);
-      o.position.set(x, slope(x), -(((k * LOOP) / places + 4 * rnd(id, 4)) % LOOP)); o.rotation.set(0, rnd(id, 5) * 6.28, 0); o.scale.setScalar(0.85 + 0.4 * rnd(id, 6)); o.updateMatrix();
+      o.position.set(x, slope(x), -(((k * LOOP) / places + 4 * rnd(id, 4)) % LOOP)); o.rotation.set(0, (Math.floor(rnd(id, 5) * TURNS) / TURNS) * 2 * Math.PI, 0); o.scale.setScalar(0.85 + 0.4 * rnd(id, 6)); o.updateMatrix();
       trees[rnd(id, 3) < 0.5 ? 0 : 1].push(o.matrix.clone());
     }
     o.rotation.order = 'ZYX';
@@ -79,23 +80,24 @@ export class World {
       // Between those, for the high level: twice the grass
       o.position.z -= 2; o.rotation.y += Math.PI / 2; o.scale.y *= 0.85; o.updateMatrix(); more.push(o.matrix.clone());
     }
-    // Same blades near and far, but far patches draw only a third of them.
-    const near = G('grass'), thin = new THREE.BufferGeometry().setIndex(near.index);
-    for (const k in near.attributes) thin.setAttribute(k, near.attributes[k]);
+    const near = G('grass'), thin = new THREE.BufferGeometry(); evenOut(near.attributes.position.array); near.setAttribute('blade', new THREE.BufferAttribute(bladeEdges(near.attributes.position.array), 3));
+    for (const [k, v] of Object.entries(farPatch(Object.fromEntries(Object.entries(near.attributes).map(([k, a]) => [k, a.array]))))) thin.setAttribute(k, new THREE.BufferAttribute(v, 3));
     this.blades = [near, thin];
     this.grass = new Strip(scene, 8, [{ near, far: thin, material: mat.grass, order: 2, receive: true, matrices: tiles }]);
     this.lush = new Strip(scene, 8, [{ near, far: thin, material: mat.grass, order: 2, receive: true, matrices: more }]);
+    this.pictures = new TreePictures([0, 1].map((k) => [{ geometry: G('trunk' + k), material: mat.treeBark, receive: true }, { geometry: G('leaves' + k), material: mat.leaves, receive: false }]));
     this.trees = new Strip(scene, 20, [0, 1].flatMap((k) => [
-      { near: G('trunk' + k), far: G('trunk' + k + 'Far'), material: mat.treeBark, order: 1, receive: true, matrices: trees[k] },
-      { near: G('leaves' + k), far: G('leaves' + k + 'Far'), material: mat.leaves, order: 1, receive: false, matrices: trees[k] },
+      { near: G('trunk' + k), material: mat.treeBark, order: 1, receive: true, matrices: trees[k] },
+      { near: G('leaves' + k), far: this.pictures.shape(k), farMaterial: this.pictures.material, material: mat.leaves, order: 1, receive: false, matrices: trees[k] },
     ]));
     this.casters = [0, 1].flatMap((k) => [{ geometry: G('trunk' + k), matrices: trees[k], channel: 0 }, { geometry: G('leaves' + k), matrices: trees[k], channel: 1, map: assets.tex.leaf }]);
   }
 
-  /** Works out the shadows of the park. Once, while loading. */
+  /** Works out the shadows of the park and the pictures of its trees. Once, while loading. */
   bake(renderer) {
     const still = (mesh, channel) => ({ geometry: mesh.geometry, channel, matrices: Array.from({ length: mesh.count }, (_, i) => { const m = new THREE.Matrix4(); mesh.getMatrixAt(i, m); return m; }) });
     this.mat.park.value = bakeShade(renderer, [...this.casters, still(this.lamps[0], 0), still(this.curb, 2)]);
+    this.pictures.bake(renderer, this.scene, [0, 1].map((k) => this.casters[k * 2].matrices[0]), (camera) => this.mat.frame(camera, 0));
   }
 
   /** Lamps, fallen leaves, flowers and drifting leaves: near things passing by are what make speed visible. */
@@ -143,7 +145,8 @@ export class World {
     for (const o of [...all, this.squirrel, this.flag, this.confetti, puff]) o.position.set(at.x, 0, at.z);
     puff.position.y = at.y; puff.visible = this.squirrel.visible = this.flag.visible = this.confetti.visible = true;
     const park = [...this.trees.all, ...this.grass.all, ...this.lush.all].flat(); for (const m of park) { m.visible = true; m.frustumCulled = false; }
-    draw(); for (const m of park) m.frustumCulled = true;
+    const { rich } = this; for (this.rich of [true, false]) { for (const g of all) this.finish(g); draw(); } // with and without reflections
+    this.rich = rich; for (const m of park) m.frustumCulled = true;
     this.scenery(0);
     for (const g of all) this.scene.remove(g); puff.visible = this.squirrel.visible = this.flag.visible = this.confetti.visible = false; this.confetti.position.set(0, 0, 0); this.mark(0);
   }
@@ -206,9 +209,11 @@ export class World {
       else if (row.look === 'bin') { const b = mesh(G('bin'), m.bin); b.scale.setScalar(1.12); o.add(b); }
       else { const l = mesh(G('saplingLeaves'), m.leaves); l.customDepthMaterial = this.leafDepth(); o.add(mesh(G('sapling'), m.bark), l); o.rotation.y = rnd(row.id, lane) * 6; }
     }
-    g.position.z = -row.z; this.scene.add(toActors(g));
+    g.position.z = -row.z; this.scene.add(toActors(g)); this.finish(g);
     return g;
   }
+  /** Reflections on the obstacles are only for the high level: they are drawn at full resolution. */
+  finish(g) { g.traverse((o) => { if (!o.isMesh) return; const full = (o.userData.full ??= o.material); o.material = this.rich ? full : this.mat.matte(full); }); }
 
   /** The prize: a big piece of bone that swings in the air, with a golden glow behind. */
   bone() {
@@ -276,9 +281,10 @@ export class World {
 
   scenery(dist) {
     const { rich } = this;
-    this.trees.place(dist, { behind: 13, detailed: rich ? 80 : 40, reach: this.reach });
-    this.grass.place(dist, { behind: 8, detailed: rich ? 32 : 14, reach: rich ? 104 : 72 });
-    this.lush.place(dist, { behind: 8, detailed: 24, reach: rich ? 80 : -99 });
+    this.trees.place(dist, { behind: 9, detailed: rich ? 41 : 21, reach: this.reach });
+    const { detailed, reach } = this.lawn;
+    this.grass.place(dist, { behind: 4, detailed, reach });
+    this.lush.place(dist, { behind: 4, detailed, reach: rich ? reach : -99 });
     this.ground.position.z = -Math.floor(dist / 20) * 20;
   }
 
@@ -300,11 +306,14 @@ export class World {
   }
 
   quality(level, rich = false) { // 0 lowest, 4 highest
-    this.rich = rich; this.floor[0].material = rich ? this.mat.tiles : this.mat.path;
+    this.rich = rich; for (const g of this.rows.values()) this.finish(g);
+    this.floor[0].material = rich ? this.mat.tiles : this.mat.path;
     this.reach = [84, 84, 108, 126, 146][level];
-    for (const m of this.small) m.count = 180 * [2, 2, 4, 7, 7][level]; // whole 20 m stretches, nearest first
-    this.blades.forEach((g, far) => { g.setDrawRange(0, Math.floor((g.index.count / 9) * [0.2, 0.35, 0.65, 1, 1][level] * (far ? 0.33 : 1)) * 9); });
-    const { shadow } = this.sun, c = shadow.camera; this.texel = 26 / [1024, 1024, 1280, 1536, 2560][level];
+    for (const m of this.small) m.count = 180 * [2, 2, 2, 3, 5][level]; // whole 20 m stretches, nearest first
+    const drawn = [0.45, 0.55, 0.75, 1, 1][level], total = this.blades[0].index.count / 9; this.lawn = rich ? { detailed: 14, reach: 104 } : { detailed: 8, reach: 80 };
+    this.blades.forEach((g, far) => { g.setDrawRange(0, Math.floor(total * drawn * (far ? FAR_SHARE : 1)) * (far ? 3 : 9)); });
+    this.mat.lawn.value.set(fullUntil(this.lawn.detailed), this.lawn.reach, drawn, [1.8, 1.7, 1.45, 1.35, 1.2][level]); // fewer blades, each one wider
+    const { shadow } = this.sun, c = shadow.camera; this.texel = 26 / [1024, 1024, 1024, 1280, 2560][level];
     const wide = Math.ceil((c.right - c.left) / this.texel), high = Math.ceil((c.top - c.bottom) / this.texel);
     if (shadow.mapSize.x !== wide) { shadow.mapSize.set(wide, high); c.right = c.left + wide * this.texel; c.top = c.bottom + high * this.texel; c.updateProjectionMatrix(); shadow.map?.dispose(); shadow.map = null; }
   }

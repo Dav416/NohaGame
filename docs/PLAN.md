@@ -2,26 +2,65 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
-**Ahora:** las etapas 1 y 2 están terminadas y el desarrollo está en pausa antes de la 3. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
+**Ahora:** etapa 3. La base visual ya se renovó y su aspecto está aprobado. Media llega a 56 fps en el Redmi; falta el último tramo hasta 60. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
 
 ## Etapas
 
+El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** y al final lo que **se apoya en lo anterior**. Las etapas 1 (paseo infinito) y 2 (huesos) están terminadas.
+
+### Lo más importante: rendimiento y calidad
+
 | Etapa | Qué trae | Estado |
 |---|---|---|
-| 1. Paseo infinito | Modos libre y competitivo, récord con estandarte, celebración y salida desde la pausa | Terminada |
-| 2. Huesos | Tres trozos completan un hueso, que recupera medio corazón | Terminada |
-| 3. Peligros nuevos | Árboles que se caen y conejos que se atraviesan | Pendiente |
-| 4. Puntuaciones | Base de datos y tabla con los tres primeros lugares | Pendiente; falta elegir dónde guardar los datos |
-| 5. Paisajes | Preparar el juego para cambiar de apariencia según los metros | Pendiente; los paisajes se definen después |
-| 6. Motor | Estudiar si conviene un motor más potente | Pendiente; es un estudio, no una migración |
+| 3. Rendimiento en el celular | Media a 60 fps en el Redmi, y la decisión del motor | 56 de 60 fps en Media |
+| 4. Calidad: el primer paisaje realista | Un paisaje con la calidad final y el paso desde el parque | Pendiente |
 
-Las puntuaciones van después de los huesos y los peligros porque estos cambian hasta dónde se puede llegar: las marcas anteriores dejarían de ser comparables.
+### Lo sencillo: mucho resultado con poco trabajo
+
+| Etapa | Qué trae | Estado |
+|---|---|---|
+| 5. Inmunidad visible y camino parejo | El enano parpadea al estar inmune, y un camino que no depende de la vida | Pendiente |
+| 6. Peligros nuevos | Árboles que caen y conejos que se atraviesan, en competitivo | Pendiente |
+| 7. Croquetas | Se recolectan en el camino y se acumulan | Pendiente |
+| 8. Medallas, trofeos y salón | Metas por metros y la vista para verlas | Pendiente |
+
+### Lo que sigue: se apoya en lo anterior
+
+| Etapa | Qué trae | Estado |
+|---|---|---|
+| 9. Tienda y colección | Comprar con croquetas lo que no se gana por distancia, y ver lo desbloqueado | Pendiente |
+| 10. Más paisajes | El mundo cambia a medida que se avanza | Pendiente |
+| 11. Más para desbloquear | Paseadores, razas, animales, ropa y música | Pendiente |
+| 12. Puntuaciones | Tabla competitiva, con un trofeo especial para los tres primeros | Pendiente |
+| 13. Online y pantalla dividida | Carreras contra otra persona | A futuro |
+| 14. Publicación | Play Store y Steam | A futuro |
+
+**Por qué ese orden**
+
+- **El celular va primero** porque decide el motor: crear contenido antes puede significar hacerlo dos veces.
+- **Un solo paisaje al principio y los demás después:** con uno se aprende cuánto realismo soporta el Redmi y cuánto trabajo lleva.
+- **Los peligros van antes que las medallas** porque cambian hasta dónde se puede llegar, y con eso las metas.
+- **Las puntuaciones esperan** porque necesitan internet y marcas protegidas. Lo demás funciona sin conexión.
 
 ## Para retomar
 
-1. **Medir en el celular.** Falta comprobar la fluidez en el Redmi Note 17 con el sonido, el confeti del récord y los huesos.
-2. **Empezar la etapa 3** en una rama nueva creada desde `main`.
-3. **Antes de la etapa 4**, elegir dónde guardar las puntuaciones. Es la única etapa que espera una decisión para empezar.
+1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
+2. **Corregir la elección automática de calidad en el celular.** El Redmi recibe Baja aunque Media le va a 56 fps: mide de 16,9 a 19 ms y el límite es 16,7. Propuesta: subir `ENOUGH`, en `src/main.js`, a 20.
+3. **Ganar margen en Media.** Las sombras en movimiento sobre el camino cuestan 0,8 ms y la luz de Noha y el enano, 0,7. Quedan además unos 5,5 ms fijos sin explicar. La meta es 60 fps, y después 10 minutos seguidos.
+4. **Encontrar el tirón a 34 fps** que apareció jugando y no en `tests/pulls.html`, donde el juego corre solo, sin toques, choques ni sonido.
+5. **Confirmar las propuestas** marcadas en este plan.
+6. **Antes de la etapa 12**, elegir dónde guardar las puntuaciones.
+
+### Continuar en otra computadora
+
+1. Descargar la rama: `git clone https://github.com/Dav416/NohaGame.git`
+2. Abrir el juego: `cd NohaGame/prototipo`, `node tools/serve.mjs` y visitar http://localhost:8123.
+3. Comprobar que todo funciona: `npm test`. No hace falta instalar nada.
+4. Solo para volver a generar modelos o imágenes: `npm install` y Blender 4.5.
+
+Para medir en el celular, el juego se tiene que servir a la red local; `serve.mjs` solo responde en la misma computadora. Con XAMPP, la carpeta va dentro de `htdocs` y el celular abre `http://<IP de la computadora>/NohaGame/prototipo/tests/parts.html`. El resultado también queda en el registro de Apache (`access.log`), en la línea con `?result=`.
+
+El detalle de cada paso está en `odd/tasks/visual-base.md`.
 
 Para ajustar los huesos, los valores están en `prototipo/src/rules.js`:
 
@@ -38,6 +77,8 @@ Para ajustar los huesos, los valores están en `prototipo/src/rules.js`:
 Después de cambiarlos, `npm test` y `node tools/difficulty.mjs` muestran si el juego sigue siendo justo y hasta dónde llega cada tipo de jugador.
 
 ## Qué se espera de cada etapa
+
+Lo marcado como **propuesta** todavía no está aprobado.
 
 ### 1. Paseo infinito
 
@@ -58,26 +99,123 @@ Después de cambiarlos, `npm test` y `node tools/difficulty.mjs` muestran si el 
 - [x] Después de cada hueso hay una espera, cada vez más larga.
 - [x] Probados y aprobados jugando.
 
-### 3. Peligros nuevos
+### 3. Rendimiento en el celular
+
+- [x] Medir en el Redmi Note 17 qué cuesta cada parte, con `tests/parts.html`.
+- [x] Personajes y obstáculos sin reflejos en Media y Baja: de 36 a 56 fps en Media.
+- [ ] Media a 60 fps en el Redmi, y después 10 minutos seguidos.
+- [ ] Que la elección automática de calidad acierte en celulares.
+- [x] Aprobar la base visual y unirla a `main`.
+- [ ] Aplicar lo que falta: hojas ajustadas a su silueta, camino más barato y filtrado de texturas. La lista está en [OPTIMIZACION.md](OPTIMIZACION.md#qué-falta-optimizar).
+- [ ] Con esos números, confirmar three.js o probar un motor nativo, **antes** de crear más contenido. Las condiciones están en [OPTIMIZACION.md](OPTIMIZACION.md#motor).
+
+### 4. Calidad: el primer paisaje realista
+
+- [ ] Un paisaje nuevo con la calidad final: luz calculada en Blender y materiales tomados de la realidad.
+- [ ] El paso desde el parque, sin tirones.
+- [ ] Media fluida en el Redmi, igual que en el parque.
+- [ ] El parque actual, llevado a la misma calidad.
+- [ ] Propuesta: bosque de pinos con niebla. El detalle está en [OPTIMIZACION.md](OPTIMIZACION.md#primer-paso-propuesto-un-paisaje-de-muestra).
+
+### 5. Inmunidad visible y camino parejo
+
+- [ ] **Inmunidad visible:** después de un golpe, el enano parpadea durante 1 segundo.
+  - La inmunidad de 1 segundo ya existe en las reglas (`TUNING.safeTime`); falta mostrarla.
+  - Propuesta: 3 parpadeos suaves. Más de tres destellos por segundo pueden afectar a personas fotosensibles, según la [guía de Xbox](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/118).
+  - Propuesta: si el equipo pide menos movimiento, un brillo fijo en lugar del parpadeo.
+- [ ] El camino usa un azar propio, separado del de los huesos. Los peligros, las croquetas y el online lo necesitan. La razón está en [ONLINE.md](ONLINE.md#la-ventaja-que-ya-tenemos).
+
+### 6. Peligros nuevos
 
 - [ ] Solo en competitivo.
-- [ ] Árboles que se caen.
-- [ ] Conejos que se atraviesan, hacen tropezar y quitan el control por unos instantes.
+- [ ] **Árboles que caen.** Propuesta: crujen, se inclinan y su sombra marca los carriles antes de caer. Una vez en el suelo, se esquivan como cualquier obstáculo.
+- [ ] **Conejos que se atraviesan**, hacen tropezar y quitan el control por unos instantes. Propuesta: antes se mueve el arbusto del que salen, y no quitan vida.
+- [ ] Propuesta: ninguno aparece durante un jalón de Noha.
+- [ ] `node tools/difficulty.mjs` confirma que el competitivo sigue siendo justo.
 
-### 4. Puntuaciones
+### 7. Croquetas
+
+- [ ] Croquetas en el camino, en los dos modos. Se suman al total del jugador al terminar el paseo.
+- [ ] Todo se guarda en el dispositivo, en un formato que permita agregar recompensas sin perder lo anterior.
+- [ ] Propuesta: las filas de croquetas muestran el carril seguro; algunas, con más premio, piden arriesgarse.
+
+### 8. Medallas, trofeos y salón
+
+- [ ] **Salón de trofeos y medallas**, ganados por metas de metros.
+- [ ] En libre hay más medallas que trofeos; en competitivo, más trofeos que medallas.
+- [ ] Al terminar el paseo se ve qué se ganó y cuánto falta para lo siguiente.
+
+Metas propuestas, según lo que alcanzan los jugadores simulados:
+
+| Modo | Medallas | Trofeos |
+|---|---|---|
+| Libre | 8: a los 250, 500, 1000, 1500, 2000, 3000, 4000 y 7500 m | 3: a los 5000, 10 000 y 15 000 m |
+| Competitivo | 3: a los 250, 500 y 750 m | 8: a los 1000, 1500, 2000, 3000, 4000, 5000, 7500 y 10 000 m |
+
+| Jugador simulado | Libre, en la mitad de sus paseos | Competitivo, en la mitad de sus paseos |
+|---|---|---|
+| Principiante | 500 m | 444 m |
+| Normal | 1496 m | 1342 m |
+| Experto | 11 676 m | 10 438 m |
+
+Son mediciones sin los peligros de la etapa 6: hay que repetirlas antes de fijar las metas.
+
+### 9. Tienda y colección
+
+- [ ] **Tienda de recompensas:** con las croquetas se compra lo que no se gana por distancia.
+  - Dividida en las mismas categorías que la colección.
+  - Muestra las croquetas que tienes, el precio y una vista previa antes de comprar.
+  - Se abre desde el inicio y al terminar un paseo.
+- [ ] Recompensas por metros superados.
+- [ ] Cada elemento se consigue de una sola manera: por metros o en la tienda.
+- [ ] **Colección** de elementos desbloqueados, dividida por categorías. Desde ahí se elige cuál usar.
+- [ ] Lo que falta se ve en silueta, con la meta de metros o el precio en la tienda.
+- [ ] Propuesta: lo desbloqueado cambia la apariencia, nunca la dificultad. Así el competitivo es igual para todos.
+- [ ] Propuesta: solo croquetas, sin dinero real.
+
+| Categoría | Ejemplos | Cómo se consigue (propuesta) |
+|---|---|---|
+| Medallas y trofeos | Ver la etapa 8 | Metros; nunca se compran |
+| Paisajes | Los que ya se alcanzaron, para empezar ahí un paseo libre | Metros |
+| Animales para perseguir | Gato, paloma, lagartija | Metros en libre |
+| Paseadores | Otros personajes que llevan la correa | Tienda |
+| Razas | Otros perros | Tienda |
+| Ropa de la mascota | Pañuelo, arnés, gorro, abrigo | Tienda |
+| Música | Otras melodías del inicio | Tienda |
+
+**Precios (propuesta):** se fijan en paseos, no en números sueltos. La primera prenda, después de unos 3 paseos normales; una raza o un paseador, después de unos 15. Un simulador como `tools/difficulty.mjs` puede contar cuántas croquetas junta cada tipo de jugador.
+
+### 10. Más paisajes
+
+- [ ] El mundo cambia a medida que se avanza.
+- [ ] Cada paisaje copia la receta de la etapa 4 y respeta su presupuesto.
+- [ ] Propuesta: uno nuevo cada 1000 m. El recorrido está en [OPTIMIZACION.md](OPTIMIZACION.md#paisajes-que-cambian-durante-el-paseo).
+
+### 11. Más para desbloquear
+
+- [ ] Paseadores, razas, animales para perseguir, ropa de la mascota y música.
+- [ ] Propuesta: empezar con dos por categoría y sumar en tandas.
+- [ ] Propuesta: que los animales para perseguir no incluyan conejos, para no confundirlos con el peligro del competitivo.
+- [ ] Solo se carga lo que el jugador eligió.
+
+### 12. Puntuaciones
 
 - [ ] Guardar quién jugó, cuántos metros recorrió y su mejor marca.
 - [ ] Mostrar los tres primeros: estrella de oro con el 1, de plata con el 2 y de bronce con el 3.
-- [ ] Decidir la base de datos. Las opciones son SQLite o Supabase. Para comparar marcas entre jugadores, los datos tienen que estar en un lugar común en internet y protegidos contra marcas falsas.
+- [ ] **Trofeo especial para los tres primeros del competitivo:** más grande y detallado que los demás, en oro, plata o bronce según el puesto.
+- [ ] Propuesta: ocupa el centro del salón mientras se conserva el puesto. Si alguien lo supera, queda una placa con la mejor posición y la fecha.
+- [ ] Decidir la base de datos. Las opciones están en [ONLINE.md](ONLINE.md#dónde-alojarlo). Las marcas tienen que estar en internet y protegidas contra trampas.
 
-### 5. Paisajes
+### 13. Online y pantalla dividida
 
-- [ ] El juego puede cambiar de apariencia al pasar ciertos metros, sin tirones.
+- [ ] Los dos jugadores reciben el mismo camino. Hoy se separa a partir de los 1000 m si uno pierde vida.
+- [ ] Pantalla dividida en la misma computadora.
+- [ ] Carrera por internet.
 
-### 6. Motor
+### 14. Publicación
 
-- [ ] Comparar con mediciones el motor actual (three.js) y las alternativas.
-- [ ] Recomendar un camino sencillo de mantener. Cambiar de motor es una decisión aparte.
+- [ ] Play Store.
+- [ ] Steam, con mando.
 
 ## Cómo se trabaja cada etapa
 
@@ -89,3 +227,4 @@ Después de cambiarlos, `npm test` y `node tools/difficulty.mjs` muestran si el 
 |---|---|---|
 | 1 | `feat/endless` | Sí |
 | 2 | `feat/bones` | Sí |
+| 3, base visual | `perf/visual-base` | No |

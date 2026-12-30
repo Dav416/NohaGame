@@ -3,9 +3,12 @@ import * as THREE from 'three';
 export const SUN = new THREE.Vector3(-0.42, 0.40, -0.81).normalize();
 /** The park repeats every this many metres, so all of it is built, and its shadows worked out, before the run. */
 export const LOOP = 160;
-const WIDE = 32; // metres of ground, across, that keep park shadows
+export const WIDE = 32; // metres of ground, across, that keep park shadows
 /** Follows the sun from a point down to the height of the path: everything on one ray of light ends at the same place. */
-const FALL = `vec2(${(-SUN.x / SUN.y).toFixed(5)},${(-SUN.z / SUN.y).toFixed(5)})`;
+export const FALL = `vec2(${(-SUN.x / SUN.y).toFixed(5)},${(-SUN.z / SUN.y).toFixed(5)})`;
+/** Light of the sky left at a point `g` of the ground, following the sun: a very blurred copy of the shade tells how much is covered around it. */
+export const SKY_LEFT = `float skyLeft(vec2 g){vec4 t=textureLod(park,vec2(g.x/${WIDE.toFixed(1)}+.5,-g.y/${LOOP.toFixed(1)}),5.);
+  return mix(.45+.55*t.g*mix(t.b,1.,.4),1.,smoothstep(${(WIDE / 2 - 5).toFixed(1)},${(WIDE / 2).toFixed(1)},abs(g.x)));}`;
 const wrap = THREE.MathUtils.euclideanModulo;
 
 /** Things repeated along the park, cut in stretches of `size` metres. Each stretch has a near and a far version. */
@@ -14,13 +17,14 @@ export class Strip {
     this.size = size;
     this.stretches = Array.from({ length: LOOP / size }, () => ({ near: [], far: [] }));
     /** Every mesh, by layer */
-    this.all = layers.map(({ near, far, material, order, receive, matrices }) => {
+    this.all = layers.map(({ near, far, material, farMaterial = material, order, receive, matrices }) => {
       const parts = this.stretches.map(() => []), meshes = [];
       for (const m of matrices) parts[Math.floor(wrap(-m.elements[14], LOOP) / size) % parts.length].push(m);
       parts.forEach((list, k) => {
         if (!list.length) return;
-        for (const [geometry, slot] of [[near, 'near'], [far, 'far']]) {
-          const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+        for (const [geometry, slot, look] of [[near, 'near', material], [far, 'far', farMaterial]]) {
+          if (!geometry) continue; // another layer stands for it
+          const mesh = new THREE.InstancedMesh(geometry, look, list.length);
           list.forEach((m, i) => mesh.setMatrixAt(i, m));
           mesh.receiveShadow = receive; mesh.renderOrder = order; mesh.computeBoundingSphere();
           parent.add(mesh); meshes.push(mesh); this.stretches[k][slot].push(mesh);
@@ -47,7 +51,7 @@ export class Strip {
  */
 export function bakeShade(renderer, casters) {
   const long = Math.min(4096, renderer.capabilities.maxTextureSize);
-  const target = new THREE.WebGLRenderTarget(1024, long, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
+  const target = new THREE.WebGLRenderTarget(1024, long, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapT: THREE.RepeatWrapping, anisotropy: 2 });
   const scene = new THREE.Scene(), camera = new THREE.Camera(), turn = { value: 0 };
   for (const { geometry, matrices, channel, map } of casters) {
     const material = new THREE.ShaderMaterial({
@@ -70,9 +74,24 @@ export function bakeShade(renderer, casters) {
   return target.texture;
 }
 
+/** Takes from the light `lit` what moving things cover at the place `at` of their shadow map. Goes after <shadowmap_pars_fragment> and `uniform bool moving`. `live`: see shade(). */
+export const liveShade = (live) => `#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+#define AT(X,Y) texture2DCompare(m,at.xy+vec2(X,Y),at.z)
+float liveShade(sampler2D m,DirectionalLightShadow l,vec3 at,float lit){
+  at.z+=l.shadowBias;
+  if(!moving||lit<.004||at.x<0.||at.x>1.||at.y<0.||at.y>1.||at.z>1.)return lit; // under a tree there is no light left to take away
+  ${live === 'quick' ? 'return lit*AT(0.,0.);' : ''}
+  vec2 r=l.shadowRadius/l.shadowMapSize,h=r*.5;
+  float s=AT(-r.x,-r.y)+AT(r.x,-r.y)+AT(-r.x,r.y)+AT(r.x,r.y)+AT(0.,0.);
+  if(s>4.5)return lit;
+  if(s<.5)return 0.; // all agree: only the edge of a shadow needs the rest
+  return lit*(s+AT(0.,-r.y)+AT(-r.x,0.)+AT(r.x,0.)+AT(0.,r.y)+AT(-h.x,-h.y)+AT(h.x,-h.y)+AT(-h.x,h.y)+AT(h.x,h.y))/13.;
+}
+#endif`;
+
 /**
  * Teaches a lit material to read those shadows. `from`: channels that fall on it, like 'rgb'.
- * `live`: it also gets the moving shadows of the characters and obstacles.
+ * `live`: it also gets the moving shadows of the characters and obstacles; 'quick', with harder edges and one reading instead of up to thirteen.
  */
 export function shade(s, park, from, live) {
   s.uniforms.park = park; s.uniforms.moving = park.moving;
@@ -80,22 +99,12 @@ export function shade(s, park, from, live) {
     .replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>\n#ifdef USE_SHADOWMAP\nvPark=worldPosition.xz+${FALL}*worldPosition.y;\n#endif`);
   const lights = THREE.ShaderChunk.lights_fragment_begin.replace(/getShadow\( directionalShadowMap\[ i \].*?vDirectionalShadowCoord\[ i \] \)/,
     live ? 'liveShade(directionalShadowMap[ i ],directionalLightShadow,vDirectionalShadowCoord[ i ].xyz,parkShade())' : 'parkShade()');
-  s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', lights).replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
+  s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', lights + (from === 'rgb' ? '\n#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0\nirradiance*=skyLeft(vPark);\n#endif' : '')).replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
     uniform sampler2D park;uniform bool moving;varying vec2 vPark;
+    ${SKY_LEFT}
     float parkShade(){
       vec4 t=texture2D(park,vec2(vPark.x/${WIDE.toFixed(1)}+.5,-vPark.y/${LOOP.toFixed(1)}));
       return mix(${[...from].map((c) => 't.' + c).join('*')},1.,smoothstep(${(WIDE / 2 - 2).toFixed(1)},${(WIDE / 2).toFixed(1)},abs(vPark.x)));
     }
-    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-    #define AT(X,Y) texture2DCompare(m,at.xy+vec2(X,Y),at.z)
-    float liveShade(sampler2D m,DirectionalLightShadow l,vec3 at,float lit){
-      at.z+=l.shadowBias;
-      if(!moving||lit<.004||at.x<0.||at.x>1.||at.y<0.||at.y>1.||at.z>1.)return lit; // under a tree there is no light left to take away
-      vec2 r=l.shadowRadius/l.shadowMapSize,h=r*.5;
-      float s=AT(-r.x,-r.y)+AT(r.x,-r.y)+AT(-r.x,r.y)+AT(r.x,r.y)+AT(0.,0.);
-      if(s>4.5)return lit;
-      if(s<.5)return 0.; // all agree: only the edge of a shadow needs the rest
-      return lit*(s+AT(0.,-r.y)+AT(-r.x,0.)+AT(r.x,0.)+AT(0.,r.y)+AT(-h.x,-h.y)+AT(h.x,-h.y)+AT(-h.x,h.y)+AT(h.x,h.y))/13.;
-    }
-    #endif`);
+    ${liveShade(live)}`);
 }

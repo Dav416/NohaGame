@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noha: prueba de fluidez</title>
+<!-- For a real device: the game plays itself in each quality level and the results stay on the screen. ?seconds=20 for each one (default). -->
+<style>
+body{margin:0;background:#1c1512;color:#fff6e6;font:17px/1.5 system-ui,sans-serif}iframe{position:fixed;inset:0;border:0;width:100vw;height:100vh}
+#out{position:relative;padding:24px}button{font:inherit;padding:12px 22px;border:0;border-radius:99px;background:#f0701c;color:#fff}table{border-collapse:collapse;margin:16px 0}td,th{padding:6px 14px 6px 0;text-align:left}
+</style>
+<div id="out"><h1>Prueba de fluidez</h1><p>El juego se juega solo en cada calidad. Dura algo más de un minuto. No toques la pantalla.</p><button id="go">Empezar</button></div>
+<script type="module">
+import { freshGame } from './fresh.js';
+const out = document.getElementById('out'), seconds = +new URLSearchParams(location.search).get('seconds') || 20, rows = [];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function measure(level) {
+  const f = document.createElement('iframe'); f.src = `../index.html?quality=${level}&seed=3&demo`; document.body.append(f);
+  for (let i = 0; i < 1200 && f.contentWindow.noha?.mode !== 'play'; i++) await wait(50);
+  const n = f.contentWindow.noha; if (!n) { f.remove(); return null; }
+  await wait(3000); // it settles
+  const times = [], next = () => new Promise(f.contentWindow.requestAnimationFrame); let last = await next(); const end = last + seconds * 1000;
+  while (last < end) { const now = await next(); times.push(now - last); last = now; }
+  const total = times.reduce((a, b) => a + b), result = { level, fps: (times.length * 1000) / total, smooth: times.filter((t) => t < 20).length / times.length, park: Math.round(n.stage.scale * 100), size: `${n.renderer.domElement.width}x${n.renderer.domElement.height}` };
+  f.remove(); return result;
+}
+document.getElementById('go').onclick = async () => {
+  out.hidden = true; await freshGame(); try { await navigator.wakeLock?.request('screen'); } catch { /* it may dim */ }
+  for (const level of ['low', 'medium', 'high']) rows.push(await measure(level));
+  const NAMES = { low: 'Baja', medium: 'Media', high: 'Alta' };
+  out.innerHTML = `<h1>Resultado</h1><table><tr><th>Calidad<th>Cuadros por segundo<th>Cuadros a tiempo<th>Nitidez del paisaje</tr>${rows.filter(Boolean).map((r) => `<tr><td>${NAMES[r.level]}<td>${r.fps.toFixed(0)}<td>${(r.smooth * 100).toFixed(0)} %<td>${r.park} %</tr>`).join('')}</table><p>Pantalla: ${rows.find(Boolean)?.size}</p>`;
+  out.hidden = false; for (const r of rows) console.log('PASS ' + JSON.stringify(r)); console.log(`RESULT ${rows.every((r) => r && r.fps > 0) ? 'all passed' : 'failed'}`);
+};
+if (new URLSearchParams(location.search).has('auto')) document.getElementById('go').click();
+</script>
+</html>

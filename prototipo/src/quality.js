@@ -1,11 +1,12 @@
 /**
  * What the player can choose. Each level has a few steps, best first, and the game only moves between them.
  * scale: resolution of the scenery. detail: 0 to 4, see World.quality. sharp: resolution of the whole screen.
- * look: 'light' has simpler characters and no moving shadows during the run, for phones with a modest graphics chip;
+ * look: 'normal' draws characters and obstacles without reflections; 'light' has simpler characters and no moving shadows during the run, for phones with a modest graphics chip;
  * 'rich' adds smooth edges, sunbeams and shiny tiles, for real graphics cards.
  */
 export const PRESETS = {
   low: [
+    { scale: 0.85, detail: 1, sharp: 1, look: 'light' },
     { scale: 0.7, detail: 0, sharp: 1, look: 'light' },
     { scale: 0.55, detail: 0, sharp: 1, look: 'light' },
     { scale: 0.5, detail: 0, sharp: 0.9, look: 'light' },
@@ -29,16 +30,29 @@ export const PRESETS = {
 const SMOOTH = 18.5, STRUGGLING = 25; // ms a frame
 const HELPED = 0.95; // a step down has to save at least this much, or the wait is not in the drawing
 
-/** Goes down the steps until a frame fits in `budget` ms. `cost(step)` measures one. */
+/** The first step whose frame fits in `budget` ms, or the last one. `cost(step)` measures one. Each step costs less than the one before, so half of the rest is ruled out each time. */
 export async function choose(steps, cost, budget) {
-  for (let i = 0; i < steps.length; i++) if ((await cost(steps[i])) <= budget) return i;
-  return steps.length - 1;
+  let from = 0, to = steps.length - 1;
+  while (from < to) { const middle = (from + to) >> 1; if ((await cost(steps[middle])) <= budget) to = middle; else from = middle + 1; }
+  return to;
 }
 
-/** The best level with some step that fits in `budget` ms. */
-export async function recommend(cost, budget) {
-  for (const name of ['high', 'medium']) if ((await cost(PRESETS[name].at(-1))) <= budget) return name;
+/** The best level with some step that fits in `budget` ms. Medium may take up to `medium`: low is only for very old phones. */
+export async function recommend(cost, budget, medium = budget) {
+  for (const [name, most] of [['high', budget], ['medium', medium]]) if ((await cost(PRESETS[name].at(-1))) <= most) return name;
   return 'low';
+}
+
+const FEW = 2, MANY = 6; // drawings
+/**
+ * What a drawing takes, measured for about `ms`. `wait` returns when the graphics chip has finished, and on a phone that alone may take longer
+ * than drawing. So a few drawings and many are timed, waiting once each: the difference between both has no waiting in it.
+ */
+export async function drawingTime(draw, wait, ms, clock = () => performance.now()) {
+  const batch = (n) => { const from = clock(); for (let i = 0; i < n; i++) draw(); wait(); return clock() - from; }, start = clock();
+  let few = Infinity, many = Infinity; // the best of each: other programs only add time
+  for (let i = 0; i < 3 || clock() - start < ms; i++) { few = Math.min(few, batch(FEW)); many = Math.min(many, batch(MANY)); }
+  return (many - few) / (MANY - FEW);
 }
 
 /** Keeps the picture steady: changes wait for the end of the run unless the game is really struggling. */
