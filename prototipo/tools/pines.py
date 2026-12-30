@@ -4,7 +4,7 @@ Usage, then `node tools/stamp.mjs`:
     blender -b --factory-startup --python tools/pines.py [-- samples]
 
 Writes assets/pines.webp: four columns. Three tall pines, and a fourth with a bush below and a young pine above.
-WIDE and TALL, in metres, must match those of src/pines.js.
+The sizes must match PINES in src/forest.js.
 
 The light is that of the game: the sun ahead and to the left, so the player sees the shaded side with bright edges.
 Coordinates are Blender's: X right, Y ahead, Z up.
@@ -12,48 +12,22 @@ Coordinates are Blender's: X right, Y ahead, Z up.
 import math
 import os
 import sys
-import tempfile
 
-import bpy
 import numpy as np
-from mathutils import Vector
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from studio import material, mesh, photo, save, start  # noqa: E402  (Blender does not look for modules here by itself)
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 SAMPLES = int(args[0]) if args else 48
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "pines.webp")
 CELL = (512, 1024)  # pixels of a tall pine
 WIDE, TALL = 5.0, 10.0  # metres it covers; the small ones, a square of WIDE / 2
-SUN = Vector((-0.42, 0.81, 0.40)).normalized()
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-scene = bpy.context.scene
-
-
-def material(name, color, rough=0.9, through=0.0):
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    b = m.node_tree.nodes["Principled BSDF"]
-    b.inputs["Base Color"].default_value = (*color, 1)
-    b.inputs["Roughness"].default_value = rough
-    if through:
-        b.inputs["Subsurface Weight"].default_value = through
-        b.inputs["Subsurface Radius"].default_value = (0.06, 0.08, 0.10)
-    return m
-
-
+# The low sun of the game through cold mist, and a soft light from the side of the player
+start(SAMPLES, (4.6, (1, 0.83, 0.66)), (0.75, (0.80, 0.88, 1)), (0.85, (0.62, 0.76, 1)))
 NEEDLES = [material("needles0", (0.030, 0.085, 0.050)), material("needles1", (0.045, 0.115, 0.060)), material("needles2", (0.022, 0.062, 0.045))]
 BARK, SNOW = material("bark", (0.10, 0.060, 0.038)), material("snow", (0.88, 0.91, 0.96), 0.6, 0.35)
-
-
-def mesh(name, verts, faces, mat, smooth=False):
-    m = bpy.data.meshes.new(name)
-    m.from_pydata(np.asarray(verts).reshape(-1, 3).tolist(), [], np.asarray(faces).tolist())
-    m.materials.append(mat)
-    if smooth:
-        m.shade_smooth()
-    o = bpy.data.objects.new(name, m)
-    scene.collection.objects.link(o)
-    return o
 
 
 class Pine:
@@ -156,84 +130,10 @@ Pine(23, 9.0, 1.65, 0.85, 29, SPOTS[2], snow=0.34, lean=-0.15)
 Pine(31, 0.95, 0.95, 0.16, 7, SPOTS[3], snow=0.6)  # wide and low: a bush
 Pine(47, 2.2, 0.85, 0.22, 12, SPOTS[4], snow=0.5)
 
-# ---------- light: the low sun of the game through cold mist, and a soft one from the side of the player
-for name, way, energy, color, angle in [("sun", SUN, 4.6, (1, 0.83, 0.66), 2.0), ("fill", Vector((0.35, -0.8, 0.5)).normalized(), 0.75, (0.80, 0.88, 1), 40)]:
-    light = bpy.data.lights.new(name, "SUN")
-    light.energy, light.color, light.angle = energy, color, math.radians(angle)
-    o = bpy.data.objects.new(name, light)
-    o.rotation_euler = way.to_track_quat("Z", "Y").to_euler()
-    scene.collection.objects.link(o)
-world = bpy.data.worlds.new("sky")
-world.use_nodes = True
-world.node_tree.nodes["Background"].inputs[0].default_value = (0.62, 0.76, 1, 1)
-world.node_tree.nodes["Background"].inputs[1].default_value = 0.85
-scene.world = world
-
-scene.render.engine = "CYCLES"
-prefs = bpy.context.preferences.addons["cycles"].preferences
-for kind in ("OPTIX", "CUDA"):
-    try:
-        prefs.compute_device_type = kind
-        prefs.get_devices()
-        for device in prefs.devices:
-            device.use = device.type == kind
-        if any(device.use for device in prefs.devices):
-            scene.cycles.device = "GPU"
-            break
-    except TypeError:
-        pass
-print("rendering on", scene.cycles.device)
-scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.max_bounces = SAMPLES, False, 4
-scene.render.use_persistent_data = True
-scene.render.film_transparent = True
-scene.render.image_settings.file_format = "OPEN_EXR"
-scene.render.image_settings.color_mode, scene.render.image_settings.color_depth = "RGBA", "32"
-cam = bpy.data.cameras.new("eye")
-cam.type, cam.clip_end = "ORTHO", 200
-eye = bpy.data.objects.new("eye", cam)
-eye.rotation_euler = (math.pi / 2, 0, 0)
-scene.collection.objects.link(eye)
-scene.camera = eye
-
-
-def photo(x, wide, tall, w, h):
-    cam.ortho_scale = max(wide, tall)
-    eye.location = (x, -50, tall / 2 - 0.02 * tall)  # a little below the ground, so the foot is never cut
-    scene.render.resolution_x, scene.render.resolution_y = w, h
-    scene.render.filepath = os.path.join(tempfile.gettempdir(), "noha-pine.exr")
-    bpy.ops.render.render(write_still=True)
-    image = bpy.data.images.load(scene.render.filepath)
-    image.colorspace_settings.name = "Non-Color"
-    px = np.empty(w * h * 4, np.float32)
-    image.pixels.foreach_get(px)
-    bpy.data.images.remove(image)
-    os.remove(scene.render.filepath)
-    return px.reshape(h, w, 4)
-
-
 W, H = CELL
 sheet = np.zeros((H, W * 4, 4), np.float32)
 for k in range(3):
     sheet[:, k * W:(k + 1) * W] = photo(SPOTS[k], WIDE, TALL, W, H)
 for k in range(2):
     sheet[k * W:(k + 1) * W, 3 * W:] = photo(SPOTS[3 + k], WIDE / 2, WIDE / 2, W, W)
-
-# ---------- the same final colours as the screen of the game: ACES, as three.js does it
-alpha = sheet[..., 3:4]
-light = sheet[..., :3] / np.maximum(alpha, 1e-4) / 0.6
-into = np.array([[0.59719, 0.35458, 0.04823], [0.07600, 0.90834, 0.01566], [0.02840, 0.13383, 0.83777]])
-back = np.array([[1.60475, -0.53108, -0.07367], [-0.10208, 1.10813, -0.00605], [-0.00327, -0.07276, 1.07602]])
-v = light @ into.T
-v = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081)
-v = np.clip(v @ back.T, 0, 1)
-v = np.where(v <= 0.0031308, v * 12.92, 1.055 * v ** (1 / 2.4) - 0.055)
-v = np.where(alpha > 0.003, v, 0)
-print("LIGHT", [round(float(np.percentile(v[alpha[..., 0] > 0.6].mean(1), p)), 2) for p in (5, 50, 95)])
-out = bpy.data.images.new("pines", W * 4, H, alpha=True)
-out.colorspace_settings.name = "Non-Color"
-out.alpha_mode = "CHANNEL_PACKED"
-out.pixels.foreach_set(np.concatenate([v, alpha], -1).astype(np.float32).ravel())
-out.filepath_raw = os.path.abspath(OUT)
-out.file_format = "WEBP"
-out.save(quality=84)
-print("wrote", out.filepath_raw)
+save("pines", sheet)
