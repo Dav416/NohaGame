@@ -71,11 +71,11 @@ Se elige en **Configuración**. La primera vez, el juego mide el equipo y propon
 
 | Nivel | Para qué equipos | Cómo se ve |
 |---|---|---|
-| Baja | Celulares modestos | Paisaje a menor resolución y con menos pasto, sin sombras de personajes ni obstáculos. Durante la carrera, los personajes usan modelos y texturas más simples |
+| Baja | Celulares modestos | Paisaje a menor resolución y con menos pasto, sin sombras de personajes ni obstáculos y con sombras fijas del parque. Durante la carrera, los personajes usan modelos y texturas más simples |
 | Media | La mayoría | Personajes completos y todas las sombras; la resolución del paisaje se ajusta al equipo |
 | Alta | Computadoras con tarjeta gráfica dedicada | Además, rayos de sol, resplandor de atardecer, baldosas que reflejan la luz, el doble de pasto, bordes suaves y sombras más finas |
 
-Mediciones de referencia, hechas antes de agregar el sonido y que varían entre partidas:
+Mediciones anteriores al paisaje en imágenes, que varían entre partidas:
 
 | Equipo | Nivel | Fluidez |
 |---|---|---|
@@ -83,11 +83,24 @@ Mediciones de referencia, hechas antes de agregar el sonido y que varían entre 
 | Computadora con Intel UHD, ventana de tamaño celular | Media, paisaje al 60% | 60 fps |
 | Computadora con GTX 1650, 1080p | Alta, paisaje al 100% | 138 fps |
 
+Antes y después del paisaje en imágenes, en la misma computadora y con el juego corriendo solo:
+
+| Equipo | Nivel | Antes | Después |
+|---|---|---|---|
+| Intel Iris Xe, 1262x624 | Baja | 73 fps | 85 fps |
+| Intel Iris Xe, 1262x624 | Media | 50 fps | 68 fps |
+| Intel Iris Xe, 1902x984 | Media | 32 fps | 43 fps |
+| Sin tarjeta gráfica, 900x500 | Media | unos 160 ms por cuadro | 88 ms por cuadro |
+
+Falta medir el Redmi Note 17 con estos cambios. Para hacerlo, abre `tests/phone.html` en el celular: el juego se juega solo en cada calidad y muestra el resultado en la pantalla.
+
 Si va lento y tu computadora tiene dos tarjetas gráficas, elige **Alto rendimiento** para tu navegador en Configuración de Windows → Sistema → Pantalla → Gráficos.
 
 ## Cómo está hecho
 
-Para que sea fluido, casi todo queda listo durante la carga: el parque completo, sus sombras y la calidad que el equipo puede sostener. En la partida solo se calculan las sombras de lo que se mueve, los árboles lejanos usan modelos livianos y no se dibuja lo que queda fuera de la cámara. La calidad solo baja en plena partida si el juego va realmente lento.
+Para que sea fluido, casi todo queda listo durante la carga: el parque completo, sus sombras y la calidad que el equipo puede sostener. En la partida solo se calculan las sombras de lo que se mueve, los árboles lejanos, el valle y la ciudad son imágenes, y no se dibuja lo que queda fuera de la cámara. La calidad solo baja en plena partida si el juego va realmente lento.
+
+Los modelos están separados por paquetes (`park`, `noha` y `gnome`), para agregar otros paisajes o personajes sin cargar todo. Con `https` o en `localhost`, el navegador guarda el juego: la siguiente vez abre sin volver a descargar los modelos y funciona sin conexión.
 
 Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin paso de compilación. Los modelos y texturas se generan con código, y el pelaje de Noha se hace en [Blender](https://www.blender.org).
 
@@ -101,12 +114,18 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `src/sound.js` | Pasos, jadeo, ladridos, viento, jalones, choques y música, hechos con código, sin archivos de audio |
 | `src/noha.js`, `src/gnome.js` | Movimiento de los personajes |
 | `src/world.js`, `src/materials.js` | Paisaje, luz y superficies |
+| `src/grass.js`, `src/quick.js` | Pasto, y la luz económica de las plantas y el suelo |
+| `src/pictures.js` | El valle y los árboles lejanos dibujados como imágenes |
 | `src/park.js` | Arma el parque en tramos que se repiten cada 160 m y calcula sus sombras una sola vez, al cargar |
 | `src/stage.js` | Dibuja el paisaje a su propia resolución, los personajes a la de la pantalla y los efectos de luz de la calidad alta |
 | `src/framing.js` | Calcula dónde poner la cámara para que Noha se vea completa en el inicio de cualquier celular |
 | `src/quality.js` | Niveles de calidad (baja, media y alta); mide el equipo al cargar y evita cambios en plena partida |
-| `tools/bake.mjs` | Genera `assets/` (requiere `npm install`) |
-| `tools/lod.mjs` | Crea las versiones livianas de los árboles lejanos y de los personajes; `bake.mjs` lo usa al terminar |
+| `sw.js` | Guarda el juego en el dispositivo |
+| `tools/bake.mjs` | Genera `assets/`, menos el valle (requiere `npm install`) |
+| `tools/lod.mjs` | Crea las versiones livianas de los personajes; `bake.mjs` lo usa al terminar |
+| `tools/pack.mjs` | Separa los modelos en paquetes y los reduce; `bake.mjs` lo usa al terminar |
+| `tools/stamp.mjs` | Marca cada archivo de `assets/` según su contenido, para que los dispositivos sepan cuál cambió |
+| `tools/valley.py` | Dibuja el valle y la ciudad en Blender 4.5 |
 | `tools/noha.py` | Hace crecer el pelaje de Noha en Blender 4.5 y lo pasa al modelo liviano |
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
 
@@ -124,6 +143,15 @@ blender -b --factory-startup --python tools/noha.py -- tools/work
 node tools/bake.mjs models
 ```
 
-Con el servidor abierto, `tests/live.html` juega la página real, `tests/quality.html` prueba los tres niveles de calidad, `tests/sound.html` mide el sonido, `tests/settings.html` usa la configuración, `tests/modes.html` prueba los modos y los récords, `tests/phones.html` muestra el juego en varios tamaños de celular y comprueba que nada se corte ni se encime (con `?show=pause`, `end` o `play` muestra otras pantallas) y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.
+Para rehacer el valle (tarda alrededor de un minuto y medio):
+
+```bash
+blender -b --factory-startup --python tools/valley.py
+node tools/stamp.mjs
+```
+
+Ejecuta `node tools/stamp.mjs` siempre que cambies algo en `assets/`; si falta, `npm test` avisa.
+
+Con el servidor abierto, `tests/live.html` juega la página real, `tests/quality.html` prueba los tres niveles de calidad, `tests/sound.html` mide el sonido, `tests/settings.html` usa la configuración, `tests/modes.html` prueba los modos y los récords, `tests/phones.html` muestra el juego en varios tamaños de celular y comprueba que nada se corte ni se encime (con `?show=pause`, `end` o `play` muestra otras pantallas) `tests/offline.html` comprueba que todo quede guardado en el dispositivo, `tests/phone.html` mide la fluidez en un celular y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.
 
 Para medir sin que la calidad cambie, agrega `?fixed=1` a la dirección: el paisaje queda al 100 % y **Configuración** no muestra los niveles de calidad. Para jugar, usa la dirección sin eso.

@@ -4,7 +4,7 @@ import { TURF } from './grass.js';
 
 /**
  * Plants and soil fill most of the screen, and the light hardly changes within a leaf. Here it is worked out once per corner,
- * already with the final colours, and every pixel only blends the result. The looks match the full materials, which the high level keeps.
+ * already with the final colours, and every pixel only blends the result. What moves casts no shadow on them.
  */
 const v3 = (v) => `vec3(${v.map((x) => x.toFixed(5)).join(',')})`;
 const BOUNCE = new THREE.Vector3(3, 3, 11).normalize();

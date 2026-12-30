@@ -45,4 +45,5 @@ export const TURF = `vec3 wide=texture2D(map,vMapUv.yx*.4+.37).rgb;diffuseColor.
 /** Vertex code. lawn: metres with every blade, metres where it ends, blades drawn (0 to 1), width. */
 export const GROW = `float away=max(cameraPosition.z-(modelMatrix*instanceMatrix*vec4(position,1.)).z,.1),kept=min(lawn.x/away,1.);
  float up=smoothstep(0.,.14,kept*(1.-smoothstep(lawn.y-22.,lawn.y,away))*1.14-blade.z/lawn.z);
+ if(up<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
  vColor.rgb*=vec3(.86,1.,.9)*(1.5-.6*position.y/(position.y+.08));transformed.y*=up;transformed.xz+=blade.xy*(up*lawn.w/max(kept,.42)-1.);`;

@@ -15,14 +15,14 @@ Delivery: ask-on-risk; push and merge belong to the user. Tests: `npm test` in `
 ## Tasks
 
 - [x] T1 (S1, inline): measure each part with its triangles; keep pictures of the current look.
-- [ ] T2 (S1, S4, inline): lighter characters during the run, and light stand-ins for their shadows.
-- [x] T3a (S1, S4, inline): grass. Fuller, no sudden change at a distance, 34 % fewer triangles. User still has to approve the look.
-- [ ] T3b (S1, S4, inline): trees; leaves are the next largest cost.
-- [ ] T4 (S3, inline): valley and city as a picture.
-- [ ] T5 (S1, S4, inline): textures compressed for the graphics card.
-- [ ] T6 (S5, inline): light of the park baked in Blender.
-- [ ] T7 (S2, inline): a test the user can run on the Redmi, and the levels adjusted to its result.
-- [ ] T8 (S6, inline): load landscapes and characters by parts, and keep them on the device.
+- [x] T2 (S1, S4, inline): lighter characters during the run, and light stand-ins for their shadows. 5655667
+- [x] T3a (S1, S4, inline): grass. Fuller, no sudden change at a distance, 34 % fewer triangles. 0e2a3c8. Approved except Low, which was made fuller and waits for approval.
+- [x] T3b (S1, S4, inline): distant trees as pictures, plants and soil lit per corner. 5655667, 78e3bd8, and now in High too.
+- [x] T4 (S3, inline): valley and city as a picture made in Blender. 0e75847
+- [x] T5 (S1, S4, inline): less texture memory. Changed: relief at half its size on modest devices, not KTX2 (see L12).
+- [x] T6 (S5, inline): covered-sky light on ground and plants. Changed: taken from the shade worked out while loading, not baked in Blender (see L12).
+- [ ] T7 (S2, inline): `tests/phone.html` is ready; the user has to run it on the Redmi, then the levels are adjusted to its result.
+- [x] T8 (S6, inline): load landscapes and characters by parts, and keep them on the device. 0e75847
 
 ## Log
 
@@ -35,3 +35,7 @@ Delivery: ask-on-risk; push and merge belong to the user. Tests: `npm test` in `
 - L7 (2026-12-29), user: "Me gusta el nuevo pasto, menos en resolución baja ya que se ve muy pobre, pero sigamos mejorando el rendimiento". Low now draws more than twice the blades.
 - L8 (2026-12-29), user: "Creo que lo más caro sería el paisaje, y si primero lo cambiamos por imágenes para que haya mucho menos que renderizar?" Measured: scenery is about 80 % of the cost of what is drawn.
 - L9 (2026-12-29), user: "haz todas las mejoras que planteamos y pruebalas y la puntuación de aceptación es mínimo del 95% , avísame cuando termines todas y las pruebo en conjunto [...] recuerda que te puedes ayudar con blender e imágenes para el paisaje"
+- L10 (2026-12-29), user: "Pero no podemos depender de la gráfica, no tiene sentido, los celulares y muchos pcs no cuentan con una gráfica integrada no puedes fiarte de que todo tiene gráfica". Judged since then on Intel graphics and without a graphics card.
+- L11: old -> new, the game playing itself. Intel Iris Xe 1262x624: Low 73 -> 85 fps, Medium 50 -> 68. Intel 1902x984 Medium 32 -> 43. Without a card, 900x500: Medium about 160 -> 88 ms, Low 91 -> 67 (one reading). High on Intel 1262x624: 25 -> 31 fps, so it stays for dedicated cards. Triangles in Medium 458 050 -> 227 552. Download of assets 9.6 -> 7.1 MB.
+- L12: KTX2 left out: its reader adds about 0.6 MB and a build tool, and relief at half its size already saves memory. Blender light left out: the shade of the park is already worked out while loading, and a blurred copy of it gives the covered sky without another picture to download.
+- L13: 99 unit tests; pages live 25, settings 30, sound 36, modes 36, quality 11, offline 4, phone 3, phones 15 (menu) and 10 each (pause, end, play): all pass. Not measured: the Redmi.

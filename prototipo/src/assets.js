@@ -3,8 +3,16 @@ import * as THREE from 'three';
 const TYPES = { Float32Array, Uint16Array, Uint32Array, Uint8Array, Int8Array };
 const SIZE = { position: 3, normal: 3, color: 3, uv: 2, skinIndex: 4, skinWeight: 4 };
 
-/** `packs`: the landscape and the characters to load. */
-export async function loadAssets(renderer, onProgress = () => {}, packs = ['park', 'noha', 'gnome']) {
+/** The same picture at half its size, already turned the way the card wants it. Older browsers keep the whole one. */
+async function halve(t) {
+  try {
+    const { width, height } = t.image, image = await createImageBitmap(t.image, { resizeWidth: width / 2, resizeHeight: height / 2, resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    t.image = image; t.flipY = false;
+  } catch { /* as it was */ }
+}
+
+/** `packs`: the landscape and the characters to load. `modest`: relief at half its size, for devices with little memory to spare. */
+export async function loadAssets(renderer, onProgress = () => {}, modest = false, packs = ['park', 'noha', 'gnome']) {
   const base = new URL('../assets/', import.meta.url).href;
   const marks = await fetch(base + 'index.json').then((r) => r.json()), at = (file) => `${base + file}?v=${marks[file]}`; // see sw.js
   let done = 0;
@@ -16,16 +24,16 @@ export async function loadAssets(renderer, onProgress = () => {}, packs = ['park
     return r[kind]();
   };
   const loader = new THREE.TextureLoader();
-  const texture = async (file, { color = true, repeat = true } = {}) => {
-    const t = await loader.loadAsync(at(`${file}.webp`));
+  const texture = async (file, { color = true, repeat = true, relief = false } = {}) => {
+    const t = await loader.loadAsync(at(`${file}.webp`)); if (relief && modest) await halve(t);
     if (color) t.colorSpace = THREE.SRGBColorSpace;
     if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    t.anisotropy = color ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 1; // relief far away is not seen, and this is costly
     return tick(t);
   };
   const surface = async (name, rough) => {
     const [map, normalMap, roughnessMap] = await Promise.all([
-      texture(`${name}_color`), texture(`${name}_normal`, { color: false }), rough ? texture(`${name}_rough`, { color: false }) : null,
+      texture(`${name}_color`), texture(`${name}_normal`, { color: false, relief: true }), rough ? texture(`${name}_rough`, { color: false, relief: true }) : null,
     ]);
     return { map, normalMap, ...(roughnessMap && { roughnessMap }) };
   };

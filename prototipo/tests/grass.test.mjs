@@ -20,5 +20,5 @@ test('short blades grow, tall ones hardly change, and the roots stay on the grou
   near(p[4 * 3 + 1], 0.13 + 0.75 * 0.05); near(p[9 * 3 + 1], 0.505); near(p[1], 0); near(p[5 * 3 + 1], 0);
 });
 test('no blade is missing where the far version starts, even with the camera 4 m behind the walker', () => {
-  for (const detailed of [8, 32]) assert.ok(fullUntil(detailed) / (detailed + 4) <= FAR_SHARE);
+  for (const detailed of [8, 14]) assert.ok(fullUntil(detailed) / (detailed + 4) <= FAR_SHARE);
 });

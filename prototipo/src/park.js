@@ -51,7 +51,7 @@ export class Strip {
  */
 export function bakeShade(renderer, casters) {
   const long = Math.min(4096, renderer.capabilities.maxTextureSize);
-  const target = new THREE.WebGLRenderTarget(1024, long, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
+  const target = new THREE.WebGLRenderTarget(1024, long, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapT: THREE.RepeatWrapping, anisotropy: 2 });
   const scene = new THREE.Scene(), camera = new THREE.Camera(), turn = { value: 0 };
   for (const { geometry, matrices, channel, map } of casters) {
     const material = new THREE.ShaderMaterial({

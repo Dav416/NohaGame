@@ -278,10 +278,10 @@ export class World {
 
   scenery(dist) {
     const { rich } = this;
-    this.trees.place(dist, { behind: 13, detailed: rich ? 60 : 21, reach: this.reach });
+    this.trees.place(dist, { behind: 9, detailed: rich ? 41 : 21, reach: this.reach });
     const { detailed, reach } = this.lawn;
-    this.grass.place(dist, { behind: 8, detailed, reach });
-    this.lush.place(dist, { behind: 8, detailed, reach: rich ? reach : -99 });
+    this.grass.place(dist, { behind: 4, detailed, reach });
+    this.lush.place(dist, { behind: 4, detailed, reach: rich ? reach : -99 });
     this.ground.position.z = -Math.floor(dist / 20) * 20;
   }
 
@@ -302,20 +302,14 @@ export class World {
     for (const p of this.puffs) { if (p.life <= 0) continue; p.life -= dt; if (p.life <= 0) { p.s.visible = false; continue; } const k = 1 - p.life / p.max; p.s.position.addScaledVector(p.v, dt); p.v.multiplyScalar(1 - 2 * dt); p.s.scale.setScalar(p.size * (0.5 + k * 1.8)); p.s.material.opacity = 0.42 * (1 - k); }
   }
 
-  /** Plants and soil with every pixel lit on its own (rich), or the quick ones. */
-  dress(rich) {
-    const { mat } = this, use = (list, name) => { for (const m of list) if (m.material === mat[name] || m.material === mat.quick[name]) m.material = rich ? mat[name] : mat.quick[name]; };
-    use(this.trees.all.flat(), 'leaves'); use([...this.grass.all, ...this.lush.all].flat(), 'grass'); use(this.floor, 'ground'); use([this.small[0], this.drift], 'drift'); use([this.small[1]], 'petals');
-  }
-
   quality(level, rich = false) { // 0 lowest, 4 highest
-    this.rich = rich; this.dress(rich); this.floor[0].material = rich ? this.mat.tiles : this.mat.path;
+    this.rich = rich; this.floor[0].material = rich ? this.mat.tiles : this.mat.path;
     this.reach = [84, 84, 108, 126, 146][level];
     for (const m of this.small) m.count = 180 * [2, 2, 2, 3, 5][level]; // whole 20 m stretches, nearest first
-    const drawn = [0.45, 0.55, 0.75, 1, 1][level], total = this.blades[0].index.count / 9; this.lawn = rich ? { detailed: 32, reach: 104 } : { detailed: 8, reach: 80 };
+    const drawn = [0.45, 0.55, 0.75, 1, 1][level], total = this.blades[0].index.count / 9; this.lawn = rich ? { detailed: 14, reach: 104 } : { detailed: 8, reach: 80 };
     this.blades.forEach((g, far) => { g.setDrawRange(0, Math.floor(total * drawn * (far ? FAR_SHARE : 1)) * (far ? 3 : 9)); });
     this.mat.lawn.value.set(fullUntil(this.lawn.detailed), this.lawn.reach, drawn, [1.8, 1.7, 1.45, 1.35, 1.2][level]); // fewer blades, each one wider
-    const { shadow } = this.sun, c = shadow.camera; this.texel = 26 / [1024, 1024, 1280, 1536, 2560][level];
+    const { shadow } = this.sun, c = shadow.camera; this.texel = 26 / [1024, 1024, 1024, 1280, 2560][level];
     const wide = Math.ceil((c.right - c.left) / this.texel), high = Math.ceil((c.top - c.bottom) / this.texel);
     if (shadow.mapSize.x !== wide) { shadow.mapSize.set(wide, high); c.right = c.left + wide * this.texel; c.top = c.bottom + high * this.texel; c.updateProjectionMatrix(); shadow.map?.dispose(); shadow.map = null; }
   }

@@ -42,7 +42,7 @@ let quality = null, sharp = 1;
 function resize() { barWidth = $('bar').clientWidth; stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2) * sharp); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 let preset = PRESETS[query.get('quality')] ? query.get('quality') : null, light = false, measuring = false, versions = [];
 /** The light characters are only for the run: in the menu the camera comes close. */
-function dress() { const near = mode === 'menu' && !measuring, version = near || stage.style === 'rich' ? 'full' : light ? 'light' : 'run'; for (const change of versions) change(version); }
+function dress() { const near = mode === 'menu' && !measuring, version = near ? 'full' : light ? 'light' : 'run'; for (const change of versions) change(version); }
 function apply(s) { world.quality(s.detail, s.look === 'rich'); world.scenery(game.dist); light = s.look === 'light'; stage.look(s.look); dress(); stage.scale = s.scale; if (s.sharp === sharp) stage.setScale(s.scale); else { sharp = s.sharp; resize(); } }
 /** Draws the view of a run for a moment and returns what a frame takes, waiting for the graphics card each time. */
 async function cost(ms) {
@@ -329,7 +329,7 @@ async function coin() {
 
 (async () => {
   try {
-    const assets = await loadAssets(renderer, (k) => { $('text').textContent = `Cargando… ${Math.round(k * 100)}%`; });
+    const assets = await loadAssets(renderer, (k) => { $('text').textContent = `Cargando… ${Math.round(k * 100)}%`; }, !strong);
     mat = makeMaterials(assets, renderer); world = new World(scene, assets, mat, await coin()); noha = new Noha(assets, mat); gnome = new Gnome(assets, mat);
     scene.add(toActors(noha.group), toActors(gnome.group)); stage = new Stage(renderer, scene, world.sun, world.floor, mat.park.moving);
     versions = [noha.group, gnome.group].map((g) => versionsOf(g, assets, mat));

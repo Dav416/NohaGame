@@ -2,7 +2,7 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
-**Ahora:** las etapas 1 y 2 están terminadas y el desarrollo está en pausa antes de la 3. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
+**Ahora:** las etapas 1 y 2 están terminadas. Antes de la 3 se renovó la base visual (rama `perf/visual-base`), que falta aprobar y medir en el celular. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
 
 ## Etapas
 
@@ -13,13 +13,13 @@ Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el mo
 | 3. Peligros nuevos | Árboles que se caen y conejos que se atraviesan | Pendiente |
 | 4. Puntuaciones | Base de datos y tabla con los tres primeros lugares | Pendiente; falta elegir dónde guardar los datos |
 | 5. Paisajes | Preparar el juego para cambiar de apariencia según los metros | Pendiente; los paisajes se definen después |
-| 6. Motor | Estudiar si conviene un motor más potente | Pendiente; es un estudio, no una migración |
+| 6. Motor | Estudiar si conviene un motor más potente | Estudiado: se sigue con three.js y cambia la forma de construir el paisaje |
 
 Las puntuaciones van después de los huesos y los peligros porque estos cambian hasta dónde se puede llegar: las marcas anteriores dejarían de ser comparables.
 
 ## Para retomar
 
-1. **Medir en el celular.** Falta comprobar la fluidez en el Redmi Note 17 con el sonido, el confeti del récord y los huesos.
+1. **Medir en el celular.** Abrir `tests/phone.html` en el Redmi Note 17. La meta es calidad Media a 60 fps; si no llega, se ajustan los niveles antes de seguir.
 2. **Empezar la etapa 3** en una rama nueva creada desde `main`.
 3. **Antes de la etapa 4**, elegir dónde guardar las puntuaciones. Es la única etapa que espera una decisión para empezar.
 
@@ -76,8 +76,8 @@ Después de cambiarlos, `npm test` y `node tools/difficulty.mjs` muestran si el 
 
 ### 6. Motor
 
-- [ ] Comparar con mediciones el motor actual (three.js) y las alternativas.
-- [ ] Recomendar un camino sencillo de mantener. Cambiar de motor es una decisión aparte.
+- [x] Comparar el motor actual (three.js) y las alternativas.
+- [x] Recomendar un camino sencillo de mantener: seguir con three.js. Si el Redmi no alcanza la meta, la alternativa es PlayCanvas.
 
 ## Cómo se trabaja cada etapa
 
@@ -89,3 +89,4 @@ Después de cambiarlos, `npm test` y `node tools/difficulty.mjs` muestran si el 
 |---|---|---|
 | 1 | `feat/endless` | Sí |
 | 2 | `feat/bones` | Sí |
+| Base visual | `perf/visual-base` | No |
