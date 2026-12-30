@@ -114,7 +114,7 @@ export function quickPath({ map, normalMap, park }) {
  */
 export function quickProp({ map, park, gain = 1 }) {
   return new THREE.ShaderMaterial({
-    fog: true, toneMapped: false, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: map }, park },
+    side: THREE.DoubleSide, fog: true, toneMapped: false, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: map }, park },
     vertexShader: `varying vec2 vMapUv;varying float vLit;uniform sampler2D park;
       #include <common>
       #include <fog_pars_vertex>
@@ -137,10 +137,10 @@ export function quickProp({ map, park, gain = 1 }) {
 }
 
 /** The dark where an obstacle meets the ground, soft at its edges. The lower levels draw no moving shadows, and without it obstacles look afloat. */
-export const quickFoot = () => new THREE.ShaderMaterial({
+export const quickFoot = (dark = 0.72) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, toneMapped: false,
   vertexShader: 'varying vec2 vAt;void main(){vAt=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'varying vec2 vAt;void main(){vec2 k=1.-smoothstep(vec2(.55,.15),vec2(1.),abs(vAt));gl_FragColor=vec4(.035,.02,.015,.72*k.x*k.y);}',
+  fragmentShader: `varying vec2 vAt;void main(){vec2 k=1.-smoothstep(vec2(.55,.15),vec2(1.),abs(vAt));gl_FragColor=vec4(.035,.02,.015,${dark}*k.x*k.y);}`,
 });
 
 /** Soil: its light changes slowly, and the lawn covers it, so it keeps its picture and the shade of the trees and loses the fine relief. */

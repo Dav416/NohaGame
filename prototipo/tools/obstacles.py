@@ -20,7 +20,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "assets")
 SAMPLES = int(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else 64
-SIZE = 1024
+SIZE = 1024  # the picture, square
 rng = np.random.default_rng(5)
 
 # ---------- helpers
@@ -29,6 +29,10 @@ rng = np.random.default_rng(5)
 def smooth(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
+
+
+def unit(v):
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
 
 def mix(a, b, t):
@@ -97,8 +101,9 @@ def frame(points, t):
 PALE, WARM, WOOD, GAP = (0.72, 0.60, 0.41), (0.54, 0.43, 0.27), (0.36, 0.23, 0.12), (0.16, 0.07, 0.03)
 
 
-def bark(points, scale=1.0):
-    """A trunk or branch covered with pale plates; between them shows the red wood below."""
+def bark(points, scale=1.0, tone=None, roots=0.0):
+    """A trunk or branch covered with pale plates; between them shows the red wood below. roots: how far they spread at its foot."""
+    pale, warm = tone or (PALE, WARM)
     length = np.sum(np.linalg.norm(np.diff(np.array(points)[:, :3], axis=0), axis=1))
     radius = np.mean(np.array(points)[:, 3])
     around, long = max(5, round(2 * math.pi * radius / (0.085 * scale))), length / (0.95 * scale)  # longer than wide, or they look like cobbles
@@ -114,8 +119,10 @@ def bark(points, scale=1.0):
         rough = layers(v * long * 5, u * around * 2, around * 2)
         lost = smooth(0.90, 0.93, who)  # some plates fell off
         raised = smooth(0.03, 0.13, inside + 0.14 * (rough - 0.5)) * (1 - lost)
+        if roots:
+            r = r + roots * np.exp(-(place[..., 1].clip(0) / 0.2)) * (0.35 + 0.65 * np.maximum(0, np.cos(a * 5 + 0.6)) ** 1.5)
         r = r * lumps + (0.022 * scale * raised * (0.6 + 0.8 * who) + 0.006 * scale * grain if fine else 0.016 * scale)
-        color = mix(WARM, PALE, smooth(0.1, 0.75, who * 0.75 + grain * 0.45))
+        color = mix(warm, pale, smooth(0.1, 0.75, who * 0.75 + grain * 0.45))
         fibre = layers(v * length * 1.8, u * around * 5, around * 5)  # bare wood, with its lines along the trunk
         bare = mix(GAP, WOOD, smooth(0.25, 0.6, fibre) * np.maximum(lost * smooth(0.02, 0.14, inside), 0.45))
         color = mix(bare, color * (0.74 + 0.26 * smooth(0.28, 0.55, fibre) + 0.2 * grain)[..., None], raised)
@@ -198,9 +205,9 @@ def painted():
     return m
 
 
-def mossy_stone():
-    """Pale worn stone, with moss where water stays: on top, in the hollows and near the ground."""
-    m, t, shader = material("stone")
+def weathered(name, base_, stain=(0.55, 0.51, 0.44), pore=(0.42, 0.40, 0.36), moss_=0.0, veins=(), rough=0.5):
+    """A worn surface, with moss where water stays: on top, in the hollows and near the ground. moss_: more or less of it."""
+    m, t, shader = material(name)
     new, link = t.nodes.new, t.links.new
     place = new("ShaderNodeTexCoord").outputs["Object"]
 
@@ -241,23 +248,30 @@ def mossy_stone():
         link(source, n.inputs[0])
         return n.outputs["Y"]
 
-    base = ramp(cloud(4, 8), [(0.32, (0.40, 0.37, 0.31)), (0.66, (0.72, 0.69, 0.60))])
-    stains = ramp(cloud(11, 8), [(0.36, (0.55, 0.51, 0.44)), (0.52, (1, 1, 1))])
-    pores = ramp(cloud(60, 4), [(0.36, (0.42, 0.40, 0.36)), (0.45, (1, 1, 1))])
+    base = ramp(cloud(4, 8), [(0.32, base_[0]), (0.66, base_[1])])
+    stains = ramp(cloud(11, 8), [(0.36, stain), (0.52, (1, 1, 1))])
+    pores = ramp(cloud(60, 4), [(0.36, pore), (0.45, (1, 1, 1))])
+
+    def over(cover, below, above):
+        n = new("ShaderNodeMix")
+        n.data_type = "RGBA"
+        link(cover, n.inputs["Factor"])
+        link(below, n.inputs["A"])
+        link(above, n.inputs["B"])
+        return n.outputs["Result"]
+
     stone = blend("MULTIPLY", 0.8, blend("MULTIPLY", 0.8, base, stains), pores)
+    for size, color in veins:
+        line = ramp(math_("ABSOLUTE", math_("SUBTRACT", cloud(size, 7), 0.5), 0), [(0.0, (0.95, 0.95, 0.95)), (0.035, (0, 0, 0))])
+        stone = over(line, stone, ramp(cloud(20, 4), [(0.3, tuple(c * 0.7 for c in color)), (0.6, color)]))
     up = math_("MULTIPLY", height(new("ShaderNodeNewGeometry").outputs["Normal"]), 0.05)
     low = math_("MULTIPLY", math_("SUBTRACT", 0.25, height(place)), 0.16)
-    wet = math_("ADD", math_("ADD", cloud(3.4, 9), up), math_("MAXIMUM", low, 0))
+    wet = math_("ADD", math_("ADD", cloud(3.4, 9), math_("ADD", up, moss_)), math_("MAXIMUM", low, 0))
     moss = ramp(cloud(45, 5), [(0.35, (0.05, 0.10, 0.015)), (0.65, (0.18, 0.27, 0.055))])
     cover = ramp(wet, [(0.555, (0, 0, 0)), (0.60, (0.9, 0.9, 0.9))])
-    n = new("ShaderNodeMix")
-    n.data_type = "RGBA"
-    link(cover, n.inputs["Factor"])
-    link(stone, n.inputs["A"])
-    link(moss, n.inputs["B"])
-    link(n.outputs["Result"], shader.inputs["Base Color"])
+    link(over(cover, stone, moss), shader.inputs["Base Color"])
     bump = new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.5, 0.01
+    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = rough, 0.01
     link(cloud(38, 6), bump.inputs["Height"])
     link(bump.outputs["Normal"], shader.inputs["Normal"])
     return m
@@ -310,22 +324,102 @@ def bench():
         o = bpy.context.view_layer.objects.active
         o.name = name
         if fine:  # chipped by the years
-            r = o.modifiers.new("one", "REMESH")
-            r.mode, r.voxel_size = "VOXEL", 0.009
-            for size, strength in ((0.22, 0.030), (0.05, 0.014)):
-                texture = bpy.data.textures.new("worn", "CLOUDS")
-                texture.noise_scale, texture.noise_depth = size, 3
-                d = o.modifiers.new("worn", "DISPLACE")
-                d.texture, d.strength, d.mid_level = texture, strength, 0.5
-            apply(o)
+            wear(o, 0.009, ((0.22, 0.030), (0.05, 0.014)))
         for p in o.data.polygons:
             p.use_smooth = True
         return o
 
     fine, light = build("bench_fine", True), build("bench", False)
-    fine.data.materials.append(mossy_stone())
+    fine.data.materials.append(weathered("stone", ((0.40, 0.37, 0.31), (0.72, 0.69, 0.60))))
     unwrap(light, (0.0, 0.56, 0.44, 0.44))
     return [(fine, light)]
+
+
+def wear(o, voxel, bumps):
+    """Makes one body of all its pieces and wears its surface. bumps: (size, strength) of each layer."""
+    r = o.modifiers.new("one", "REMESH")
+    r.mode, r.voxel_size = "VOXEL", voxel
+    for size, strength in bumps:
+        texture = bpy.data.textures.new("worn", "CLOUDS")
+        texture.noise_scale, texture.noise_depth = size, 3
+        d = o.modifiers.new("worn", "DISPLACE")
+        d.texture, d.strength, d.mid_level = texture, strength, 0.5
+    apply(o)
+    for p in o.data.polygons:
+        p.use_smooth = True
+
+
+# ---------- leaves: solid ones, cheaper than pictures with holes
+LEAF = [((0.46 + 0.13 * k, 0.58, 0.11, 0.12), c) for k, c in enumerate(((0.17, 0.34, 0.03), (0.27, 0.40, 0.04), (0.11, 0.26, 0.025)))]
+
+
+def leaf(place, facing, along, size, kind):
+    """One broad leaf with its point, folded along the middle."""
+    facing, along = unit(np.array(facing, float)), np.array(along, float)
+    along = unit(along - facing * (along @ facing))
+    side = np.cross(along, facing)
+
+    def f(u, v, fine):
+        wide = 0.47 * np.sin(math.pi * v.clip(0, 1) ** 0.62) ** 0.85
+        x = (u - 0.5) * 2 * wide
+        rise = np.abs(x) * 0.45 - 0.35 * (v - 0.4) ** 2
+        out = np.array(place) + (side * x[..., None] + along * v[..., None] + facing * rise[..., None]) * size
+        vein = np.maximum(smooth(0.05, 0.015, np.abs(x)), 0.6 * smooth(0.10, 0.03, np.abs(((v - np.abs(x) * 0.8) * 6) % 1 - 0.5)) * smooth(0.0, 0.1, np.abs(x)))
+        color = mix(np.array(LEAF[kind][1]) * 0.85, np.array(LEAF[kind][1]) * 1.15, layers(u * 5, v * 5))
+        return out, mix(color, (0.38, 0.55, 0.14), vein * 0.5)
+
+    return f
+
+
+def leaves(name, spots):
+    """Light leaves at (place, facing, along, size). They wear the picture of the three of sample_leaves()."""
+    return [grid(f"{name}{k}", leaf(*spot, k % 3), 2, 3, False, LEAF[k % 3][0], True) for k, spot in enumerate(spots)]
+
+
+def sample_leaves():
+    """Three leaves alone in the air, only to take their picture."""
+    pairs = []
+    for k in range(3):
+        f = leaf((2.0 * k, 2, 0), (0, 0.55, 0.85), (0.2, -1, 0), 0.3, k)
+        fine = grid(f"leaf{k}_fine", f, 60, 80, True, flip=True)
+        fine.data.materials.append(painted())
+        pairs.append((fine, grid(f"leaf{k}", f, 2, 3, False, LEAF[k][0], True)))
+    return pairs
+
+
+BROWN = ((0.30, 0.20, 0.11), (0.17, 0.105, 0.055))  # like the trees of the park
+
+
+def limbs(name, lines, row):
+    """Thin branches. row: their place in the picture."""
+    out = []
+    for k, line in enumerate(lines):
+        f = bark(line, 0.5, BROWN)
+        fine, light = grid(f"{name}{k}_fine", f, 160, 300, True), grid(f"{name}{k}", f, 6, 4, False, (0.46 + 0.2 * (row + k), 0.72, 0.19, 0.06))
+        fine.data.materials.append(painted())
+        out.append((fine, light))
+    return out
+
+
+def branch():
+    """The arm that crosses the path at the height of the head, with broad leaves all along. Its tree is one of the park."""
+    own = np.random.default_rng(12)
+    line = [[-3.3, 1.25, 0, 0.17], [-2.2, 1.42, 0.03, 0.145], [-0.6, 1.36, -0.02, 0.125], [1.2, 1.40, 0.02, 0.10], [2.9, 1.52, 0, 0.035]]
+    pairs = []
+    f = bark(line, 0.9, BROWN)
+    fine, light = grid("arm_fine", f, 500, 2200, True), grid("arm", f, 10, 14, False, (0.46, 0.80, 0.53, 0.17))
+    fine.data.materials.append(painted())
+    pairs.append((fine, light))
+    twigs = [[[-1.4, 1.42, 0, 0.055], [-1.05, 1.72, 0.08, 0.038], [-0.75, 2.02, 0.10, 0.012]], [[0.5, 1.4, 0, 0.05], [0.9, 1.68, 0.08, 0.035], [1.4, 1.92, 0.12, 0.012]]]
+    pairs += limbs("twig", twigs, 0)
+    spots = []
+    for path, n, size in ((line, 40, 0.34), (twigs[0], 7, 0.30), (twigs[1], 7, 0.30)):
+        for t in np.linspace(0.16 if path is line else 0.35, 1.0, n):
+            place, r = curve(path, np.array(t))
+            a = own.uniform(0, 2 * math.pi)
+            out = np.array([own.uniform(-0.5, 0.9), math.sin(a) * 0.8 + 0.25, 0.35 + 0.4 * abs(math.cos(a))])
+            spots.append((place + np.array([0, math.sin(a) * 0.7, 0.7]) * r, np.array([own.uniform(-0.35, 0.35), 0.55, 0.85]), out, size * own.uniform(0.75, 1.2)))
+    return pairs, leaves("arm_leaf", spots)
 
 
 def apply(o):
@@ -413,21 +507,26 @@ def main():
     node.image = image
     t.nodes.active = node
 
-    kinds = {"log": log(), "bench": bench()}
-    every = [o for pairs in kinds.values() for pair in pairs for o in pair]
+    kinds = {"log": (log(), []), "bench": (bench(), []), "leaf": (sample_leaves(), [])}
+    kinds["branch"] = branch()
+    every = [o for pairs, extra in kinds.values() for o in [*extra, *(o for pair in pairs for o in pair[:2])]]
     parts = {}
-    for name, pairs in kinds.items():
-        mine = {o for pair in pairs for o in pair}
+    for name, (pairs, extra) in kinds.items():
+        mine = {o for pair in pairs for o in pair[:2]}  # extra ones wear a picture already taken
         for o in every:
             o.hide_render = o not in mine
-        for _, light in pairs:
+        for _, light, *_ in pairs:
             light.data.materials.clear()
             light.data.materials.append(paper)
             light.visible_shadow = light.visible_diffuse = False  # only the detailed one gives shade
-        for fine, light in pairs:
+        for fine, light, *far in pairs:
             pick(light, fine)
+            b = bpy.context.scene.render.bake
+            b.cage_extrusion, b.max_ray_distance = (far[0], far[0] * 2.5) if far else (0.05, 0.12)
             bpy.ops.object.bake(type="COMBINED", pass_filter={"DIRECT", "INDIRECT", "COLOR", "DIFFUSE"})
-        parts[name] = export([light for _, light in pairs])
+        if name == "leaf":
+            continue
+        parts[name] = export([light for _, light, *_ in pairs] + extra)
         print(f"{name}: {parts[name]['index'].size // 3} triangles")
     save_pack(parts)
     save_picture(image)

@@ -202,7 +202,9 @@ export class World {
     else if (row.look === 'pile') { // logs side by side for as long as the jump has to be
       const n = Math.max(3, Math.round((row.depth * 2) / 0.62)); for (let i = 0; i < n; i++) { const o = mesh(G('log'), m.prop); o.position.z = (i / (n - 1) - 0.5) * 2 * row.depth; o.position.x = 0.12 * (rnd(i, row.id) - 0.5); o.rotation.y = i % 2 ? Math.PI : 0; g.add(o); } g.add(this.foot(5.7, row.depth * 2 + 1.1));
     } else if (row.look === 'bone') { const b = this.bone(); b.position.x = LANES[row.lanes[0]]; g.add(b); }
-    else if (row.look === 'branch') { const l = mesh(G('branchLeaves'), m.branchLeaves); l.customDepthMaterial = this.leafDepth(); g.add(mesh(G('branch'), m.branchBark), l); if (row.id % 2) g.scale.x = -1; }
+    else if (row.look === 'branch') { // a tree of the park with an arm of its own; the shade below tells where to duck
+      const l = mesh(G('branchTreeLeaves'), m.treeLeaves); l.customDepthMaterial = this.leafDepth(); g.add(mesh(G('branchTree'), m.bark), l, mesh(G('branch'), m.prop), this.foot(5.6, 1.5, m.below)); if (row.id % 2) g.scale.x = -1;
+    }
     else for (const lane of row.lanes) {
       const o = new THREE.Group(); o.position.x = LANES[lane]; g.add(o);
       if (row.look === 'bench') o.add(mesh(G('bench'), m.prop), this.foot(2, 1.1));
@@ -214,9 +216,9 @@ export class World {
     return g;
   }
   /** Soft dark on the ground under an obstacle, `wide` by `deep` metres. */
-  foot(wide, deep) {
+  foot(wide, deep, material = this.mat.foot) {
     this.sole ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    const o = new THREE.Mesh(this.sole, this.mat.foot); o.scale.set(wide, 1, deep); o.position.y = 0.015; return o;
+    const o = new THREE.Mesh(this.sole, material); o.scale.set(wide, 1, deep); o.position.y = 0.015; return o;
   }
   /** Reflections on the obstacles are only for the high level: they are drawn at full resolution. */
   finish(g) { g.traverse((o) => { if (!o.isMesh) return; const full = (o.userData.full ??= o.material); o.material = this.rich ? full : this.mat.matte(full); }); }
