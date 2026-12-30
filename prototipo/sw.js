@@ -24,7 +24,8 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const kept = () => caches.match(request, { ignoreSearch: !marked, cacheName: KEPT });
     if (marked) { const found = await kept(); if (found) return found; }
-    try { const answer = await fetch(request); e.waitUntil(keep(request, answer.clone())); return answer; }
+    // The browser may reuse code for some minutes, which would mix two versions: 'no-cache' makes it check with the server
+    try { const answer = await (marked ? fetch(request) : fetch(request.url, { cache: 'no-cache', redirect: request.mode === 'navigate' ? 'manual' : 'follow' }));e.waitUntil(keep(request, answer.clone())); return answer; }
     catch (error) { const found = await kept(); if (found) return found; throw error; }
   })());
 });

@@ -130,7 +130,7 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
 
 ```bash
-npm test                     # pruebas de las reglas, los huesos, los récords, los gestos, el encuadre, la calidad, el sonido y los volúmenes
+npm test                     # pruebas de las reglas, los huesos, los récords, los gestos, el encuadre, la calidad, el sonido, los volúmenes y el guardado en el dispositivo
 node tools/difficulty.mjs    # metros que alcanzan los jugadores simulados en cada modo
 ```
 
