@@ -87,9 +87,12 @@ export class World {
     this.grass = new Strip(scene, 8, [{ near, far: thin, material: mat.grass, order: 2, receive: true, matrices: tiles }]);
     this.lush = new Strip(scene, 8, [{ near, far: thin, material: mat.grass, order: 2, receive: true, matrices: more }]);
     this.pictures = new TreePictures([0, 1].map((k) => [{ geometry: G('trunk' + k), material: mat.treeBark, receive: true }, { geometry: G('leaves' + k), material: mat.leaves, receive: false }]));
+    // Autumn: most trees stay green, others turn gold or orange. Those of the obstacles are always green, to stand out from the path
+    const autumn = [[0.52, [1, 1, 1]], [0.70, [1.7, 1.1, 0.9]], [0.87, [2.6, 1.1, 0.8]], [1, [2.7, 0.72, 0.7]]].map(([upTo, c]) => [upTo, new THREE.Color(...c)]);
+    const tints = trees.map((list, k) => list.map((_, i) => autumn.find(([upTo]) => rnd(i, 40 + k) <= upTo)[1]));
     this.trees = new Strip(scene, 20, [0, 1].flatMap((k) => [
       { near: G('trunk' + k), material: mat.treeBark, order: 1, receive: true, matrices: trees[k] },
-      { near: G('leaves' + k), far: this.pictures.shape(k), farMaterial: this.pictures.material, material: mat.leaves, order: 1, receive: false, matrices: trees[k] },
+      { near: G('leaves' + k), far: this.pictures.shape(k), farMaterial: this.pictures.material, material: mat.leaves, order: 1, receive: false, matrices: trees[k], tints: tints[k] },
     ]));
     this.casters = [0, 1].flatMap((k) => [{ geometry: G('trunk' + k), matrices: trees[k], channel: 0 }, { geometry: G('leaves' + k), matrices: trees[k], channel: 1, map: assets.tex.leaf }]);
   }

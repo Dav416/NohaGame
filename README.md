@@ -113,7 +113,7 @@ Para que sea fluido, casi todo queda listo durante la carga: el parque completo,
 
 Los modelos están separados por paquetes (`park`, `props`, `noha` y `gnome`), para agregar otros paisajes o personajes sin cargar todo. Con `https` o en `localhost`, el navegador guarda el juego: la siguiente vez abre sin volver a descargar los modelos y funciona sin conexión.
 
-Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin paso de compilación. Los modelos y texturas se generan con código, y el pelaje de Noha, el tronco y la banca se hacen en [Blender](https://www.blender.org). El tronco y la banca llevan su luz pintada en la textura; los demás obstáculos reciben un poco de luz del lado del jugador. Así se distinguen del camino incluso en la sombra.
+Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin paso de compilación. Los modelos y texturas se generan con código, y el pelaje de Noha, el tronco, la banca y la rama que cruza el camino se hacen en [Blender](https://www.blender.org). Esos tres obstáculos llevan su luz pintada en la textura; los demás obstáculos reciben un poco de luz del lado del jugador. Así se distinguen del camino incluso en la sombra.
 
 | Dentro de `prototipo/` | Qué contiene |
 |---|---|
@@ -132,12 +132,12 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `src/framing.js` | Calcula dónde poner la cámara para que Noha se vea completa en el inicio de cualquier celular |
 | `src/quality.js` | Niveles de calidad (baja, media y alta); mide el equipo al cargar y evita cambios en plena partida |
 | `sw.js` | Guarda el juego en el dispositivo |
-| `tools/bake.mjs` | Genera `assets/`, menos el valle, el tronco y la banca (requiere `npm install`) |
+| `tools/bake.mjs` | Genera `assets/`, menos lo que se hace en Blender (requiere `npm install`). `textures leaf,bark` rehace solo esas texturas |
 | `tools/lod.mjs` | Crea las versiones livianas de los personajes; `bake.mjs` lo usa al terminar |
 | `tools/pack.mjs` | Separa los modelos en paquetes y los reduce; `bake.mjs` lo usa al terminar |
 | `tools/stamp.mjs` | Marca cada archivo de `assets/` según su contenido, para que los dispositivos sepan cuál cambió |
 | `tools/valley.py` | Dibuja el valle y la ciudad en Blender 4.5 |
-| `tools/obstacles.py` | Modela el tronco y la banca en Blender 4.5 y pinta su luz en la textura |
+| `tools/obstacles.py` | Modela el tronco, la banca y la rama en Blender 4.5 y pinta su luz en la textura |
 | `tools/noha.py` | Hace crecer el pelaje de Noha en Blender 4.5 y lo pasa al modelo liviano |
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
 
@@ -162,7 +162,7 @@ blender -b --factory-startup --python tools/valley.py
 node tools/stamp.mjs
 ```
 
-Para rehacer el tronco y la banca (tarda alrededor de un minuto):
+Para rehacer el tronco, la banca y la rama (tarda alrededor de un minuto):
 
 ```bash
 blender -b --factory-startup --python tools/obstacles.py
