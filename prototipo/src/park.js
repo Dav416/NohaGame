@@ -11,21 +11,21 @@ export const SKY_LEFT = `float skyLeft(vec2 g){vec4 t=textureLod(park,vec2(g.x/$
   return mix(.45+.55*t.g*mix(t.b,1.,.4),1.,smoothstep(${(WIDE / 2 - 5).toFixed(1)},${(WIDE / 2).toFixed(1)},abs(g.x)));}`;
 const wrap = THREE.MathUtils.euclideanModulo;
 
-/** Things repeated along the park, cut in stretches of `size` metres. Each stretch has a near and a far version. */
+/** Things repeated along the park, cut in stretches of `size` metres. Each stretch has a near and a far version. `tints`: a colour for each thing. */
 export class Strip {
   constructor(parent, size, layers) {
     this.size = size;
     this.stretches = Array.from({ length: LOOP / size }, () => ({ near: [], far: [] }));
     /** Every mesh, by layer */
-    this.all = layers.map(({ near, far, material, farMaterial = material, order, receive, matrices }) => {
+    this.all = layers.map(({ near, far, material, farMaterial = material, order, receive, matrices, tints }) => {
       const parts = this.stretches.map(() => []), meshes = [];
-      for (const m of matrices) parts[Math.floor(wrap(-m.elements[14], LOOP) / size) % parts.length].push(m);
+      matrices.forEach((m, i) => parts[Math.floor(wrap(-m.elements[14], LOOP) / size) % parts.length].push([m, tints?.[i]]));
       parts.forEach((list, k) => {
         if (!list.length) return;
         for (const [geometry, slot, look] of [[near, 'near', material], [far, 'far', farMaterial]]) {
           if (!geometry) continue; // another layer stands for it
           const mesh = new THREE.InstancedMesh(geometry, look, list.length);
-          list.forEach((m, i) => mesh.setMatrixAt(i, m));
+          list.forEach(([m, tint], i) => { mesh.setMatrixAt(i, m); if (tint) mesh.setColorAt(i, tint); });
           mesh.receiveShadow = receive; mesh.renderOrder = order; mesh.computeBoundingSphere();
           parent.add(mesh); meshes.push(mesh); this.stretches[k][slot].push(mesh);
         }

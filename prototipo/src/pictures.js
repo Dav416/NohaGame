@@ -52,7 +52,7 @@ export class TreePictures {
     this.box = [side, -0.4, top + 0.1];
     this.material = new THREE.ShaderMaterial({
       uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: null } }, fog: true, toneMapped: false,
-      vertexShader: `attribute float kind;varying vec2 vAt;
+      vertexShader: `attribute float kind;varying vec2 vAt;varying vec3 vTint;
         #include <fog_pars_vertex>
         void main(){
           vec3 o=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz;float s=length(instanceMatrix[0].xyz);
@@ -60,13 +60,17 @@ export class TreePictures {
           vec2 c=normalize(cameraPosition.xz-o.xz);
           vec4 mvPosition=viewMatrix*vec4(o+vec3(c.y,0.,-c.x)*position.x*s+vec3(0.,position.y*s,0.),1.);
           vAt=vec2((turn+uv.x)/${TURNS}.,(kind+uv.y)/${kinds.length}.);gl_Position=projectionMatrix*mvPosition;
+          vTint=vec3(1.);
+          #ifdef USE_INSTANCING_COLOR
+            vTint=pow(max(instanceColor,1.),vec3(.41666))*min(instanceColor,1.); // close to what the light and the film curve do to the real tree
+          #endif
           #include <fog_vertex>
         }`,
-      fragmentShader: `uniform sampler2D map;varying vec2 vAt;
+      fragmentShader: `uniform sampler2D map;varying vec2 vAt;varying vec3 vTint;
         #include <fog_pars_fragment>
         void main(){
           vec4 t=texture2D(map,vAt,-.6);if(t.a<.4)discard;
-          gl_FragColor=vec4(t.rgb/t.a,1.);
+          vec3 c=t.rgb/t.a;gl_FragColor=vec4(c*mix(vec3(1.),vTint,smoothstep(-.02,.05,c.g-c.r)),1.); // only the leaves, which are green, take the tint
           #include <fog_fragment>
         }`,
     });

@@ -30,6 +30,7 @@ Abre <http://localhost:8123/>. Con doble clic en `index.html` no funciona.
 - En el inicio suena la música. Casi todos los navegadores esperan al primer toque o tecla para dejarla sonar. El altavoz de arriba a la derecha la apaga ahí, no en el paseo, y se recuerda.
 - En el celular puedes encadenar movimientos sin levantar el dedo y usar los dos pulgares.
 - Tienes 3 corazones y cada golpe quita medio. El paseo termina cuando se acaban. Después de un golpe, el enano brilla durante un segundo y nada le hace daño.
+- Al terminar, Noha arrastra al enano unos metros, frena y se da vuelta a mirarlo, jadeando. Después sale el aviso con los metros y el récord.
 - Cuando Noha jale hacia un lado, mueve la correa hacia el contrario para frenarla. Si no lo haces, te lanza de costado y pierdes el control por un instante.
 
 ### Modos
@@ -74,7 +75,7 @@ Se elige en **Configuración**. La primera vez, el juego mide el equipo y propon
 |---|---|---|
 | Baja | Celulares modestos | Paisaje a menor resolución y con menos pasto, sin sombras de personajes ni obstáculos y con sombras fijas del parque. Durante la carrera, los personajes usan modelos y texturas más simples |
 | Media | La mayoría | Personajes con todas sus texturas y todas las sombras; la resolución del paisaje se ajusta al equipo |
-| Alta | Computadoras con tarjeta gráfica dedicada | Además, personajes y obstáculos que reflejan el cielo, rayos de sol, resplandor de atardecer, baldosas que reflejan la luz, el doble de pasto, bordes suaves y sombras más finas |
+| Alta | Computadoras con tarjeta gráfica dedicada | Además, personajes y casi todos los obstáculos que reflejan el cielo, rayos de sol, resplandor de atardecer, baldosas que reflejan la luz, el doble de pasto, bordes suaves y sombras más finas |
 
 Mediciones anteriores al paisaje en imágenes, que varían entre partidas:
 
@@ -111,9 +112,9 @@ Si va lento y tu computadora tiene dos tarjetas gráficas, elige **Alto rendimie
 
 Para que sea fluido, casi todo queda listo durante la carga: el parque completo, sus sombras y la calidad que el equipo puede sostener. En la partida solo se calculan las sombras de lo que se mueve, los árboles lejanos, el valle y la ciudad son imágenes, y no se dibuja lo que queda fuera de la cámara. La calidad solo baja en plena partida si el juego va realmente lento.
 
-Los modelos están separados por paquetes (`park`, `noha` y `gnome`), para agregar otros paisajes o personajes sin cargar todo. Con `https` o en `localhost`, el navegador guarda el juego: la siguiente vez abre sin volver a descargar los modelos y funciona sin conexión.
+Los modelos están separados por paquetes (`park`, `props`, `noha` y `gnome`), para agregar otros paisajes o personajes sin cargar todo. Con `https` o en `localhost`, el navegador guarda el juego: la siguiente vez abre sin volver a descargar los modelos y funciona sin conexión.
 
-Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin paso de compilación. Los modelos y texturas se generan con código, y el pelaje de Noha se hace en [Blender](https://www.blender.org).
+Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin paso de compilación. Los modelos y texturas se generan con código, y el pelaje de Noha, el tronco, la banca y la rama que cruza el camino se hacen en [Blender](https://www.blender.org). Esos tres obstáculos llevan su luz pintada en la textura; los demás obstáculos reciben un poco de luz del lado del jugador. Así se distinguen del camino incluso en la sombra.
 
 | Dentro de `prototipo/` | Qué contiene |
 |---|---|
@@ -123,6 +124,7 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `src/mixer.js`, `src/settings.js` | Volumen de cada sonido, silencio y valores por defecto; se recuerdan en el navegador |
 | `src/pant.js` | Medidas del jadeo de un perro real, tomadas de "Dog Panting" de onehugeeye (freesound.org/s/511319, CC0) |
 | `src/sound.js` | Pasos, jadeo, ladridos, viento, jalones, choques y música, hechos con código, sin archivos de audio |
+| `src/ending.js` | El final del paseo: cuánto lo arrastra Noha, dónde frenan para no quedar sobre un obstáculo y cuándo sale el aviso |
 | `src/noha.js`, `src/gnome.js` | Movimiento de los personajes |
 | `src/world.js`, `src/materials.js` | Paisaje, luz y superficies |
 | `src/grass.js`, `src/quick.js` | Pasto, y la luz económica de las plantas y el suelo |
@@ -132,11 +134,12 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `src/framing.js` | Calcula dónde poner la cámara para que Noha se vea completa en el inicio de cualquier celular |
 | `src/quality.js` | Niveles de calidad (baja, media y alta); mide el equipo al cargar y evita cambios en plena partida |
 | `sw.js` | Guarda el juego en el dispositivo |
-| `tools/bake.mjs` | Genera `assets/`, menos el valle (requiere `npm install`) |
+| `tools/bake.mjs` | Genera `assets/`, menos lo que se hace en Blender (requiere `npm install`). `textures leaf,bark` rehace solo esas texturas |
 | `tools/lod.mjs` | Crea las versiones livianas de los personajes; `bake.mjs` lo usa al terminar |
 | `tools/pack.mjs` | Separa los modelos en paquetes y los reduce; `bake.mjs` lo usa al terminar |
 | `tools/stamp.mjs` | Marca cada archivo de `assets/` según su contenido, para que los dispositivos sepan cuál cambió |
 | `tools/valley.py` | Dibuja el valle y la ciudad en Blender 4.5 |
+| `tools/obstacles.py` | Modela el tronco, la banca y la rama en Blender 4.5 y pinta su luz en la textura |
 | `tools/noha.py` | Hace crecer el pelaje de Noha en Blender 4.5 y lo pasa al modelo liviano |
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
 
@@ -158,6 +161,13 @@ Para rehacer el valle (tarda alrededor de un minuto y medio):
 
 ```bash
 blender -b --factory-startup --python tools/valley.py
+node tools/stamp.mjs
+```
+
+Para rehacer el tronco, la banca y la rama (tarda alrededor de un minuto):
+
+```bash
+blender -b --factory-startup --python tools/obstacles.py
 node tools/stamp.mjs
 ```
 

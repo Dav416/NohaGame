@@ -87,9 +87,12 @@ export class World {
     this.grass = new Strip(scene, 8, [{ near, far: thin, material: mat.grass, order: 2, receive: true, matrices: tiles }]);
     this.lush = new Strip(scene, 8, [{ near, far: thin, material: mat.grass, order: 2, receive: true, matrices: more }]);
     this.pictures = new TreePictures([0, 1].map((k) => [{ geometry: G('trunk' + k), material: mat.treeBark, receive: true }, { geometry: G('leaves' + k), material: mat.leaves, receive: false }]));
+    // Autumn: most trees stay green, others turn gold or orange. Those of the obstacles are always green, to stand out from the path
+    const autumn = [[0.52, [1, 1, 1]], [0.70, [1.7, 1.1, 0.9]], [0.87, [2.6, 1.1, 0.8]], [1, [2.7, 0.72, 0.7]]].map(([upTo, c]) => [upTo, new THREE.Color(...c)]);
+    const tints = trees.map((list, k) => list.map((_, i) => autumn.find(([upTo]) => rnd(i, 40 + k) <= upTo)[1]));
     this.trees = new Strip(scene, 20, [0, 1].flatMap((k) => [
       { near: G('trunk' + k), material: mat.treeBark, order: 1, receive: true, matrices: trees[k] },
-      { near: G('leaves' + k), far: this.pictures.shape(k), farMaterial: this.pictures.material, material: mat.leaves, order: 1, receive: false, matrices: trees[k] },
+      { near: G('leaves' + k), far: this.pictures.shape(k), farMaterial: this.pictures.material, material: mat.leaves, order: 1, receive: false, matrices: trees[k], tints: tints[k] },
     ]));
     this.casters = [0, 1].flatMap((k) => [{ geometry: G('trunk' + k), matrices: trees[k], channel: 0 }, { geometry: G('leaves' + k), matrices: trees[k], channel: 1, map: assets.tex.leaf }]);
   }
@@ -198,20 +201,27 @@ export class World {
 
   makeRow(row) {
     const { assets: a, mat: m, mesh } = this, g = new THREE.Group(), G = (n) => a.geometry(n);
-    if (row.look === 'log') g.add(mesh(G('log'), m.bark));
+    if (row.look === 'log') g.add(mesh(G('log'), m.prop), this.foot(5.7, 1.1));
     else if (row.look === 'pile') { // logs side by side for as long as the jump has to be
-      const n = Math.max(3, Math.round((row.depth * 2) / 0.62)); for (let i = 0; i < n; i++) { const o = mesh(G('log'), m.bark); o.position.z = (i / (n - 1) - 0.5) * 2 * row.depth; o.position.x = 0.12 * (rnd(i, row.id) - 0.5); o.rotation.y = i % 2 ? Math.PI : 0; g.add(o); }
+      const n = Math.max(3, Math.round((row.depth * 2) / 0.62)); for (let i = 0; i < n; i++) { const o = mesh(G('log'), m.prop); o.position.z = (i / (n - 1) - 0.5) * 2 * row.depth; o.position.x = 0.12 * (rnd(i, row.id) - 0.5); o.rotation.y = i % 2 ? Math.PI : 0; g.add(o); } g.add(this.foot(5.7, row.depth * 2 + 1.1));
     } else if (row.look === 'bone') { const b = this.bone(); b.position.x = LANES[row.lanes[0]]; g.add(b); }
-    else if (row.look === 'branch') { const l = mesh(G('branchLeaves'), m.leaves); l.customDepthMaterial = this.leafDepth(); g.add(mesh(G('branch'), m.bark), l); if (row.id % 2) g.scale.x = -1; }
+    else if (row.look === 'branch') { // a tree of the park with an arm of its own; the shade below tells where to duck
+      const l = mesh(G('branchTreeLeaves'), m.treeLeaves); l.customDepthMaterial = this.leafDepth(); g.add(mesh(G('branchTree'), m.bark), l, mesh(G('branch'), m.prop), this.foot(5.6, 1.5, m.below)); if (row.id % 2) g.scale.x = -1;
+    }
     else for (const lane of row.lanes) {
       const o = new THREE.Group(); o.position.x = LANES[lane]; g.add(o);
-      if (row.look === 'bench') o.add(mesh(G('bench'), m.stone));
+      if (row.look === 'bench') o.add(mesh(G('bench'), m.prop), this.foot(2, 1.1));
       else if (row.look === 'rock') { o.add(mesh(G('rock'), m.stone)); o.rotation.y = rnd(row.id, lane) * 6; }
       else if (row.look === 'bin') { const b = mesh(G('bin'), m.bin); b.scale.setScalar(1.12); o.add(b); }
-      else { const l = mesh(G('saplingLeaves'), m.leaves); l.customDepthMaterial = this.leafDepth(); o.add(mesh(G('sapling'), m.bark), l); o.rotation.y = rnd(row.id, lane) * 6; }
+      else { const l = mesh(G('saplingLeaves'), m.treeLeaves); l.customDepthMaterial = this.leafDepth(); o.add(mesh(G('sapling'), m.bark), l); o.rotation.y = rnd(row.id, lane) * 6; }
     }
     g.position.z = -row.z; this.scene.add(toActors(g)); this.finish(g);
     return g;
+  }
+  /** Soft dark on the ground under an obstacle, `wide` by `deep` metres. */
+  foot(wide, deep, material = this.mat.foot) {
+    this.sole ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const o = new THREE.Mesh(this.sole, material); o.scale.set(wide, 1, deep); o.position.y = 0.015; return o;
   }
   /** Reflections on the obstacles are only for the high level: they are drawn at full resolution. */
   finish(g) { g.traverse((o) => { if (!o.isMesh) return; const full = (o.userData.full ??= o.material); o.material = this.rich ? full : this.mat.matte(full); }); }

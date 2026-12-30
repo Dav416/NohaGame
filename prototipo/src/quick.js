@@ -108,6 +108,41 @@ export function quickPath({ map, normalMap, park }) {
   });
 }
 
+/**
+ * Obstacles wear a picture with their light already in it (tools/obstacles.py), so they are cheap and never get lost in the dark:
+ * the shade of the park dims them only a little, all at once, so they still belong to the place where they stand.
+ */
+export function quickProp({ map, park, gain = 1 }) {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, fog: true, toneMapped: false, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: map }, park },
+    vertexShader: `varying vec2 vMapUv;varying float vLit;uniform sampler2D park;
+      #include <common>
+      #include <fog_pars_vertex>
+      void main(){
+        vec4 at=modelMatrix*vec4(position,1.),mvPosition=viewMatrix*at;gl_Position=projectionMatrix*mvPosition;
+        vec2 g=modelMatrix[3].xz;vec4 t=textureLod(park,vec2(g.x/${WIDE.toFixed(1)}+.5,-g.y/${LOOP.toFixed(1)}),4.);
+        vLit=${gain.toFixed(2)}*mix(.80,1.05,t.r*t.g);vMapUv=uv;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `varying vec2 vMapUv;varying float vLit;uniform sampler2D map;
+      #include <common>
+      #include <fog_pars_fragment>
+      #include <tonemapping_pars_fragment>
+      ${LIGHT}
+      void main(){
+        gl_FragColor=vec4(screen(texture2D(map,vMapUv).rgb*vLit),1.);
+        #include <fog_fragment>
+      }`,
+  });
+}
+
+/** The dark where an obstacle meets the ground, soft at its edges. The lower levels draw no moving shadows, and without it obstacles look afloat. */
+export const quickFoot = (dark = 0.72) => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, toneMapped: false,
+  vertexShader: 'varying vec2 vAt;void main(){vAt=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `varying vec2 vAt;void main(){vec2 k=1.-smoothstep(vec2(.55,.15),vec2(1.),abs(vAt));gl_FragColor=vec4(.035,.02,.015,${dark}*k.x*k.y);}`,
+});
+
 /** Soil: its light changes slowly, and the lawn covers it, so it keeps its picture and the shade of the trees and loses the fine relief. */
 export function quickSoil({ map, park }) {
   return new THREE.ShaderMaterial({

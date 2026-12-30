@@ -1,0 +1,1 @@
+{"parts":{"log":{"position":["Float32Array",0,1359],"uv":["Uint16Array",5436,906],"index":["Uint16Array",7248,1956]},"bench":{"position":["Float32Array",11160,1092],"uv":["Uint16Array",15528,728],"index":["Uint16Array",16984,1020]},"branch":{"position":["Float32Array",19024,2649],"uv":["Uint16Array",29620,1766],"index":["Uint16Array",33152,3072]}}}

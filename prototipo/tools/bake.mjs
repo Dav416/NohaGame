@@ -15,7 +15,8 @@ import { addLightModels } from './lod.mjs';
 import { pack } from './pack.mjs';
 
 const OUT = process.env.OUT || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
-const WHAT = process.argv[2];
+const WHAT = process.argv[2], ONLY = process.argv[3]?.split(','); // `textures leaf,bark` makes only those
+const wanted = (name) => !ONLY || ONLY.includes(name);
 if (!['textures', 'shapes', 'models'].includes(WHAT)) { console.error('Say which step: textures, shapes or models'); process.exit(1); }
 const WORK = process.env.WORK || path.join(path.dirname(fileURLToPath(import.meta.url)), 'work');
 fs.mkdirSync(OUT, { recursive: true });
@@ -311,14 +312,11 @@ function bakeModels() {
   const sq = nets((x, y, z) => { const X = Math.abs(x); let d = rc(x, y, z, [0, 0.075, 0.06], [0, 0.10, -0.06], 0.052, 0.042); d = smin(d, el(x, y, z, [0, 0.135, -0.115], [0.030, 0.031, 0.042]), 0.03); d = smin(d, rc(X, y, z, [0.018, 0.155, -0.10], [0.022, 0.185, -0.095], 0.010, 0.004), 0.008); d = smin(d, rc(X, y, z, [0.035, 0.06, 0.06], [0.04, 0.015, 0.03], 0.028, 0.012), 0.02); d = smin(d, rc(X, y, z, [0.028, 0.08, -0.07], [0.03, 0.015, -0.10], 0.014, 0.009), 0.015); d = smin(d, rc(x, y, z, [0, 0.08, 0.10], [0, 0.13, 0.17], 0.018, 0.038), 0.02); d = smin(d, rc(x, y, z, [0, 0.13, 0.17], [0, 0.20, 0.24], 0.038, 0.042), 0.02); return smin(d, rc(x, y, z, [0, 0.20, 0.24], [0, 0.22, 0.32], 0.042, 0.012), 0.02) + 0.004 * (vn(x * 90 + 9, y * 90, z * 40 + 9) - 0.5); }, [-0.09, -0.01, -0.18], [0.09, 0.27, 0.35], 0.0085);
   parts.squirrel = paint(sq, (x, y, z) => (z < -0.12 && Math.abs(x) > 0.02 && y > 0.135 && y < 0.15 ? [0.01, 0.01, 0.01] : mix3(cream, fur, ss(0.04, 0.075, y + Math.max(0, z) * 0.3)).map((c) => c * (0.7 + 0.5 * vn(x * 60 + 9, y * 60, z * 30 + 9)))));
 
-  // ======== OBSTACLES
+  // ======== OBSTACLES (the log, the bench and the arm of the branch are made in Blender: tools/obstacles.py)
   const bark = (o, a) => 1 + 0.13 * (vn(o.x * 3 + 20, Math.cos(a) * 2 + 9, Math.sin(a) * 2 + 9) - 0.5) + 0.06 * Math.sin(a * 7 + o.x * 2);
-  parts.log = merge([loft([[-2.75, 0.24, 0.03, 0.26], [-1.2, 0.25, -0.02, 0.25], [0.6, 0.25, 0.02, 0.235], [2.7, 0.25, 0, 0.215]], 22, 10, bark), loft([[-1.0, 0.36, 0, 0.06], [-1.12, 0.62, 0.06, 0.045], [-1.05, 0.78, 0.02, 0.016]], 8, 5, bark), loft([[1.3, 0.34, 0.05, 0.05], [1.42, 0.52, 0.16, 0.035], [1.40, 0.62, 0.2, 0.012]], 8, 5, bark)]);
   const vb = (o, a) => 1 + 0.16 * (vn(Math.cos(a) * 2 + o.x * 2 + 30, o.y * 1.5, Math.sin(a) * 2 + 9) - 0.5) + 0.09 * Math.sin(a * 5 + o.y * 1.2);
-  parts.branch = merge([loft([[-3.35, -0.3, 0, 0.55], [-3.32, 0.35, 0, 0.32], [-3.3, 1.3, 0, 0.26], [-3.4, 3.2, 0, 0.21], [-3.3, 5, 0, 0.10]], 20, 10, vb), loft([[-3.3, 1.25, 0, 0.17], [-2.2, 1.42, 0.03, 0.135], [-0.6, 1.36, -0.02, 0.115], [1.2, 1.40, 0.02, 0.09], [2.9, 1.52, 0, 0.03]], 14, 9, bark), loft([[0.5, 1.4, 0, 0.05], [0.9, 1.75, 0.1, 0.035], [1.5, 2.0, 0.12, 0.01]], 7, 5, bark), loft([[-1.4, 1.42, 0, 0.055], [-1.0, 1.85, -0.1, 0.035], [-0.7, 2.2, -0.1, 0.01]], 7, 5, bark)]);
+  parts.branchTree = loft([[-3.35, -0.3, 0, 0.55], [-3.32, 0.35, 0, 0.32], [-3.3, 1.3, 0, 0.26], [-3.4, 3.2, 0, 0.21], [-3.3, 5, 0, 0.10]], 20, 10, vb);
   parts.sapling = loft([[0, -0.2, 0, 0.34], [0.01, 0.2, 0, 0.21], [0.03, 1.1, 0, 0.165], [-0.02, 2.4, 0.03, 0.13], [0.04, 3.6, 0, 0.05]], 18, 10, vb);
-  const boxy = (w, h, d, x, y, z) => { const g = fromGeo(new THREE.BoxGeometry(w, h, d, 10, 4, 6).toNonIndexed ? new THREE.BoxGeometry(w, h, d, 10, 4, 6) : 0); for (let i = 0; i < g.position.length; i += 3) { const n = 0.02 * (vn(g.position[i] * 7 + 9, g.position[i + 1] * 7 + 9, g.position[i + 2] * 7 + 9) - 0.5); for (let k = 0; k < 3; k++) g.position[i + k] = g.position[i + k] * (1 + n) + [x, y, z][k]; } return g; };
-  parts.bench = merge([boxy(1.45, 0.11, 0.46, 0, 0.44, 0), boxy(0.19, 0.42, 0.38, -0.46, 0.2, 0), boxy(0.19, 0.42, 0.38, 0.46, 0.2, 0)]);
   parts.rock = nets((x, y, z) => { let d = el(x, y, z, [0, 0.45, 0], [0.62, 0.80, 0.42]); d = smin(d, el(x, y, z, [0.3, 0.2, 0.05], [0.42, 0.5, 0.42]), 0.1); return smax(d + 0.22 * (fb(x * 1.7 + 20, y * 1.7 + 20, z * 1.7 + 20, 4) - 0.45) + 0.05 * Math.abs(vn(x * 6 + 9, y * 6 + 9, z * 6 + 9) - 0.5), -0.1 - y, 0.02); }, [-0.95, -0.12, -0.65], [0.95, 1.45, 0.65], 0.045);
   const tube = (r0, r1, y0, y1) => { const g = fromGeo(new THREE.CylinderGeometry(r1, r0, y1 - y0, 28, 1, true)); for (let i = 1; i < g.position.length; i += 3) g.position[i] += (y0 + y1) / 2; return g; };
   const torus = (r, t, y) => { const g = new THREE.TorusGeometry(r, t, 8, 28); g.rotateX(Math.PI / 2); g.translate(0, y, 0); return fromGeo(g); };
@@ -330,7 +328,7 @@ function bakeModels() {
     const g = { position: [], normal: [], uv: [], color: [], index: [] };
     for (const [cx, cy, cz, cr] of list) for (let i = 0; i < n; i++) {
       const u = V(RR(-1, 1), RR(-1, 1), RR(-1, 1)).normalize(), q = cr * (0.5 + 0.55 * R()), c = V(cx + u.x * q, cy + u.y * q * spread, cz + u.z * q), nn = u.clone().multiplyScalar(0.8).add(V(0, 0.5, 0)).normalize();
-      const m = new THREE.Quaternion().setFromEuler(new THREE.Euler(RR(0, 6), RR(0, 6), RR(0, 6))), s = size * RR(0.7, 1.3) / 2, col = mix3([0.10, 0.17, 0.028], [0.30, 0.25, 0.045], clamp(tone + R() * 0.35)).map((v) => v * RR(0.75, 1.3) * (0.5 + 0.5 * (u.y + 1) / 1.3)), b = g.position.length / 3;
+      const m = new THREE.Quaternion().setFromEuler(new THREE.Euler(RR(0, 6), RR(0, 6), RR(0, 6))), s = size * RR(0.7, 1.3) / 2, col = mix3([0.10, 0.21, 0.025], [0.22, 0.30, 0.035], clamp(tone + R() * 0.35)).map((v) => v * RR(0.75, 1.3) * (0.5 + 0.5 * (u.y + 1) / 1.3)), b = g.position.length / 3;
       for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = V(x * s, y * s, 0).applyQuaternion(m).add(c); g.position.push(p.x, p.y, p.z); g.normal.push(nn.x, nn.y, nn.z); g.uv.push((x + 1) / 2, (y + 1) / 2); g.color.push(...col); }
       g.index.push(b, b + 1, b + 2, b, b + 2, b + 3);
     }
@@ -342,7 +340,7 @@ function bakeModels() {
     parts[`trunk${k}`] = merge(tr); parts[`leaves${k}`] = cards(cl, 26, 0.72, 0.75, tone);
   });
   parts.saplingLeaves = cards([[0, 3.2, 0, 0.75], [0.5, 2.9, 0.2, 0.5], [-0.5, 2.95, -0.1, 0.5], [0, 3.8, 0, 0.5]], 34, 0.5, 0.8, 0.12);
-  parts.branchLeaves = cards([[-0.4, 1.75, 0, 0.32], [0.9, 1.72, 0.05, 0.34], [1.9, 1.62, 0, 0.36], [2.7, 1.6, 0, 0.34], [-1.5, 1.8, 0, 0.3], [-3.3, 5, 0, 1.3], [-2.6, 4.5, 0.4, 0.9], [-4.1, 4.5, -0.3, 0.9]], 34, 0.42, 0.6, 0.1);
+  parts.branchTreeLeaves = cards([[-3.3, 5, 0, 1.3], [-2.6, 4.5, 0.4, 0.9], [-4.1, 4.5, -0.3, 0.9]], 34, 0.42, 0.6, 0.1);
 
   // ======== GRASS PATCH, 4 x 4 m
   { const g = { position: [], normal: [], color: [], index: [] };
@@ -366,6 +364,7 @@ function bakeModels() {
 // ---------- textures
 const srgb = (c) => { c = clamp(c); return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055); };
 async function surface(name, n, sizeM, f, { rough = false } = {}) {
+  if (!wanted(name)) return;
   const H = new Float32Array(n * n), col = Buffer.alloc(n * n * 3), ro = Buffer.alloc(n * n * 3), nm = Buffer.alloc(n * n * 3);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = f(i / n, j / n), k = j * n + i; H[k] = r.h; for (let q = 0; q < 3; q++) { col[k * 3 + q] = srgb(r.c[q]); ro[k * 3 + q] = 255 * clamp(r.r ?? 0.9); } }
   const s = n / sizeM;
@@ -385,15 +384,25 @@ async function bakeTextures() {
     const wet = ss(0.54, 0.64, pf(u, v, 4, 4, 9)); return { c: c.map((q) => q * (1 - 0.35 * wet)), h: joint * 0.010 + m * 0.004 * (1 - wet * 0.7) + n * 0.005 + (r1 - 0.5) * 0.004 * joint, r: mix(0.92, 0.42, wet * joint) };
   }, { rough: true }));
   jobs.push(surface('ground', 1024, 4, (u, v) => { const n = pf(u, v, 5, 4, 5), m = pf(u, v, 60, 4, 6), s = pf(u, v, 160, 2, 7, 40); return { c: mix3([0.05, 0.085, 0.018], [0.14, 0.115, 0.05], ss(0.45, 0.65, n)).map((q) => q * (0.45 + 1.1 * m) * (0.7 + 0.6 * s)), h: m * 0.03 }; }));
-  jobs.push(surface('bark', 1024, 1.4, (u, v) => { const n = pf(u, v, 8, 4, 8, 3), r = Math.abs(pf(u, v, 16, 2, 9, 4) - 0.5) * 3.2, m = pf(u, v, 90, 3, 10, 50), ms = ss(0.48, 0.64, pf(u, v, 4, 4, 11)), k = clamp(r); let c = mix3([0.05, 0.033, 0.022], [0.25, 0.18, 0.125], k * 0.75 + m * 0.3); c = mix3(c, [0.075, 0.10, 0.028].map((q) => q * (0.5 + m)), ms * 0.65); return { c: c.map((q) => q * (0.5 + n)), h: k * 0.035 + m * 0.008 }; }));
-  jobs.push(surface('stone', 1024, 1.6, (u, v) => { const n = pf(u, v, 6, 5, 12), m = pf(u, v, 60, 4, 13), ms = ss(0.52, 0.66, pf(u, v, 4, 4, 14)); return { c: mix3([0.27, 0.25, 0.22].map((q) => q * (0.35 + 0.9 * n + 0.4 * m)), [0.06, 0.09, 0.02], ms * 0.6), h: n * 0.03 + m * 0.008 }; }));
-  // leaf cluster with alpha
-  { const n = 512, b = Buffer.alloc(n * n * 4); for (let i = 0; i < n * n; i++) { b[i * 4] = 150; b[i * 4 + 1] = 150; b[i * 4 + 2] = 150; }
-    for (let i = 0; i < 17; i++) { const cx = 256 + Math.cos(i * 2.4) * Math.sqrt(i) * 46, cy = 256 + Math.sin(i * 2.4) * Math.sqrt(i) * 46, a = i * 2.1, l = 66, w = 30, base = 165 + ((i * 53) % 75);
-      for (let y = Math.max(0, (cy - l) | 0); y < Math.min(n, cy + l); y++) for (let x = Math.max(0, (cx - l) | 0); x < Math.min(n, cx + l); x++) { const dx = x - cx, dy = y - cy, p = dx * Math.cos(a) + dy * Math.sin(a), q = -dx * Math.sin(a) + dy * Math.cos(a), t = q / l, W = w * (1 - t * t) ** 1.2 * (1 - 0.25 * t); if (Math.abs(t) >= 1 || Math.abs(p) > W) continue; const vein = Math.min(1, Math.abs(p) / 2.2) * (0.86 + 0.14 * Math.min(1, Math.abs(Math.sin(q * 0.16 + Math.abs(p) * 0.12)) * 3)), k = (y * n + x) * 4, c = base * vein; b[k] = c; b[k + 1] = c; b[k + 2] = c; b[k + 3] = 255; } }
+  // Long plates of bark, like those of the arm of the branch in tools/obstacles.py
+  const plate = (x, y, px, py) => { // how deep inside its plate, and a number for each plate
+    let first = 9, second = 9, who = 0; const X = Math.floor(x);
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const a = wrap(X + i, px), z = y + hash(a, 9, 9) * py, Y = Math.floor(z), c = wrap(Y + j, py), dx = Math.abs(X + i + 0.2 + 0.6 * hash(a, c, 1) - x), dy = Math.abs(Y + j + 0.2 + 0.6 * hash(a, c, 2) - z) * 0.8, d = (dx ** 4 + dy ** 4) ** 0.25; if (d < first) { second = first; first = d; who = hash(a, c, 3); } else second = Math.min(second, d); }
+    return [second - first, who];
+  };
+  jobs.push(surface('bark', 1024, 1.4, (u, v) => {
+    const w = 0.3 * (pf(u, v, 6, 3, 8, 3) - 0.5), [inside, who] = plate(u * 15 + w * 2, v * 2 + w, 15, 2), fibre = pf(u, v, 70, 3, 9, 5), grain = pf(u, v, 40, 3, 10, 12), k = ss(0.03, 0.13, inside + 0.14 * (pf(u, v, 30, 2, 11, 10) - 0.5)), ms = ss(0.60, 0.70, pf(u, v, 4, 4, 12));
+    let c = mix3([0.17, 0.105, 0.055], [0.30, 0.20, 0.11], ss(0.1, 0.75, who * 0.75 + grain * 0.45)).map((q) => q * (0.70 + 0.35 * ss(0.3, 0.6, fibre) + 0.2 * grain)); c = mix3([0.05, 0.022, 0.012], c, k); c = mix3(c, [0.075, 0.12, 0.022].map((q) => q * (0.6 + grain)), ms * 0.6);
+    return { c, h: k * (0.010 + 0.010 * who) + fibre * 0.006 };
+  }));
+  // A bunch of broad leaves with their point, folded along the middle, like those of the arm of the branch. In greys: each tree gives its green
+  if (wanted('leaf')) { const n = 512, b = Buffer.alloc(n * n * 4); for (let i = 0; i < n * n; i++) b.fill(150, i * 4, i * 4 + 3);
+    for (let i = 10; i >= 0; i--) { const r = Math.sqrt(i) * 57, cx = 256 + Math.cos(i * 2.4) * r, cy = 256 + Math.sin(i * 2.4) * r, a = i * 2.4 + 0.9 * Math.sin(i * 7), l = 138, tone = 135 + 100 * hash(i, 3, 5), ca = Math.cos(a), sa = Math.sin(a);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const dx = x - cx, dy = y - cy, v = (dx * ca + dy * sa) / l + 0.5, p = (dy * ca - dx * sa) / l; if (v <= 0 || v >= 1) continue; const wide = 0.47 * Math.sin(Math.PI * v ** 0.62) ** 0.85, q = Math.abs(p); if (q > wide) continue;
+        const rib = ((v - q * 0.8) * 6) % 1, vein = Math.max(ss(0.022, 0.008, q), 0.5 * ss(0.12, 0.04, Math.abs((rib + 1) % 1 - 0.5)) * ss(0, 0.1, q)), c = Math.min(255, tone * (p < 0 ? 1.10 : 0.80) * (0.55 + 0.45 * ss(0, 0.06, wide - q)) * (1 + 0.22 * vein)), k = (y * n + x) * 4; b[k] = b[k + 1] = b[k + 2] = c; b[k + 3] = 255; } }
     jobs.push(sharp(b, { raw: { width: n, height: n, channels: 4 } }).webp({ quality: 85, alphaQuality: 95 }).toFile(path.join(OUT, 'leaf.webp'))); }
   // sky, 360 degrees
-  { const w = 2048, h = 1024, b = Buffer.alloc(w * h * 3), S = V(-0.42, 0.36, -0.83).normalize(), aces = (x) => clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14));
+  if (wanted('sky')) { const w = 2048, h = 1024, b = Buffer.alloc(w * h * 3), S = V(-0.42, 0.36, -0.83).normalize(), aces = (x) => clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14));
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const th = ((j + 0.5) / h) * Math.PI, ph = ((i + 0.5) / w - 0.5) * 2 * Math.PI, y = Math.cos(th), x = Math.sin(th) * Math.cos(ph), z = Math.sin(th) * Math.sin(ph), H = Math.max(y, 0), c = Math.max(0, x * S.x + y * S.y + z * S.z);
       let col = mix3([0.95, 0.50, 0.24], [0.06, 0.19, 0.50], ss(0, 0.42, H) ** 0.6); col = col.map((q, k) => q + [1, 0.5, 0.2][k] * c ** 9 * 0.5 + [1, 0.78, 0.5][k] * c ** 70 * 2 + [1, 0.9, 0.7][k] * ss(0.999, 0.9996, c) * 20);

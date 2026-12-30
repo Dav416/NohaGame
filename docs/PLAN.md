@@ -2,7 +2,7 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
-**Ahora:** sigue la etapa 4. La 5 está terminada. La base visual de la etapa 3 está publicada, con Media a 56 fps en el Redmi; el resto del rendimiento quedó en pausa por decisión del autor. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
+**Ahora:** está en marcha la etapa 4. Su primera parte, los obstáculos más visibles (tronco, banca y rama nuevos, hechos en Blender, y un poco de luz en los demás), está lista junto con los árboles nuevos: hojas anchas, corteza de placas y copas verdes, doradas y naranjas. También volvió el final en que Noha mira hacia atrás jadeando, ahora después de arrastrar al enano unos metros, y el enano se agacha más. Está medido en el Redmi: 57 fps en Media y 1,7 ms por cuadro para los obstáculos (antes, 56 y 1,8). La 5 está terminada. La base visual de la etapa 3 está publicada, con Media a 56 fps en el Redmi; el resto del rendimiento quedó en pausa por decisión del autor. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
 
 ## Etapas
 
@@ -45,7 +45,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Empezar la etapa 4.** Hace falta Blender 4.5.
+2. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. Sigue el paisaje. Hace falta Blender 4.5.
 
 Cuando se retome el rendimiento:
 
