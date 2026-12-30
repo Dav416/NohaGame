@@ -2,11 +2,11 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
-**Ahora:** etapa 5, hecha en la rama `feat/guide-and-safe` y pendiente de probarla jugando. La base visual de la etapa 3 está publicada, con Media a 56 fps en el Redmi; el resto del rendimiento quedó en pausa por decisión del autor. Después de la 5 sigue la 4. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
+**Ahora:** sigue la etapa 4. La 5 está terminada. La base visual de la etapa 3 está publicada, con Media a 56 fps en el Redmi; el resto del rendimiento quedó en pausa por decisión del autor. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
 
 ## Etapas
 
-El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** y al final lo que **se apoya en lo anterior**. Las etapas 1 (paseo infinito) y 2 (huesos) están terminadas.
+El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** y al final lo que **se apoya en lo anterior**. Las etapas 1 (paseo infinito), 2 (huesos) y 5 están terminadas.
 
 ### Lo más importante: rendimiento y calidad
 
@@ -19,7 +19,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 
 | Etapa | Qué trae | Estado |
 |---|---|---|
-| 5. Inmunidad visible, camino parejo e instrucciones | El enano brilla al estar inmune, un camino que no depende de la vida y una ventana que enseña a jugar | Hecha, falta probarla jugando |
+| 5. Inmunidad visible, camino parejo e instrucciones | El enano brilla al estar inmune, un camino que no depende de la vida y una ventana que enseña a jugar | Terminada |
 | 6. Peligros nuevos | Árboles que caen y conejos que se atraviesan, en competitivo | Pendiente |
 | 7. Croquetas | Se ganan al terminar cada paseo, según los metros, y se acumulan | Pendiente |
 | 8. Medallas, trofeos y salón | Metas por metros y la vista para verlas | Pendiente |
@@ -45,8 +45,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Probar la etapa 5 jugando**, sobre todo en el celular: si el brillo se nota, si las instrucciones se entienden y si los huesos siguen apareciendo a buen ritmo. Al aprobarla, unir `feat/guide-and-safe` a `main`.
-3. **Empezar la etapa 4.** Hace falta Blender 4.5.
+2. **Empezar la etapa 4.** Hace falta Blender 4.5.
 
 Cuando se retome el rendimiento:
 
@@ -136,7 +135,7 @@ Lo marcado como **propuesta** todavía no está aprobado.
   - El hueso del camino tiene la misma forma, colores y contorno que el marcador que se llena (`src/bone.js`).
   - Quien pierde un trozo puede esperar más: al último hay que llegar con los otros dos. En la simulación, un jugador hábil completa menos huesos (3,8 en vez de 5,1 en libre y 3,1 en vez de 4,7 en competitivo) y llega cerca de un 16 % menos lejos.
 - [x] **Instrucciones:** la ventana **Cómo jugar** se abre sola la primera vez y queda en el inicio y en la pausa. Muestra teclas o gestos según el equipo.
-- [ ] Probada y aprobada jugando.
+- [x] Probada y aprobada jugando.
 
 ### 6. Peligros nuevos
 
@@ -245,4 +244,4 @@ Son mediciones sin los peligros de la etapa 6: hay que repetirlas antes de fijar
 | 1 | `feat/endless` | Sí |
 | 2 | `feat/bones` | Sí |
 | 3, base visual | `perf/visual-base` | Sí |
-| 5 | `feat/guide-and-safe` | No |
+| 5 | `feat/guide-and-safe` | Sí |
