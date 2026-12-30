@@ -4,21 +4,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Noha: qué cuesta cada parte</title>
 <!-- For a real device: what each part of the picture takes in the medium level, at the step phones use. First the game plays itself and the page
-     looks at the pace of its frames; then it freezes one, hides one part at a time and waits for the graphics chip each time.
+     looks at the pace of its frames. Then it pauses the game and draws the same picture several times a frame, so the screen is never what limits the
+     pace, and compares that pace with and without each part. It never waits for the graphics chip: on a phone that alone changed the times by 15 ms.
      Results stay on the screen and are kept in the browser. On a local server they are also asked for as ?result=..., which leaves them in its log.
-     ?auto starts alone. ?seconds=10 of play (default). -->
+     ?auto starts alone. ?seconds=8 of play (default). -->
 <style>
 body{margin:0;background:#1c1512;color:#fff6e6;font:16px/1.45 system-ui,sans-serif}iframe{position:fixed;inset:0;border:0;width:100vw;height:100vh}
 #out{padding:20px}h1{font-size:25px;margin:0 0 8px}h2{font-size:18px;margin:20px 0 4px}p{margin:6px 0}button{font:inherit;margin-top:10px;padding:12px 22px;border:0;border-radius:99px;background:#f0701c;color:#fff}
 table{border-collapse:collapse;width:100%}td{padding:5px 8px 5px 0;border-bottom:1px solid #fff2}td+td{text-align:right;white-space:nowrap}
 #now{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2;padding:4px 14px;border-radius:99px;background:#000b;white-space:nowrap}
 </style>
-<div id="out"><h1>Qué cuesta cada parte</h1><p id="text">El juego corre solo unos segundos y después se congela mientras se mide. Dura entre uno y dos minutos. No toques la pantalla.</p><div id="table"></div><button id="go">Empezar</button></div>
+<div id="out"><h1>Qué cuesta cada parte</h1><p id="text">El juego corre solo unos segundos y después se congela mientras se mide. Dura unos dos minutos. No toques la pantalla.</p><div id="table"></div><button id="go">Empezar</button></div>
 <div id="now" hidden></div>
 <script type="module">
-const $ = (id) => document.getElementById(id), query = new URLSearchParams(location.search), seconds = +query.get('seconds') || 10, KEPT = 'noha-parts-test', ROUNDS = 7, FRAMES = 4;
+const $ = (id) => document.getElementById(id), query = new URLSearchParams(location.search), seconds = +query.get('seconds') || 8, KEPT = 'noha-parts-test-2', ROUNDS = 2, TURN = 1100, SETTLE = 6, SLOW = 45;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), median = (list) => list.toSorted((a, b) => a - b)[list.length >> 1], one = (v) => v.toFixed(1).replace('.', ',');
-const say = async (text) => { $('now').textContent = text; await new Promise(requestAnimationFrame); await wait(30); };
+const say = (text) => { $('now').textContent = text; };
 
 /** How the frames of a run arrive, and how much of each one is spent before the graphics chip starts. */
 async function pace(win) {
@@ -34,58 +35,62 @@ async function measure() {
   try {
     for (let i = 0; i < 1200 && f.contentWindow.noha?.mode !== 'play'; i++) await wait(50);
     const win = f.contentWindow, n = win.noha; if (n?.mode !== 'play') throw new Error('El juego no abrió');
-    const { stage, world, renderer } = n, gl = renderer.getContext(), pixel = new Uint8Array(4), scene = n.dog.group.parent, info = gl.getExtension('WEBGL_debug_renderer_info');
+    const { stage, world, renderer } = n, gl = renderer.getContext(), scene = n.dog.group.parent, info = gl.getExtension('WEBGL_debug_renderer_info');
     world.quality(1); // the last step of medium
-    await wait(5000); await say('Midiendo el juego en marcha'); const live = await pace(win);
-    f.contentDocument.getElementById('pause').click(); await wait(300);
+    await wait(4000); say('Midiendo el juego en marcha'); const live = await pace(win);
+    f.contentDocument.getElementById('pause').click(); f.contentDocument.getElementById('panel').hidden = true; // paused, the game keeps drawing the same picture
 
-    let shadows = true;
-    const draw = () => { const t = performance.now(); n.render(shadows); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); return performance.now() - t; };
-    for (let i = 0; i < 40; i++) draw(); // graphics chips idle slowly: wake it up first
-    const triangles = stage.triangles, calls = stage.calls, tests = [], full = [];
+    let shadows = true, times = 1; const submit = [], draw = stage.render;
+    stage.render = (camera) => { const t = performance.now(); for (let i = 0; i < times; i++) draw.call(stage, camera, shadows); submit.push((performance.now() - t) / times); };
+    /** Milliseconds between frames, once the pace has settled. */
+    const turn = async () => {
+      const next = () => new Promise(win.requestAnimationFrame); for (let i = 0; i < SETTLE; i++) await next();
+      const from = await next(); let now = from, count = 0; while (now - from < TURN) { now = await next(); count++; }
+      return (now - from) / count;
+    };
+    say('Preparando'); while (times < 16 && (await turn()) < SLOW) times++;
+    const triangles = stage.triangles, calls = stage.calls, tests = [];
     /** `off` changes something and returns how to put it back. */
-    const compare = (name, off, kind = 'parts') => tests.push({ name, off, kind, on: 1e9, without: 1e9, triangles: 0 });
+    const compare = (name, off, kind = 'parts') => tests.push({ name, off, kind, saved: [], triangles: 0 });
     const hide = (objects) => () => { const was = objects.map((o) => o.visible); for (const o of objects) o.visible = false; return () => objects.forEach((o, i) => { o.visible = was[i]; }); };
-    const scale = (to) => () => { const from = stage.scale; stage.setScale(to); return () => stage.setScale(from); };
-    const G = world.ground.children, trunks = [...world.trees.all[0], ...world.trees.all[2]], side = (strip, which) => strip.stretches.flatMap((s) => s[which]);
+    const G = world.ground.children, side = (strip, which) => strip.stretches.flatMap((s) => s[which]);
+    compare('Nada', () => () => {}, 'control');
     for (const [name, objects] of [
-      ['Pasto cercano', side(world.grass, 'near')], ['Pasto lejano', side(world.grass, 'far')], ['Troncos', trunks], ['Hojas de árboles cercanos', side(world.trees, 'near').filter((m) => !trunks.includes(m))], ['Árboles lejanos', side(world.trees, 'far')],
-      ['Camino', [G[0]]], ['Suelo', [G[1], G[2]]], ['Cordón', [G[3]]], ['Faroles', [G[4], G[5]]], ['Hojas caídas', [G[6]]], ['Flores', [G[7]]], ['Hojas en el aire', [world.drift]], ['Cielo, valle y ciudad', world.far.children],
-      ['Obstáculos', [...world.rows.values()]], ['Noha', [n.dog.group]], ['Enano', [n.gnome.group]], ['Unir paisaje y personajes', stage.backdrop],
+      ['Pasto cercano', side(world.grass, 'near')], ['Pasto lejano', side(world.grass, 'far')], ['Árboles', world.trees.all.flat()], ['Camino, suelo y cordón', G.slice(0, 4)],
+      ['Faroles, flores y hojas', [...G.slice(4, 8), world.drift]], ['Cielo, valle y ciudad', world.far.children], ['Obstáculos', [...world.rows.values()]], ['Noha', [n.dog.group]], ['Enano', [n.gnome.group]],
     ]) compare(name, hide(objects));
     compare('Sombras en movimiento', () => { shadows = false; return () => { shadows = true; }; });
+    compare('Nada', () => () => {}, 'control');
     compare('Todo a la vez', hide(scene.children.filter((o) => !o.isLight)), 'changes');
-    compare('Paisaje al 40 %', scale(0.4), 'changes'); compare('Paisaje al 20 %', scale(0.2), 'changes');
+    compare('Paisaje al 20 %', () => { const from = stage.scale; stage.setScale(0.2); return () => stage.setScale(from); }, 'changes');
     compare('Pantalla entera al 70 %', () => { const ratio = renderer.getPixelRatio(); stage.resize(win.innerWidth, win.innerHeight, ratio * 0.7); return () => stage.resize(win.innerWidth, win.innerHeight, ratio); }, 'changes');
-    for (let i = 0; i < 3; i++) compare('Nada', () => () => {}, 'control'); // whatever these say is only noise
+    compare('Nada', () => () => {}, 'control'); // whatever these say is only noise
 
-    // Every round goes through all of them, so heat and changes of pace are shared. Other work of the device only adds time: the best of each side is the true one.
-    const turn = () => { draw(); return Array.from({ length: FRAMES }, draw); };
-    for (let k = 0; k < ROUNDS; k++) {
-      await say(`Midiendo las partes: vuelta ${k + 1} de ${ROUNDS}`); for (let i = 0; i < 8; i++) draw();
-      for (const c of k % 2 ? tests.toReversed() : tests) {
-        const on = turn(), back = c.off(), without = turn(); c.triangles = Math.max(0, triangles - stage.triangles); back();
-        full.push(...on); c.on = Math.min(c.on, ...on); c.without = Math.min(c.without, ...without); await wait(0);
-      }
+    // Each one is compared with the whole picture just before and just after it, so heat affects both alike.
+    const full = [await turn()]; let done = 0;
+    for (let k = 0; k < ROUNDS; k++) for (const c of k % 2 ? tests.toReversed() : tests) {
+      say(`Midiendo las partes: ${++done} de ${ROUNDS * tests.length}`);
+      const back = c.off(), without = await turn(); c.triangles = Math.max(0, triangles - stage.triangles); back();
+      full.push(await turn()); c.saved.push(((full.at(-2) + full.at(-1)) / 2 - without) / times);
     }
-    const of = (kind) => tests.filter((c) => c.kind === kind).map((c) => ({ name: c.name, ms: c.on - c.without, triangles: c.triangles }));
+    const of = (kind) => tests.filter((c) => c.kind === kind).map((c) => ({ name: c.name, ms: c.saved.reduce((a, b) => a + b) / c.saved.length, apart: Math.max(...c.saved) - Math.min(...c.saved), triangles: c.triangles }));
     return {
-      chip: gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER), screen: `${stage.width}x${stage.height}`, live, triangles, calls,
-      whole: median(full), best: Math.min(...full), noise: Math.max(...of('control').map((c) => Math.abs(c.ms))), parts: of('parts').sort((a, b) => b.ms - a.ms), changes: of('changes'),
+      chip: gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER), screen: `${stage.width}x${stage.height}`, live, triangles, calls, times, submit: median(submit),
+      whole: median(full) / times, first: full[0] / times, last: full.at(-1) / times, noise: Math.max(...tests.filter((c) => c.kind === 'control').flatMap((c) => c.saved.map(Math.abs))), parts: of('parts').sort((a, b) => b.ms - a.ms), changes: of('changes'),
     };
   } finally { f.remove(); }
 }
 
 function show(r) {
-  const rows = (list) => `<table>${list.map((p) => `<tr><td>${p.name}<td>${one(p.ms)} ms<td>${p.triangles ? Math.round(p.triangles / 1000) + ' mil' : ''}</tr>`).join('')}</table>`, { live } = r;
-  $('table').innerHTML = `<h2>En marcha: ${live.fps.toFixed(0)} fps</h2><p>Cuadros: ${live.gaps[0]} % a tiempo, ${live.gaps[1]} % de 20 a 40 ms, ${live.gaps[2]} % de 40 a 70, ${live.gaps[3]} % más largos. El más largo, ${live.longest.toFixed(0)} ms.</p><p>Procesador: ${one(live.busy)} ms por cuadro; máximo, ${live.busiest.toFixed(0)}.</p>
-    <h2>Un cuadro: ${one(r.whole)} ms</h2><p>El mejor, ${one(r.best)}. Para 60 fps hacen falta menos de 16,7. Margen de error: ${one(r.noise)} ms.</p><h2>Cuánto se ahorra sin cada parte</h2>${rows(r.parts)}<h2>Cuánto se ahorra al cambiar</h2>${rows(r.changes)}
-    <p>${Math.round(r.triangles / 1000)} mil triángulos, ${r.calls} llamadas, pantalla ${r.screen}</p><p>${r.chip.replace(/[<>&]/g, '')}</p>`;
+  const rows = (list) => `<table>${list.map((p) => `<tr><td>${p.name}<td>${one(p.ms)} ms<td>± ${one(p.apart / 2)}<td>${p.triangles ? Math.round(p.triangles / 1000) + ' mil' : ''}</tr>`).join('')}</table>`, { live } = r;
+  $('table').innerHTML = `<h2>En marcha: ${live.fps.toFixed(0)} fps</h2><p>Cuadros: ${live.gaps[0]} % a tiempo, ${live.gaps[1]} % de 20 a 40 ms, ${live.gaps[2]} % de 40 a 70, ${live.gaps[3]} % más largos. El más largo, ${live.longest.toFixed(0)} ms.</p><p>Procesador: ${one(live.busy)} ms por cuadro (${one(r.submit)} para pedir el dibujo); máximo, ${live.busiest.toFixed(0)}.</p>
+    <h2>Dibujar un cuadro: ${one(r.whole)} ms</h2><p>Al empezar, ${one(r.first)}; al terminar, ${one(r.last)}. Margen de error: ${one(r.noise)} ms.</p><h2>Cuánto se ahorra sin cada parte</h2>${rows(r.parts)}<h2>Cuánto se ahorra al cambiar</h2>${rows(r.changes)}
+    <p>${Math.round(r.triangles / 1000)} mil triángulos, ${r.calls} llamadas, pantalla ${r.screen}, ${r.times} dibujos por cuadro</p><p>${r.chip.replace(/[<>&]/g, '')}</p>`;
   $('go').textContent = 'Repetir';
 }
 
 async function run() {
-  $('out').hidden = true; $('now').hidden = false; await say('Cargando'); try { await navigator.wakeLock?.request('screen'); } catch { /* it may dim */ }
+  $('out').hidden = true; $('now').hidden = false; say('Cargando'); try { await navigator.wakeLock?.request('screen'); } catch { /* it may dim */ }
   let failed = null;
   try {
     const r = await measure(); show(r); $('text').textContent = 'Listo. Haz una captura de toda la lista.';
@@ -96,7 +101,7 @@ async function run() {
   } catch (e) { failed = e; $('text').textContent = `No terminó: ${e.message}. Haz una captura de este mensaje.`; console.log('FAIL ' + e.message); }
   $('now').hidden = true; $('out').hidden = false; scrollTo(0, 0); console.log(`RESULT ${failed ? 'failed' : 'all passed'}`);
 }
-try { const old = JSON.parse(localStorage.getItem(KEPT)); if (old) show(old); } catch { /* an older result */ }
+try { const old = JSON.parse(localStorage.getItem(KEPT)); if (old) show(old); } catch { /* nothing kept */ }
 $('go').onclick = run; if (query.has('auto')) run();
 </script>
 </html>
