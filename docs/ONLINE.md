@@ -9,7 +9,7 @@ El rendimiento y los paisajes están en [OPTIMIZACION.md](OPTIMIZACION.md); las 
 ## Recomendación
 
 1. **Una carrera, no un mundo compartido:** los dos reciben el mismo camino y cada equipo mueve a su propia Noha.
-2. **Preparar las reglas antes de agregar conejos, árboles que caen y croquetas.** Es barato ahora y caro después.
+2. **Preparar las reglas antes de agregar conejos y árboles que caen.** Es barato ahora y caro después.
 3. **Pantalla dividida en la misma computadora antes que por internet.** Es más simple, y Steam permite jugarla a distancia.
 4. **Capacitor para Play Store y Electron para Steam**, desde el mismo código.
 
@@ -27,7 +27,7 @@ El rendimiento y los paisajes están en [OPTIMIZACION.md](OPTIMIZACION.md); las 
 ### Qué hay que cambiar en las reglas
 
 - [x] Un azar solo para el camino. Los huesos ya no usan ninguno.
-- [ ] Un azar propio para cada extra que venga: croquetas y conejos.
+- [ ] Un azar propio para cada extra que venga, como los conejos. Las croquetas no lo necesitan: se calculan con los metros al terminar.
 - [x] Lugares para los huesos decididos por la semilla. Si no te falta vida, el lugar queda vacío, pero el camino no cambia.
 - [ ] Un paso de tiempo fijo, para poder repetir una carrera exacta a partir de sus movimientos.
 - [x] Una prueba que compare los caminos de dos jugadores distintos.

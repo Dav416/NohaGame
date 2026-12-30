@@ -21,7 +21,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 |---|---|---|
 | 5. Inmunidad visible, camino parejo e instrucciones | El enano brilla al estar inmune, un camino que no depende de la vida y una ventana que enseña a jugar | Hecha, falta probarla jugando |
 | 6. Peligros nuevos | Árboles que caen y conejos que se atraviesan, en competitivo | Pendiente |
-| 7. Croquetas | Se recolectan en el camino y se acumulan | Pendiente |
+| 7. Croquetas | Se ganan al terminar cada paseo, según los metros, y se acumulan | Pendiente |
 | 8. Medallas, trofeos y salón | Metas por metros y la vista para verlas | Pendiente |
 
 ### Lo que sigue: se apoya en lo anterior
@@ -130,9 +130,10 @@ Lo marcado como **propuesta** todavía no está aprobado.
 - [x] **Inmunidad visible:** después de un golpe, el enano parpadea durante 1 segundo (`TUNING.safeTime`) con un brillo dorado.
   - Son 3 parpadeos suaves (`src/blink.js`). Más de tres destellos por segundo pueden afectar a personas fotosensibles, según la [guía de Xbox](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/118).
   - Si el equipo pide menos movimiento, el brillo queda fijo.
-- [x] **Camino parejo:** con la misma semilla, el camino es el mismo pase lo que pase con cada jugador. Los peligros, las croquetas y el online lo necesitan. La razón está en [ONLINE.md](ONLINE.md#la-ventaja-que-ya-tenemos).
+- [x] **Camino parejo:** con la misma semilla, el camino es el mismo pase lo que pase con cada jugador. Los peligros y el online lo necesitan. La razón está en [ONLINE.md](ONLINE.md#la-ventaja-que-ya-tenemos).
   - Cada 200 m, más o menos, hay un lugar para un trozo de hueso: dos para los primeros y uno para el último, siempre en ese orden. El trozo aparece solo si al jugador le sirve.
   - Por eso la pila de troncos y la fila larga de obstáculos ahora también le salen a quien tiene la vida completa.
+  - El hueso del camino tiene la misma forma, colores y contorno que el marcador que se llena (`src/bone.js`).
   - Quien pierde un trozo puede esperar más: al último hay que llegar con los otros dos. En la simulación, un jugador hábil completa menos huesos (3,8 en vez de 5,1 en libre y 3,1 en vez de 4,7 en competitivo) y llega cerca de un 16 % menos lejos.
 - [x] **Instrucciones:** la ventana **Cómo jugar** se abre sola la primera vez y queda en el inicio y en la pausa. Muestra teclas o gestos según el equipo.
 - [ ] Probada y aprobada jugando.
@@ -147,15 +148,19 @@ Lo marcado como **propuesta** todavía no está aprobado.
 
 ### 7. Croquetas
 
-- [ ] Croquetas en el camino, en los dos modos. Se suman al total del jugador al terminar el paseo.
+- [ ] Se entregan al terminar el paseo, en los dos modos, calculadas según los metros recorridos. No aparecen en el camino.
+- [ ] La pantalla final muestra cuántas se ganaron, por qué, y el total del jugador.
+- [ ] Ganar un trofeo da un premio extra de croquetas. Se agrega con los trofeos, en la etapa 8.
 - [ ] Todo se guarda en el dispositivo, en un formato que permita agregar recompensas sin perder lo anterior.
-- [ ] Propuesta: las filas de croquetas muestran el carril seguro; algunas, con más premio, piden arriesgarse.
+- [ ] Propuesta: 1 croqueta cada 10 m. En competitivo, el doble, porque es más difícil llegar lejos.
+- [ ] Propuesta: al salir desde la pausa también se entregan las de los metros recorridos, igual que se guarda el récord.
 
 ### 8. Medallas, trofeos y salón
 
 - [ ] **Salón de trofeos y medallas**, ganados por metas de metros.
 - [ ] En libre hay más medallas que trofeos; en competitivo, más trofeos que medallas.
 - [ ] Al terminar el paseo se ve qué se ganó y cuánto falta para lo siguiente.
+- [ ] Cada trofeo da un premio extra de croquetas, una sola vez. Propuesta: más croquetas cuanto más lejos está su meta, y un premio menor por cada medalla.
 
 Metas propuestas, según lo que alcanzan los jugadores simulados:
 
@@ -220,7 +225,7 @@ Son mediciones sin los peligros de la etapa 6: hay que repetirlas antes de fijar
 
 ### 13. Online y pantalla dividida
 
-- [ ] Los dos jugadores reciben el mismo camino. Hoy se separa a partir de los 1000 m si uno pierde vida.
+- [x] Los dos jugadores reciben el mismo camino, aunque uno pierda vida (etapa 5).
 - [ ] Pantalla dividida en la misma computadora.
 - [ ] Carrera por internet.
 
