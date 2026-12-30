@@ -1,0 +1,29 @@
+# Obstacles that are seen at once (first part of stage 4)
+
+Branch `feat/obstacles`. One pull or merge at the end, after the user approves. Tests: `npm test` in `prototipo/`, and the pages of `prototipo/tests/` in a browser.
+
+## Specs
+
+- S1. "los objetos sean notorios y de fácil reconocimiento, en el celular son más dificiles de ver"; "muchas veces los ocultan las sombras". Target (mine, told to the user): colour difference of 25 or more with the path around, at 8 and 18 m, at the 6 measured places, in Low and Medium.
+- S2. "atractivo a la vista y que no dañe la animación del juego"; "que haga parte del mundo de manera coherente". Target: they cost no more than today, 1.8 ms a frame on the Redmi.
+- S3. References, only as a guide (their licence is unknown): log with pale plates of bark, cut ends and twigs; rounded bench of sage green concrete; green wheelie bin with lid, handle and wheels; broad tree with roots and lively green leaves; branch with big bright leaves; faceted rock with pale and ochre veins.
+- S4. Same size to crash into and same way to dodge each one: `src/rules.js` does not change.
+- S5. "crear las imagenes con blender [...] lo podemos instalar", "podemos buscar más referencias gratuitas en internet": only sources with a clear free licence (CC0), noted in the README.
+
+## Tasks
+
+- [x] T1 (S1-S5) Blender 4.5.9, the tool that builds them, log and bench; before and after pictures for approval. Inline.
+- [ ] T2 (S1-S5) Bin, rock, tree, branch and pile. After the approval of T1. Inline.
+- [ ] T3 (S1, S2) Measure on the Redmi, documents, merge. Inline.
+
+## Log
+
+- L1 (2026-12-30), user: "Ahora antes de la etapa 4 necesitamos arreglar la visibilidad de los obstaculos, en el celular apenas y se notan las sillas y los troncos, muchas veces los ocultan las sombras y podemos darle una imagen más viva en 3d , referencia para tronco [Image #1], referencia para silla [Image #2], referencia bote de basura [Image #3], referencia arbol [Image #4], ramas arbol [Image #5], referencia piedras [Image #6] estas solo son imagenes de referencia, podemos contruir imagenes basados en ellas, ya que sabemos que dibujarlas daña el rendimiento, podemos buscar más referencias gratuitas en internet, crear las imagenes con blender, en este pc no está instalado, lo podemosm instalar, la idea es que los objetos sean notorios y de fácil reconocimiento, en el celular son más dificiles de ver , revisa planea y dame los detalles"
+- L2, user: "no se si iria de la mano con el plan 4, revisa". Yes: same tools and method, so it is done first, as its first part.
+- L3, user: "queremos que sea atractivo a la vista y que no dañe la animación del juego queremos que haga parte del mundo de manera coherente"
+- L4, measured on the computer at 393x740, colour difference in Medium: branch 8-21, log and pile 6-25, bench 15-31, rock 17-29, tree 17-25, bin 25-42. Low: branch 4-11, log 7-25. Causes: the sun is ahead, so the side seen is always the dark one; log, branch and tree share the dark bark of the park.
+- L5, user, to installing Blender and starting with the log and the bench: "sí, hazlo"
+- L6, T1 built, waiting for the user to approve the look. Measuring only the object (before, its cast shadow counted too): log 7-25 -> 21-44 (10 of 12 places at 23-25 or more, the lowest at 18 m in full sun), bench 23-31 -> 35-52, in Low and Medium. Triangles: log 1640 -> 652, bench 1488 -> 300. The pile already wears the new log: 31-52. `npm test` 109/109. Not yet done: browser pages, cost on the Redmi. Nothing committed.
+- L7, user: "No me gusta como se ve la silla y el tronco está muy brilloso, haz el tronco más opaco y la silla que quede más similar a una silla de parque que tenga un efecto más de piedra y de musgo como la de antes pero que sea más notoria"
+- L8, second version, waiting for approval. This replaces the sage green bench of S3. Bench: thick seat on two carved legs, pale worn stone with moss, 340 triangles, difference 25-42. Log: matte beige bark with a little moss, 652 triangles, difference 16-34 (under 25 in 4 of 12 places, all in full sun). Pile 20-36. `npm test` 109/109.
+- L9, user, about the second version: "Me gustan". T1 approved; T2 starts.
