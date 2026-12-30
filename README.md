@@ -4,7 +4,7 @@ Juego 3D para el navegador. Un duende saca a pasear a Noha, una braco alemán co
 
 Es un prototipo: hoy tiene un paisaje (un parque en la montaña) y dos modos sin final, **Libre** y **Competitivo**, donde el reto es superar tu propio récord.
 
-El estado de cada etapa, lo que viene y cómo retomar el desarrollo están en el [plan por etapas](docs/PLAN.md). La [investigación de rendimiento, online y tiendas](docs/INVESTIGACION.md) reúne las opciones para celular, juego online, Play Store y Steam.
+El estado de cada etapa, lo que viene y cómo retomar el desarrollo están en el [plan por etapas](docs/PLAN.md). La investigación está en dos documentos: [optimización, realismo y paisajes](docs/OPTIMIZACION.md), y [online, pantalla dividida y tiendas](docs/ONLINE.md).
 
 ## Cómo jugar
 
