@@ -45,7 +45,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Corregir la elección automática de calidad en el celular.** El Redmi recibe Baja aunque Media le va a 56 fps: mide de 16,9 a 19 ms y el límite es 16,7. Propuesta: subir `ENOUGH`, en `src/main.js`, a 20.
+2. **Corregir la elección automática de calidad en el celular.** El Redmi recibe Baja aunque Media le va a 56 fps: mide de 16,9 a 19 ms y el límite es 16,7. El límite no se sube (decidido): un celular más lento recibiría Media y no iría fluido. Se corrige con una medida más exacta o abaratando Media.
 3. **Ganar margen en Media.** Las sombras en movimiento sobre el camino cuestan 0,8 ms y la luz de Noha y el enano, 0,7. Quedan además unos 5,5 ms fijos sin explicar. La meta es 60 fps, y después 10 minutos seguidos.
 4. **Encontrar el tirón a 34 fps** que apareció jugando y no en `tests/pulls.html`, donde el juego corre solo, sin toques, choques ni sonido.
 5. **Confirmar las propuestas** marcadas en este plan.
