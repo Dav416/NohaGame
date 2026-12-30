@@ -20,12 +20,21 @@ const past = (g, metres, play) => { const events = []; while (g.dist < metres &&
 /** Leaves only a wall ahead and runs into it. */
 const crash = (g) => { g.rows = [{ id: 9001, z: g.dist + 3, type: 'solid', look: 'rock', lanes: [0, 1, 2], hit: false, passed: false }]; g.nextRowAt = Infinity; g.yank = null; g.safe = 0; return past(g, g.dist + 5, () => ({})); };
 
-test('there are no bones in the free mode', () => {
-  for (let seed = 1; seed <= 10; seed++) assert.equal(run('free', seed, 5000).pieces.length, 0);
+test('the free mode has them too, with the same rules and a shorter last stretch', () => {
+  let rows = 0;
+  for (let seed = 1; seed <= 25; seed++) {
+    const { events, pieces, rows: all } = run('free', seed, 4000), got = events.filter((e) => e.name === 'piece' || e.name === 'bone');
+    assert.ok(pieces[0].z >= FIRST && pieces[0].z < FIRST + 150, `seed ${seed}: the first at ${pieces[0].z.toFixed(0)}`);
+    assert.deepEqual(got.slice(0, 3).map((e) => [e.name, e.pieces, e.hp]), [['piece', 1, 2], ['piece', 2, 2], ['bone', 0, 3]], `seed ${seed}`);
+    assert.equal(named(events, 'hit').length, 0, `seed ${seed}`);
+    const last = all.filter((r) => r.trial && r.z >= pieces[2].from && r.z < pieces[2].z); if (last.some((r) => r.look === 'pile')) continue;
+    rows++; assert.equal(new Set(last.map((r) => r.z)).size, 4, `seed ${seed}`);
+  }
+  assert.ok(rows >= 5, String(rows));
 });
 
-test('nor while no heart is missing', () => {
-  for (let seed = 1; seed <= 10; seed++) assert.equal(run('competitive', seed, 4000, { hp: MAX_HP }).pieces.length, 0);
+test('there are none while no heart is missing', () => {
+  for (const mode of ['free', 'competitive']) for (let seed = 1; seed <= 10; seed++) assert.equal(run(mode, seed, 4000, { hp: MAX_HP }).pieces.length, 0);
 });
 
 test('pieces start at 1000 m and come about every 200, also after missing them', () => {
@@ -110,7 +119,6 @@ test('the marker shows when pieces can come, and rests after a bone', () => {
   assert.equal(g.hp, 5); assert.equal(boneState(g), 'rest');
   past(g, g.dist + WAIT, autopilot); assert.equal(boneState(g), 'open');
   g.hp = MAX_HP; assert.equal(boneState(g), null, 'nothing to heal');
-  const free = createGame({ mode: 'free', seed: 2 }); free.hp = 3; free.dist = 5000; assert.equal(boneState(free), null, 'never in free');
 });
 
 test('the super obstacle asks for a well timed jump', () => {

@@ -38,12 +38,14 @@ canvas{display:block;width:100%;height:100%}
 @keyframes tug{to{transform:translateX(var(--d,14px))}}
 #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 150px 40px #b3120acc}
 #panel{position:fixed;inset:auto 0 0 0;padding:30px 24px calc(30px + env(safe-area-inset-bottom));text-align:center;background:linear-gradient(transparent,#1a0f08e6 38%)}
-#panel h1{margin:0;font-size:clamp(46px,8vw,96px);line-height:1;letter-spacing:-.02em;text-shadow:0 4px 18px #000a}
+#panel h1{width:fit-content;margin:0 auto;font-size:clamp(46px,8vw,96px);line-height:1;letter-spacing:-.02em;text-shadow:0 4px 18px #000a}
 #panel>svg{display:none;width:clamp(84px,11vw,128px);margin-bottom:6px;filter:drop-shadow(0 4px 12px #000a)}
 #panel.record>svg{display:inline-block}
 #panel p{margin:10px 0}
 #text{text-wrap:balance}
-#keys{font-size:15px;font-weight:500;color:#f3dfc4}
+#keys{text-wrap:balance;font-size:15px;font-weight:500;color:#f3dfc4}
+#keys .touch{display:none}
+@media (max-width:640px),(pointer:coarse){#keys .keyboard{display:none}#keys .touch{display:inline}}
 .unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #goal{position:absolute;right:-44px;top:50%;width:22px;height:31px;transform:translateY(-60%)}
 #go{min-width:220px;min-height:54px;padding:0 28px;border:0;border-radius:27px;background:#f0601c;color:#fff;font:800 20px system-ui;cursor:pointer;box-shadow:0 5px 16px #0007}
@@ -87,6 +89,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 .silence .off,.silence[aria-pressed=true] .on{display:none}
 .silence[aria-pressed=true] .off{display:inline}
 .silence[aria-pressed=true] svg{stroke:#c9a88c}
+#tune{position:fixed;z-index:1;top:calc(16px + env(safe-area-inset-top));right:calc(18px + env(safe-area-inset-right));margin:0;padding:8px;border:2px solid #fff6e6;background:#0006}
 #settings footer{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px -32px 0;padding:14px 32px calc(20px + env(safe-area-inset-bottom));background:#24170f}
 #defaults,#close{min-height:48px;border:0;border-radius:24px;color:#fff6e6;font:600 17px/1 "Segoe UI",system-ui,sans-serif;cursor:pointer}
 #defaults{padding:0;background:none}
@@ -94,6 +97,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:3px}
 #close{min-width:132px;padding:0 26px;background:#f0601c;color:#fff;font-weight:800}
 #fps{position:fixed;left:10px;bottom:8px;font:600 12px ui-monospace,monospace;color:#fff;opacity:.75;text-shadow:0 1px 3px #000;pointer-events:none}
 @media (max-height:480px){#panel{padding-top:14px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}#panel h1{font-size:40px}#panel>svg{width:66px;margin-bottom:0}#panel p{margin:4px 0}#modes{margin:4px 0 8px}#go{min-height:48px}#config,#leave{display:inline-block;margin:6px 6px 0}#panel #keys{font-size:13px;line-height:1.35}}
-@media (max-width:640px){#triumph{grid-auto-flow:row;justify-items:center;gap:2px;top:calc(122px + env(safe-area-inset-top))}#settings{height:100dvh;border-radius:0;padding:calc(22px + env(safe-area-inset-top)) 20px 0}#settings footer{margin:14px -20px 0;padding-left:20px;padding-right:20px}#volumes{grid-template-columns:1fr;gap:6px;margin-top:8px}#settings h2{margin-bottom:8px;font-size:28px}#general{row-gap:0}.volume{padding:1px 0}#settings footer{margin-top:4px}.choice legend{margin-right:8px}#bar{top:calc(82px + env(safe-area-inset-top));width:70vw}}
+@media (max-height:480px) and (orientation:landscape){#panel{inset:0 0 0 42%;padding:8px max(16px,env(safe-area-inset-right)) 8px 24px;align-content:center;background:linear-gradient(90deg,transparent,#1a0f08e6 26%)}}
+@media (max-width:640px){#bar:not([hidden])~#bone{top:calc(122px + env(safe-area-inset-top))}#triumph{grid-auto-flow:row;justify-items:center;gap:2px;top:calc(122px + env(safe-area-inset-top))}#settings{height:100dvh;border-radius:0;padding:calc(22px + env(safe-area-inset-top)) 20px 0}#settings footer{margin:14px -20px 0;padding-left:20px;padding-right:20px}#volumes{grid-template-columns:1fr;gap:6px;margin-top:8px}#settings h2{margin-bottom:8px;font-size:28px}#general{row-gap:0}.volume{padding:1px 0}#settings footer{margin-top:4px}.choice legend{margin-right:8px}#bar{top:calc(82px + env(safe-area-inset-top));width:70vw}}
 @media (prefers-reduced-motion:reduce){#call.on,#tug.on{animation:none;opacity:1}#audio input,#audio input::before,#volumes{transition:none}#triumph.on{animation:appear 3s}#triumph.on svg{animation:none}}
 @media (max-width:350px){.choice span{min-width:44px;padding:0 9px}}

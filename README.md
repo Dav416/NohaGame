@@ -24,7 +24,9 @@ Abre <http://localhost:8123/>. Con doble clic en `index.html` no funciona.
 | Agacharse | Flecha abajo o S | Deslizar hacia abajo |
 | Pausa | P o Esc | Botón de pausa. Desde ahí, **Salir** vuelve al inicio |
 | Activar o quitar el sonido | M | **Configuración**, en el inicio o en la pausa |
+| Quitar solo la música del inicio | Botón del altavoz | Botón del altavoz |
 
+- En el inicio suena la música. Casi todos los navegadores esperan al primer toque o tecla para dejarla sonar. El altavoz de arriba a la derecha la apaga ahí, no en el paseo, y se recuerda.
 - En el celular puedes encadenar movimientos sin levantar el dedo y usar los dos pulgares.
 - Tienes 3 corazones y cada golpe quita medio. El paseo termina cuando se acaban.
 - Cuando Noha jale hacia un lado, mueve la correa hacia el contrario para frenarla. Si no lo haces, te lanza de costado y pierdes el control por un instante.
@@ -38,11 +40,11 @@ Se eligen en el inicio o al terminar un paseo.
 | Libre | Sin final. Menos obstáculos y más tiempo para frenar a Noha; se complica poco a poco |
 | Competitivo | Sin final. La dificultad sube el doble de rápido y llega más lejos |
 
-En competitivo, desde los 1000 m y cuando te falta vida, Noha puede oler trozos de **hueso**. Tres trozos completan un hueso, que recupera medio corazón. El hueso de arriba a la derecha muestra cuántos llevas.
+En los dos modos, desde los 1000 m y cuando te falta vida, Noha puede oler trozos de **hueso**. Tres trozos completan un hueso, que recupera medio corazón. El hueso de arriba a la derecha muestra cuántos llevas.
 
 - Aparece un trozo cada 200 m, más o menos, siempre a un lado del camino. Si se te escapa, espera al siguiente.
 - Los dos primeros están en un carril que se cierra enseguida: atrápalo y sal de ahí.
-- El último está detrás de seis obstáculos seguidos o de un súper obstáculo: una pila larga de troncos que hay que saltar en el momento justo.
+- El último está detrás de varios obstáculos seguidos (cuatro en libre, seis en competitivo) o de un súper obstáculo: una pila larga de troncos que hay que saltar en el momento justo.
 - Cada golpe te hace perder un trozo.
 - Al completar un hueso no hay trozos durante 800 m, y cada hueso alarga esa espera 200 m más. Mientras tanto, el hueso de arriba se ve apagado.
 
@@ -101,6 +103,7 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `src/world.js`, `src/materials.js` | Paisaje, luz y superficies |
 | `src/park.js` | Arma el parque en tramos que se repiten cada 160 m y calcula sus sombras una sola vez, al cargar |
 | `src/stage.js` | Dibuja el paisaje a su propia resolución, los personajes a la de la pantalla y los efectos de luz de la calidad alta |
+| `src/framing.js` | Calcula dónde poner la cámara para que Noha se vea completa en el inicio de cualquier celular |
 | `src/quality.js` | Niveles de calidad (baja, media y alta); mide el equipo al cargar y evita cambios en plena partida |
 | `tools/bake.mjs` | Genera `assets/` (requiere `npm install`) |
 | `tools/lod.mjs` | Crea las versiones livianas de los árboles lejanos y de los personajes; `bake.mjs` lo usa al terminar |
@@ -108,7 +111,7 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
 
 ```bash
-npm test                     # pruebas de las reglas, los huesos, los récords, los gestos, la calidad, el sonido y los volúmenes
+npm test                     # pruebas de las reglas, los huesos, los récords, los gestos, el encuadre, la calidad, el sonido y los volúmenes
 node tools/difficulty.mjs    # metros que alcanzan los jugadores simulados en cada modo
 ```
 
@@ -121,6 +124,6 @@ blender -b --factory-startup --python tools/noha.py -- tools/work
 node tools/bake.mjs models
 ```
 
-Con el servidor abierto, `tests/live.html` juega la página real, `tests/quality.html` prueba los tres niveles de calidad, `tests/sound.html` mide el sonido, `tests/settings.html` usa la configuración, `tests/modes.html` prueba los modos y los récords y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.
+Con el servidor abierto, `tests/live.html` juega la página real, `tests/quality.html` prueba los tres niveles de calidad, `tests/sound.html` mide el sonido, `tests/settings.html` usa la configuración, `tests/modes.html` prueba los modos y los récords, `tests/phones.html` muestra el juego en varios tamaños de celular y comprueba que nada se corte ni se encime (con `?show=pause`, `end` o `play` muestra otras pantallas) y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.
 
 Para medir sin que la calidad cambie, agrega `?fixed=1` a la dirección: el paisaje queda al 100 % y **Configuración** no muestra los niveles de calidad. Para jugar, usa la dirección sin eso.
