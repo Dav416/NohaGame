@@ -26,7 +26,7 @@ export class World {
 
     // Ground, shifted in whole texture periods so it never appears to jump
     this.ground = new THREE.Group(); scene.add(this.ground);
-    const path = new THREE.PlaneGeometry(HALF * 2, 170); path.rotateX(-Math.PI / 2); path.translate(0, 0.01, -70);
+    const path = new THREE.PlaneGeometry(HALF * 2, 170, 5, 136); path.rotateX(-Math.PI / 2); path.translate(0, 0.01, -70);
     this.uv(path, 5);
     this.ground.add(mesh(path, mat.path, false));
     for (const s of [-1, 1]) {

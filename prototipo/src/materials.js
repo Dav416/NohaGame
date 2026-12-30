@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SUN, shade } from './park.js';
 import { GROW } from './grass.js';
-import { quickPlant, quickSoil } from './quick.js';
+import { quickPath, quickPlant, quickSoil } from './quick.js';
 
 const NOISE = `
 uniform sampler3D noiseMap;
@@ -47,12 +47,10 @@ export function makeMaterials(assets, renderer) {
     });
     if (o.normal) m.normalScale.setScalar(o.normal);
     const under = o.under ?? 'rg', live = o.live ?? true, plain = !o.glsl && !o.rim && !o.through && !o.vertex && !o.fill && !o.gleam;
-    const key = JSON.stringify([o.matte, o.flat,o.glsl, o.rim, o.through, o.vertex, o.fill, o.gleam, under, live]);
+    const key = JSON.stringify([o.matte, o.glsl, o.rim, o.through, o.vertex, o.fill, o.gleam, under, live]);
     m.customProgramCacheKey = () => key;
     m.onBeforeCompile = (s) => {
       shade(s, park, under, live);
-      // On flat ground the relief always points the same way: no need to work out its direction for every pixel
-      if (o.flat) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', 'vec3 relief=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;normal=normalize((viewMatrix*vec4(relief.x,relief.z,-relief.y,0.)).xyz);');
       if (plain) return;
       s.uniforms.sunView = { value: m.userData.sunView };
       s.uniforms.time = m.userData.time; s.uniforms.noiseMap = noiseMap; s.uniforms.lawn = lawn;
@@ -110,7 +108,7 @@ export function makeMaterials(assets, renderer) {
     skin: pbr('#c98a68', { rough: 0.55, glsl: 'float n=vn(p*42.);H=n*.003;diffuseColor.rgb*=.75+.45*n;', rim: 0.7 }),
     hair: pbr('#ddd6cb', { rough: 0.55, side: THREE.DoubleSide, through: 0.35 }),
     fur: pbr('#fff', { rough: 0.8, colors: true, rim: 1.4 }),
-    path: pbr('#fff', { matte: true, flat: true,maps: { map: tex.path.map, normalMap: tex.path.normalMap }, under: 'rgb' }),
+    path: quickPath({ ...tex.path, park }),
     // The same path for the high level: its tiles catch the low sun
     tiles: pbr('#f0dcd2', { rough: 1.15, reflect: 0.2, gleam: '.15,.09,.04', maps: tex.path, under: 'rgb' }),
     ground: quickSoil({ map: tex.ground.map, park }),

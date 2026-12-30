@@ -67,16 +67,27 @@ async function measure() {
     // Things that could be made cheaper
     const { mat } = world, recipes = Object.values(mat).filter((m) => m?.isMeshStandardMaterial), rows = [...world.rows.values()], meshes = (roots) => { const all = []; for (const o of roots) o.traverse((m) => { if (m.isMesh) all.push(m); }); return all; };
     const swap = (roots, to) => () => { const list = meshes(roots), was = list.map((o) => o.material); for (const o of list) o.material = to(o.material) ?? o.material; return () => list.forEach((o, i) => { o.material = was[i]; }); };
-    const full = (m) => recipes.find((r) => mat.matte(r) === m), plain = (m) => full(m) && mat.light(full(m)), people = [n.dog.group, n.gnome.group];
-    compare('Obstáculos a más de 30 m', hide(rows.filter((g) => g.position.z < -n.game.dist - 30)), 'changes');
-    compare('Obstáculos: luz simple', swap(rows, plain), 'changes'); compare('Noha y enano: luz simple', swap(people, plain), 'changes');
-    compare('Todos con reflejos, como antes', swap([...rows, ...people], full), 'changes');
-    compare('Camino sin relieve', swap([G[0]], () => mat.light(mat.path)), 'changes');
+    const plain = (m) => { const full = recipes.find((r) => mat.matte(r) === m); return full && mat.light(full); };
+    compare('Obstáculos: luz simple', swap(rows, plain), 'changes'); compare('Noha y enano: luz simple', swap([n.dog.group, n.gnome.group], plain), 'changes');
+    /** The path with a piece of its shader changed, or reading its picture with another filter. */
+    const path = (name, from, to, filter) => {
+      const { constructor: Shader, vertexShader, fragmentShader, uniforms: u, lights } = mat.path, changed = fragmentShader.replace(from, to), uniforms = { ...u }; if (changed === fragmentShader) throw new Error(`${name}: el camino ya no es así`);
+      if (filter) { const map = u.map.value.clone(); map.anisotropy = filter; map.needsUpdate = true; uniforms.map = { value: map }; }
+      const other = new Shader({ vertexShader, fragmentShader: changed, uniforms, lights, fog: true, toneMapped: false });
+      compare(name, () => { G[0].material = other; return () => { G[0].material = mat.path; }; }, 'changes');
+    };
+    path('Camino sin relieve', /vec3 n=normalize\(texture2D\(relief.*?\n/, 'vec3 n=vec3(0.,1.,0.);\n');
+    path('Camino sin sombras en movimiento', /lit=liveShade\(.*?\n/, '\n');
+    path('Camino: filtro a la mitad', 'texture2D(map,vMapUv)', 'texture2D(map,vMapUv,-.7)', 2);
+    path('Camino: solo su color', /void main\(\)\{[\s\S]*$/, 'void main(){gl_FragColor=vec4(texture2D(map,vMapUv).rgb,1.);}');
+    compare('Camino: nada', () => { G[0].material.visible = false; return () => { G[0].material.visible = true; }; }, 'changes');
     compare('Pantalla entera al 70 %', () => { const ratio = renderer.getPixelRatio(); stage.resize(win.innerWidth, win.innerHeight, ratio * 0.7); return () => stage.resize(win.innerWidth, win.innerHeight, ratio); }, 'changes');
     compare('Nada', () => () => {}, 'control'); // whatever these say is only noise
 
+    // What is new gets prepared now. A material that fails is not drawn, and that would look like a saving.
+    let broken = ''; renderer.debug.onShaderError = (context, program, vertex, fragment) => { broken = context.getShaderInfoLog(fragment) || context.getShaderInfoLog(vertex) || 'no se pudo unir'; };
+    for (const c of tests) { const back = c.off(); await new Promise(win.requestAnimationFrame); await new Promise(win.requestAnimationFrame); back(); if (broken) throw new Error(`${c.name}: ${broken.slice(0, 200)}`); }
     // Each one is compared with the whole picture just before and just after it, so heat affects both alike.
-    for (const c of tests) { const back = c.off(); await new Promise(win.requestAnimationFrame); await new Promise(win.requestAnimationFrame); back(); } // what is new gets prepared now
     const whole = [await turn()]; let done = 0;
     for (let k = 0; k < ROUNDS; k++) for (const c of k % 2 ? tests.toReversed() : tests) {
       say(`Midiendo las partes: ${++done} de ${ROUNDS * tests.length}`);

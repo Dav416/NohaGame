@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FALL, LOOP, SKY_LEFT, SUN, WIDE } from './park.js';
+import { FALL, LOOP, SKY_LEFT, SUN, WIDE, liveShade } from './park.js';
 import { TURF } from './grass.js';
 
 /**
@@ -12,7 +12,9 @@ const BOUNCE = new THREE.Vector3(3, 3, 11).normalize();
 const LIGHT = `
 const vec3 TO_SUN=${v3(SUN.toArray())},TO_BOUNCE=${v3(BOUNCE.toArray())};
 vec3 sunlight(vec3 n){return vec3(1.,.72,.43)*5.2*max(dot(n,TO_SUN),0.);}
-vec3 skylight(vec3 n){return vec3(1.,.86,.70)*1.15*max(dot(n,TO_BOUNCE),0.)+mix(vec3(.36,.27,.15),vec3(.62,.74,1.),n.y*.5+.5)*1.25;}
+vec3 bounce(vec3 n){return vec3(1.,.86,.70)*1.15*max(dot(n,TO_BOUNCE),0.);}
+vec3 hemisphere(vec3 n){return mix(vec3(.36,.27,.15),vec3(.62,.74,1.),n.y*.5+.5)*1.25;}
+vec3 skylight(vec3 n){return bounce(n)+hemisphere(n);}
 vec3 screen(vec3 c){c=ACESFilmicToneMapping(c);return mix(pow(c,vec3(.41666))*1.055-.055,c*12.92,vec3(lessThanEqual(c,vec3(.0031308))));}
 `;
 const SHADE = `uniform sampler2D park;
@@ -59,6 +61,48 @@ export function quickPlant({ through, map, shaded, vertex = '', attributes = '',
       void main(){
         ${map ? 'vec4 t=texture2D(map,vAt);if(t.a<.5)discard;' : ''}
         gl_FragColor=vec4((gl_FrontFacing?vFront:vBack)${map ? '*sqrt(t.rgb)' : ''},1.);
+        #include <fog_fragment>
+      }`,
+  });
+}
+
+/**
+ * The path keeps its relief and every shadow, the moving ones too. It is flat, so its relief needs no turning, and how much sky is left,
+ * which changes slowly, is worked out per corner: its mesh needs one about every metre.
+ */
+export function quickPath({ map, normalMap, park }) {
+  const { fog, lights } = THREE.UniformsLib;
+  return new THREE.ShaderMaterial({
+    fog: true, toneMapped: false, lights: true, // the lights bring the map of the moving shadows
+    uniforms: { ...THREE.UniformsUtils.clone(fog), ...THREE.UniformsUtils.clone(lights), map: { value: map }, relief: { value: normalMap }, park, moving: park.moving },
+    vertexShader: `varying vec2 vPark,vMapUv;varying float vOpen;uniform sampler2D park;
+      #include <common>
+      #include <fog_pars_vertex>
+      #include <shadowmap_pars_vertex>
+      ${SKY_LEFT}
+      void main(){
+        vec4 at=modelMatrix*vec4(position,1.),mvPosition=viewMatrix*at;gl_Position=projectionMatrix*mvPosition;
+        vPark=at.xz+${FALL}*at.y;vMapUv=uv;vOpen=skyLeft(vPark);
+        #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+          vDirectionalShadowCoord[0]=directionalShadowMatrix[0]*(at+vec4(normal*directionalLightShadows[0].shadowNormalBias,0.));
+        #endif
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `varying vec2 vPark,vMapUv;varying float vOpen;uniform sampler2D map,relief,park;uniform bool moving;
+      #include <common>
+      #include <packing>
+      #include <fog_pars_fragment>
+      #include <tonemapping_pars_fragment>
+      #include <lights_pars_begin>
+      #include <shadowmap_pars_fragment>
+      ${LIGHT}${liveShade(true)}
+      void main(){
+        vec3 t=texture2D(park,vec2(vPark.x/${WIDE.toFixed(1)}+.5,-vPark.y/${LOOP.toFixed(1)})).rgb;float lit=t.r*t.g*t.b;
+        #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+          lit=liveShade(directionalShadowMap[0],directionalLightShadows[0],vDirectionalShadowCoord[0].xyz,lit);
+        #endif
+        vec3 n=normalize(texture2D(relief,vMapUv).xzy*vec3(2.,2.,-2.)+vec3(-1.,-1.,1.));
+        gl_FragColor=vec4(screen(texture2D(map,vMapUv).rgb*(sunlight(n)*lit+bounce(n)+hemisphere(n)*vOpen)*RECIPROCAL_PI),1.);
         #include <fog_fragment>
       }`,
   });
