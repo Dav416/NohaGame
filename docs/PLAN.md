@@ -2,14 +2,14 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
-**Ahora:** el desarrollo está en pausa. La etapa 1 está terminada y la 2, los huesos, está construida y falta aprobarla jugando. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
+**Ahora:** las etapas 1 y 2 están terminadas y el desarrollo está en pausa antes de la 3. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
 
 ## Etapas
 
 | Etapa | Qué trae | Estado |
 |---|---|---|
 | 1. Paseo infinito | Modos libre y competitivo, récord con estandarte, celebración y salida desde la pausa | Terminada |
-| 2. Huesos | Un premio que recupera medio corazón | En prueba |
+| 2. Huesos | Tres trozos completan un hueso, que recupera medio corazón | Terminada |
 | 3. Peligros nuevos | Árboles que se caen y conejos que se atraviesan | Pendiente |
 | 4. Puntuaciones | Base de datos y tabla con los tres primeros lugares | Pendiente; falta elegir dónde guardar los datos |
 | 5. Paisajes | Preparar el juego para cambiar de apariencia según los metros | Pendiente; los paisajes se definen después |
@@ -19,19 +19,20 @@ Las puntuaciones van después de los huesos y los peligros porque estos cambian 
 
 ## Para retomar
 
-1. **Cerrar la etapa 2.** Jugar en competitivo más allá de los 700 m, con algún corazón perdido, y decidir si el hueso se siente como un premio, muy fácil o muy difícil. Si se aprueba, se une `feat/bones` a `main`.
-2. **Medir en el celular.** Falta comprobar la fluidez en el Redmi Note 17 con el sonido, el confeti del récord y los huesos.
-3. **Empezar la etapa 3** en una rama nueva creada desde `main`.
-4. **Antes de la etapa 4**, elegir dónde guardar las puntuaciones. Es la única etapa que espera una decisión para empezar.
+1. **Medir en el celular.** Falta comprobar la fluidez en el Redmi Note 17 con el sonido, el confeti del récord y los huesos.
+2. **Empezar la etapa 3** en una rama nueva creada desde `main`.
+3. **Antes de la etapa 4**, elegir dónde guardar las puntuaciones. Es la única etapa que espera una decisión para empezar.
 
 Para ajustar los huesos, los valores están en `prototipo/src/rules.js`:
 
 | Valor | Qué cambia | Hoy |
 |---|---|---|
-| `ENDLESS.competitive.bones` | Metros antes del primer hueso | 700 |
-| `TUNING.boneEvery` | Metros entre el primero y el segundo | De 600 a 1100 |
-| `TUNING.boneRarer` | Cuánto se alarga esa espera con cada hueso | 50 % |
-| `TUNING.boneRow` | Obstáculos seguidos que hay que superar | 6 |
+| `ENDLESS.competitive.bones` | Metros antes del primer trozo | 1000 |
+| `TUNING.boneEvery` | Metros entre un trozo y el siguiente | 200 |
+| `TUNING.boneWait` | Metros sin trozos después del primer hueso | 800 |
+| `TUNING.boneLonger` | Metros que se suman a esa espera con cada hueso | 200 |
+| `TUNING.boneTrap` | Segundos hasta que se cierra el carril de los dos primeros trozos | 0,6 |
+| `TUNING.boneRow` | Obstáculos seguidos que protegen el último trozo | 6 |
 | `TUNING.pile` | Segundos que dura el cruce de la pila de troncos | 0,24 |
 
 Después de cambiarlos, `npm test` y `node tools/difficulty.mjs` muestran si el juego sigue siendo justo y hasta dónde llega cada tipo de jugador.
@@ -50,10 +51,12 @@ Después de cambiarlos, `npm test` y `node tools/difficulty.mjs` muestran si el 
 ### 2. Huesos
 
 - [x] Solo en competitivo.
-- [x] Recuperan medio corazón.
-- [x] Aparecen como premio al superar un súper obstáculo o varios seguidos, y luego hay que atraparlos.
-- [x] Llegan después de 700 m, solo cuando falta vida, y cada uno hace más raro al siguiente.
-- [ ] Probados y aprobados jugando.
+- [x] Tres trozos completan un hueso, que recupera medio corazón. Un indicador arriba a la derecha se llena con ellos.
+- [x] Aparecen desde los 1000 m, solo cuando falta vida, cada 200 m más o menos.
+- [x] Los dos primeros tientan a un carril que se cierra; el último está detrás de un súper obstáculo o de varios seguidos.
+- [x] Cada golpe hace perder un trozo.
+- [x] Después de cada hueso hay una espera, cada vez más larga.
+- [x] Probados y aprobados jugando.
 
 ### 3. Peligros nuevos
 
@@ -85,4 +88,4 @@ Después de cambiarlos, `npm test` y `node tools/difficulty.mjs` muestran si el 
 | Etapa | Rama | En `main` |
 |---|---|---|
 | 1 | `feat/endless` | Sí |
-| 2 | `feat/bones` | No, falta aprobarla |
+| 2 | `feat/bones` | Sí |
