@@ -87,6 +87,12 @@ export class Sound {
     const g = ctx.createGain(); g.connect(this.band); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + length);
     for (const [ratio, much] of part === 'melody' ? [[1, 1], [2, 0.25], [3, 0.08]] : [[1, 1]]) { const o = ctx.createOscillator(), v = ctx.createGain(); o.type = type; o.frequency.value = hz * ratio; v.gain.value = much; o.connect(v).connect(g); o.start(t); o.stop(t + length); }
   }
+  /** Starts or stops the music alone, fading what was already playing. */
+  sing(on) {
+    if (this.music === on) return;
+    this.music = on; if (!this.ctx) return;
+    const t = this.ctx.currentTime; this.band.gain.cancelScheduledValues(t); this.band.gain.setTargetAtTime(on ? MUSIC : 0, t, 0.08);
+  }
   /** The music steps back for a moment, so what matters is heard. */
   hush() { const t = this.ctx.currentTime; this.band.gain.cancelScheduledValues(t); this.band.gain.setTargetAtTime(0.3 * MUSIC, t, 0.03); this.band.gain.setTargetAtTime(MUSIC, t + 0.6, 0.4); }
 

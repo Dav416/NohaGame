@@ -7,8 +7,9 @@ import { Noha, damp } from './noha.js';
 import { Gnome } from './gnome.js';
 import { createSwipes } from './swipes.js';
 import { Records } from './records.js';
+import { standAt } from './framing.js';
 import { Sound } from './sound.js';
-import { createVolumes } from './settings.js';
+import { createVolumes, ICON } from './settings.js';
 import { PRESETS, Quality, choose, recommend } from './quality.js';
 import { createGame, step, autopilot, openLane, gateAhead, boneState, LANES, TUNING } from './rules.js';
 
@@ -67,10 +68,27 @@ async function calibrate() {
 const sound = new Sound(), MUTED = 'noha-muted';
 try { sound.on = localStorage.getItem(MUTED) !== '1'; } catch { /* storage may be blocked: it starts with sound */ }
 $('sound').checked = sound.on;
+/** The music of the menu. Most browsers keep it silent until the first tap or key, so it is asked for again with each one. */
+const TOUCHES = ['pointerup', 'click', 'keydown'];
+function wake(e) {
+  if (e?.target.closest?.('#tune')) return; // that button decides by itself
+  if (sound.ctx?.state !== 'running' && mode === 'menu') { sound.start(); listen(); } if (mode !== 'menu' || sound.ctx?.state === 'running') for (const e of TOUCHES) removeEventListener(e, wake);
+}
+/** The speaker of the menu turns off the music there, and only there. */
+const QUIET = 'noha-menu-quiet';
+let humming = true; try { humming = localStorage.getItem(QUIET) !== '1'; } catch { /* storage may be blocked: it starts with music */ }
+function hum(on) { humming = on; try { on ? localStorage.removeItem(QUIET) : localStorage.setItem(QUIET, '1'); } catch { /* it lasts until the page is closed */ } }
+const heard = () => humming && sound.on && sound.ctx?.state === 'running' && sound.volumes.music > 0;
+$('tune').innerHTML = ICON;
+$('tune').onclick = () => { if (heard()) hum(false); else { hum(true); setSound(true); volumes.unmute('music'); sound.start(); } };
+function tuneIn() {
+  sound.sing(mode !== 'menu' || humming || $('settings').open); // the settings need it for their sample
+  const b = $('tune'), hidden = mode !== 'menu' || !window.noha, off = String(!heard()); if (b.hidden !== hidden) b.hidden = hidden; if (b.getAttribute('aria-pressed') !== off) b.setAttribute('aria-pressed', off);
+}
 function setSound(on) { sound.toggle(on); $('sound').checked = on; try { on ? localStorage.removeItem(MUTED) : localStorage.setItem(MUTED, '1'); } catch { /* it lasts until the page is closed */ } }
 $('sound').onchange = (e) => setSound(e.target.checked);
 /** Silence with another tab in front, before starting and in the pause, but not while the settings play their samples. */
-function listen() { sound.pause(document.hidden || (!$('settings').open && (mode === 'menu' || mode === 'pause'))); }
+function listen() { sound.pause(document.hidden || (!$('settings').open && mode === 'pause')); }
 
 // ---------- settings
 const volumes = createVolumes($('volumes'), sound);
@@ -78,7 +96,7 @@ $('config').onclick = () => { $('settings').showModal(); $('settings').scrollTop
 $('close').onclick = () => $('settings').close();
 $('settings').onclose = () => { sound.rehearse(false); listen(); };
 $('defaults').onclick = async () => {
-  volumes.reset(); setSound(true); if (fixed) return;
+  volumes.reset(); setSound(true); hum(true); if (fixed) return;
   try { localStorage.removeItem(SAVED); } catch { /* there was nothing saved */ }
   preset = null; await calibrate(); $('defaults').focus({ preventScroll: true });
 };
@@ -157,7 +175,7 @@ let snap = true;
 $('leave').onclick = () => {
   mode = 'menu'; finish('Noha', about(), 'Salir a pasear');
   game = createGame({ seed: 5 }); world.reset(); world.mark(0); jumped.clear(); dogX = dogDX = lastX = endT = coast = 0; press = {}; gnome.fallen = 0;
-  $('hud').hidden = true; for (const id of ['call', 'tug', 'triumph']) $(id).className = ''; dress(); snap = true;
+  $('hud').hidden = true; for (const id of ['call', 'tug', 'triumph']) $(id).className = ''; dress(); snap = true; listen();
 };
 $('go').onclick = () => { sound.start(); if (mode === 'pause') { mode = 'play'; panel(null); return; } start(); };
 function pause() { if (mode === 'play' && game.phase !== 'lost') { mode = 'pause'; keep(); $('triumph').className = ''; sound.pause(true); swipes.clear(); panel('Pausa', `${KINDS[kind][0]} · ${Math.floor(game.dist)} m${broke() ? ` · ${RECORD}` : ''}`, 'Seguir'); } }
@@ -232,7 +250,7 @@ function tick(dt) {
   gnome.update(dt, { speed, x: game.x, z: -dist, y: game.y, dx, ducking: game.duck > 0, pull: game.yank ? game.yank.dir : 0, dogX, lost: over });
   world.update(dt, { dist, rows: game.rows }, [{ x: dogX, y: noha.y, z: -dist - lead }, { x: gnome.group.position.x, y: game.y, z: -dist }]);
   prey(dt, dist, over);
-  sound.frame({ speed, tired, gnome, dog: noha });
+  tuneIn(); sound.frame({ speed, tired: 0, gnome, dog: noha }); // in the menu only the music plays
   world.drawLeash(gnome.hand, noha.ring, over || mode === 'menu' ? 0.26 : game.phase === 'walk' ? 0.16 : 0.015, clock);
 
   if (speed > 5 && (stepSide += dt * speed) > 2.6) { stepSide = 0; world.puff(dogX, 0.05, -dist - lead + 0.4, 0.26); if (game.y === 0) world.puff(game.x, 0.05, -dist, 0.24); }
@@ -263,12 +281,23 @@ function prey(dt, dist, over) {
   const z = dist + LEAD + 6.5 + 2 * burst; for (const r of game.rows) if (r.type === 'low' && Math.abs(r.z - z) < 1.6) hop += 0.75 * (1 - Math.abs(r.z - z) / 1.6);
   s.position.set(squirrelX, hop, -z); s.rotation.set(Math.cos(clock * 11) * 0.25, 0, 0);
 }
+/** In the menu of a phone: all of her head and chest in the room that is left, above the title or, on its side, next to it. */
+const ASIDE = new THREE.Vector3(1.35, -0.1, 2.6).normalize(), SIDEWAYS = new THREE.Vector3().crossVectors(ASIDE, new THREE.Vector3(0, 1, 0)).normalize(), UPWARDS = new THREE.Vector3().crossVectors(SIDEWAYS, ASIDE);
+const AXES = { ahead: ASIDE.toArray(), right: SIDEWAYS.toArray(), up: UPWARDS.toArray() };
+function portrait(dist, fov) {
+  const panel = $('panel').getBoundingClientRect(), title = $('panel').querySelector($('panel').className === 'record' ? 'svg' : 'h1').getBoundingClientRect().top;
+  const room = panel.left > 0 ? { left: -0.95, right: (2 * panel.left) / innerWidth - 0.95, bottom: -0.9, top: 0.9 } : { left: -0.9, right: 0.9, bottom: 1 - (2 * (title - 8)) / innerHeight, top: 0.9 };
+  const z = -dist - LEAD, points = [-0.16, 0.16].flatMap((x) => [0.45, 1.28].flatMap((y) => [z - 1.02, z + 0.2].map((far) => [x, y, far])));
+  camAt.fromArray(standAt(points, AXES, room, fov, camera.aspect));
+  camTo.copy(camAt).addScaledVector(ASIDE, 3);
+}
 function view(dt, dist, speed) {
   const tall = camera.aspect < 1, fast = Math.min(1.6, Math.max(0, (speed - 4) / 16)), rush = Math.max(burst, Math.sin(kick * Math.PI) * 0.8);
-  if (mode === 'menu') { camAt.set(-1.9, 1.15, -dist - LEAD - 2.3); camTo.set(-0.05, 1.02, -dist - LEAD + 0.3); }
+  if (mode === 'menu' && (tall || innerHeight <= 480)) portrait(dist, camera.fov);
+  else if (mode === 'menu') { camAt.set(-1.9, 1.15, -dist - LEAD - 2.3); camTo.set(-0.05, 1.02, -dist - LEAD + 0.3); }
   else { camAt.set(game.x * 0.62 + 0.2, 2.15 - 0.25 * fast + (tall ? 0.5 : 0), -dist + 3.0 + (tall ? 1.1 : 0)); camTo.set(game.x * 0.72 + dogX * 0.2, 0.85, -dist - 3.4); }
   const k = 1 - Math.exp(-9 * dt);
-  if (snap) { cam.copy(camAt); aim.copy(camTo); snap = false; } else { cam.x += (camAt.x - cam.x) * k; cam.y += (camAt.y - cam.y) * k; cam.z = camAt.z; aim.x += (camTo.x - aim.x) * k; aim.y += (camTo.y - aim.y) * k; aim.z = camTo.z; }
+  if (snap) { cam.copy(camAt); aim.copy(camTo); snap = false; } else { cam.x += (camAt.x - cam.x) * k; cam.y += (camAt.y - cam.y) * k; cam.z += (camAt.z - cam.z) * (mode === 'menu' ? k : 1); aim.x += (camTo.x - aim.x) * k; aim.y += (camTo.y - aim.y) * k; aim.z += (camTo.z - aim.z) * (mode === 'menu' ? k : 1); }
   camera.position.copy(cam); if (!calm && shake > 0) { camera.position.x += Math.sin(clock * 71) * 0.07 * shake; camera.position.y += Math.sin(clock * 93) * 0.06 * shake; }
   if (!calm) camera.position.y += Math.sin(noha.phase * Math.PI * 2) * 0.018 * fast; // the pull of every stride
   stage.speed = calm ? 0 : 0.030 * fast + 0.05 * rush;
@@ -311,7 +340,7 @@ async function coin() {
     addEventListener('resize', resize); // before measuring: a phone may be turned meanwhile
     if (!fixed) await calibrate(); else { quality = new Quality(0, 1); if (preset) apply({ ...PRESETS[preset][0], scale: stage.scale }); }
     snap = true; tick(0.001);
-    window.noha = { get game() { return game; }, get mode() { return mode; }, tick, sound, dog: noha, gnome, renderer, stage, world, render: (shadows = true) => stage.render(camera, shadows) };
+    window.noha = { get game() { return game; }, get mode() { return mode; }, tick, sound, dog: noha, gnome, camera, renderer, stage, world, render: (shadows = true) => stage.render(camera, shadows) };
     if (query.has('at')) { // frozen frame for checking poses: ?demo&at=seconds
       const at = +query.get('at'); if (at > 0) { start(); if (query.has('dist')) game.dist = +query.get('dist'); }
       for (let t = 0; t < Math.max(at, 0.5); t += 1 / 60) { tick(1 / 60); if (mode === 'end') mode = 'play'; }
@@ -322,6 +351,7 @@ async function coin() {
       console.log(`READY hp ${game.hp} phase ${game.phase} dist ${game.dist.toFixed(1)} calls ${stage.calls} tri ${stage.triangles}`); return;
     }
     panel('Noha', about(), 'Salir a pasear'); $('quality').hidden = fixed; $('config').hidden = false;
+    for (const e of TOUCHES) addEventListener(e, wake); wake();
     if (demo) start();
     requestAnimationFrame((t) => { last = t; frame(t); });
   } catch (e) { console.error(e); $('text').textContent = location.protocol === 'file:' ? 'Abre el juego desde http://localhost, no con doble clic.' : `No se pudo cargar: ${e.message}`; }

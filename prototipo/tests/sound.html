@@ -87,13 +87,13 @@ try {
   const mute = await hear({ speed: 24, steps: true }, (s) => { s.on = false; }); check('switched off nothing new plays', mute.peak < 0.001, db(mute.peak));
 } catch (e) { bad++; console.log('FAIL ' + e.stack); }
 
-// In the real page: silent until the first tap, then alive, and it stops with the pause
+// In the real page: only music in the menu, then alive, and it stops with the pause
 const f = document.createElement('iframe'); f.style = 'width:800px;height:500px'; f.src = '../index.html?seed=5&fixed=0.5&mode=competitive'; document.body.append(f);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), until = async (ok) => { for (let i = 0; i < 1500 && !ok(); i++) await wait(20); if (!ok()) throw new Error('waited too long for ' + ok); };
 try {
   await until(() => f.contentWindow.noha && !f.contentDocument.getElementById('go').hidden);
   const $ = (id) => f.contentDocument.getElementById(id), n = f.contentWindow.noha;
-  check('no audio before the first tap', n.sound.ctx === null);
+  await wait(300); check('only the music may play in the menu', !n.sound.ctx || (n.sound.panting.gain.value < 0.001 && n.sound.wind.gain.value < 0.001));
   $('go').click(); await until(() => n.sound.ctx?.state === 'running'); check('it starts with the button', true);
   const heard = { pull: 0, crash: 0 }; for (const k in heard) { const play = n.sound[k]; n.sound[k] = function (...a) { if (this.live) heard[k]++; return play?.apply(this, a); }; }
   const hp = n.game.hp; await until(() => heard.crash && heard.pull || n.game.phase === 'lost');

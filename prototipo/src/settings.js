@@ -1,11 +1,13 @@
 // The volumes in the settings: one row for each sound, in the sections of mixer.js.
 import { GROUPS, MAX, Mixer, NAMES } from './mixer.js';
 
-const SAVED = 'noha-sound', ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="on" d="M15.500 9q2.300 3 0 6M18.200 6.500q4.300 5.500 0 11"/><path class="off" d="M16 9.500l5 5m0-5l-5 5"/></svg>';
+const SAVED = 'noha-sound';
+/** A speaker, with waves or a cross depending on aria-pressed. For buttons of the class `silence`. */
+export const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="on" d="M15.500 9q2.300 3 0 6M18.200 6.500q4.300 5.500 0 11"/><path class="off" d="M16 9.500l5 5m0-5l-5 5"/></svg>';
 const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } }; // storage may be blocked: the defaults are used
 const write = (key, value) => { try { localStorage.setItem(key, value); } catch { /* it lasts until the page is closed */ } };
 
-/** Fills `place` with the sections and connects them to `sound`. Returns { reset }. */
+/** Fills `place` with the sections and connects them to `sound`. Returns { reset, unmute }. */
 export function createVolumes(place, sound) {
   const mixer = new Mixer(read(SAVED)), rows = {}, sections = [];
   let sampled = 0;
@@ -33,11 +35,12 @@ export function createVolumes(place, sound) {
       row.className = 'volume'; row.dataset.sound = name; text.textContent = label; text.htmlFor = input.id = `volume-${name}`; output.htmlFor = input.id;
       Object.assign(input, { type: 'range', min: 0, max: MAX, step: 5 });
       input.oninput = () => { mixer.set(name, Number(input.value)); changed(); sample(name); };
-      button.onclick = () => { if (mixer.gain(name) > 0) mixer.mute(name, true); else { if (mixer.volume(name) === 0) mixer.set(name, 100); mixer.mute(name, false); } changed(); if (mixer.gain(name) > 0) sample(name); };
+      button.onclick = () => { if (mixer.gain(name) > 0) { mixer.mute(name, true); changed(); } else { unmute(name); sample(name); } };
       row.append(text, output, input, button); section.append(row); rows[name] = { input, output, button };
     }
     place.append(section);
   }
   show();
-  return { reset() { mixer.reset(); changed(); } };
+  const unmute = (name) => { if (mixer.gain(name) > 0) return; if (mixer.volume(name) === 0) mixer.set(name, 100); mixer.mute(name, false); changed(); };
+  return { reset() { mixer.reset(); changed(); }, unmute };
 }

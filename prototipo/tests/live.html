@@ -32,7 +32,7 @@ key('KeyP'); const at = n.game.dist; await wait(300); check('pause stops', n.mod
 key('KeyP'); await wait(200); check('resume', n.mode === 'play' && n.game.dist > at);
 await wait(700); clear(); n.game.rows.push({ id: 9001, z: n.game.dist + 6, type: 'solid', look: 'rock', lanes: [0, 1, 2], hit: false, passed: false });
 await until(() => n.game.hp < 6); await wait(50); check('hit costs half a heart', n.game.hp === 5 && $('hearts').getAttribute('aria-label').includes('2.5'), $('hearts').getAttribute('aria-label'));
-n.game.hp = 1; await wait(1300); n.game.rows.push({ id: 9002, z: n.game.dist + 6, type: 'solid', look: 'rock', lanes: [0, 1, 2], hit: false, passed: false });
+n.game.hp = 1; await until(() => n.game.safe === 0); n.game.rows.push({ id: 9002, z: n.game.dist + 6, type: 'solid', look: 'rock', lanes: [0, 1, 2], hit: false, passed: false });
 await until(() => n.mode === 'end'); check('defeat screen', n.game.phase === 'lost' && !$('panel').hidden, $('panel').innerText.split('\n')[0]);
 $('go').click(); check('restart is clean', n.mode === 'play' && n.game.hp === 6 && n.game.dist === 0 && n.game.mode === 'competitive');
 

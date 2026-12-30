@@ -25,13 +25,13 @@ try {
   $('config').click(); check('it opens before starting', $('settings').open);
   check('two sections with four sounds each', [...$('settings').querySelectorAll('section')].map((s) => s.querySelectorAll('[data-sound]').length).join() === '4,4');
   check('quality and the main switch live here', $('settings').contains($('quality')) && $('settings').contains($('sound')) && !$('panel').contains($('quality')));
-  await until(() => n.sound.ctx?.state === 'running' && n.sound.ctx.currentTime > 0.1); /* the device may start well after it says so */ check('it is quiet until something is moved', await heard(400) < 0.02);
+  await until(() => n.sound.ctx?.state === 'running' && n.sound.ctx.currentTime > 0.1); /* the device may start well after it says so */ await wait(3500); /* the last notes of the menu */ check('it is quiet until something is moved', await heard(400) < 0.02);
   for (const name of Object.keys(n.sound.lanes)) { move(name, 100); const top = await heard(500); check('moving it plays a sample: ' + name, top > 0.01, top.toFixed(3)); await wait(name === 'music' ? 3600 : 1700); }
   move('barks', 50); check('half the volume is less', await settles(() => lane('barks') > 0.1 && lane('barks') < 0.7), lane('barks').toFixed(2));
   silence('music').click(); check('one sound is silenced alone', (await wait(300), await plays('music') < 0.001 && await plays('boots') > 0.01 && silence('music').getAttribute('aria-pressed') === 'true'));
   const all = $('settings').querySelector('section [data-group]'); all.click(); check('a whole section is silenced', (await wait(300), Math.max(await plays('barks'), await plays('panting'), await plays('paws'), await plays('pulls')) < 0.001 && await plays('boots') > 0.01));
   all.click(); check('and comes back as it was', (await wait(300), await plays('paws') > 0.01 && await plays('barks') > 0.001 && lane('barks') < 0.7 && lane('barks') > 0.1));
-  $('close').click(); check('it closes', !$('settings').open); await until(() => n.sound.ctx.state === 'suspended'); check('and nothing plays before starting', true);
+  $('close').click(); check('it closes', !$('settings').open); await wait(500); check('and with the music silenced nothing plays before starting', await heard(500) < 0.001);
   await open(); check('it is all remembered', range('barks').value === '50' && silence('music').getAttribute('aria-pressed') === 'true');
 
   $('go').click(); await until(() => n.game.dist > 2); check('the run starts with the chosen volumes', lane('music') < 0.01 && lane('barks') < 0.7);
