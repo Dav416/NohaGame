@@ -10,6 +10,7 @@ body{margin:0;background:#1c1512;color:#fff6e6;font:17px/1.5 system-ui,sans-seri
 </style>
 <div id="out"><h1>Prueba de fluidez</h1><p>El juego se juega solo en cada calidad. Dura algo más de un minuto. No toques la pantalla.</p><button id="go">Empezar</button></div>
 <script type="module">
+import { freshGame } from './fresh.js';
 const out = document.getElementById('out'), seconds = +new URLSearchParams(location.search).get('seconds') || 20, rows = [];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function measure(level) {
@@ -23,7 +24,7 @@ async function measure(level) {
   f.remove(); return result;
 }
 document.getElementById('go').onclick = async () => {
-  out.hidden = true; try { await navigator.wakeLock?.request('screen'); } catch { /* it may dim */ }
+  out.hidden = true; await freshGame(); try { await navigator.wakeLock?.request('screen'); } catch { /* it may dim */ }
   for (const level of ['low', 'medium', 'high']) rows.push(await measure(level));
   const NAMES = { low: 'Baja', medium: 'Media', high: 'Alta' };
   out.innerHTML = `<h1>Resultado</h1><table><tr><th>Calidad<th>Cuadros por segundo<th>Cuadros a tiempo<th>Nitidez del paisaje</tr>${rows.filter(Boolean).map((r) => `<tr><td>${NAMES[r.level]}<td>${r.fps.toFixed(0)}<td>${(r.smooth * 100).toFixed(0)} %<td>${r.park} %</tr>`).join('')}</table><p>Pantalla: ${rows.find(Boolean)?.size}</p>`;
