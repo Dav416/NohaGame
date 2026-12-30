@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { LANES } from './rules.js';
 import { LOOP, SUN, Strip, bakeShade } from './park.js';
 import { toActors } from './stage.js';
+import { boneGeometry, outline } from './bone.js';
 import { SKY, TURNS, TreePictures } from './pictures.js';
 import { FAR_SHARE, bladeEdges, evenOut, farPatch, fullUntil } from './grass.js';
 
@@ -215,13 +216,15 @@ export class World {
   /** Reflections on the obstacles are only for the high level: they are drawn at full resolution. */
   finish(g) { g.traverse((o) => { if (!o.isMesh) return; const full = (o.userData.full ??= o.material); o.material = this.rich ? full : this.mat.matte(full); }); }
 
-  /** The prize: a big piece of bone that swings in the air, with a golden glow behind. */
+  /** The prize: the bone of the marker, solid, swinging in the air with a golden glow behind. */
   bone() {
-    const k = (this.prize ??= { stick: new THREE.CylinderGeometry(0.1, 0.1, 0.42, 14).rotateZ(Math.PI / 2), end: new THREE.SphereGeometry(0.155, 16, 12), chip: new THREE.ConeGeometry(0.075, 0.13, 7).rotateZ(-Math.PI / 2), ivory: new THREE.MeshStandardMaterial({ color: new THREE.Color(0.52, 0.41, 0.26), roughness: 0.6, emissive: new THREE.Color(0.10, 0.07, 0.03) }), glow: new THREE.SpriteMaterial({ map: this.soft([[0, 0.8], [0.35, 0.35], [1, 0]]), color: new THREE.Color(1, 0.42, 0.03), depthWrite: false, opacity: 0.95 }) });
-    const g = new THREE.Group(), turn = new THREE.Group(), halo = new THREE.Sprite(k.glow); turn.add(this.mesh(k.stick, k.ivory)); turn.rotation.z = 0.35;
-    for (const y of [-1, 1]) { // the round end, and the splinters where it broke
-      const o = this.mesh(k.end, k.ivory), chip = this.mesh(k.chip, k.ivory); o.position.set(-0.24, y * 0.12, 0); chip.position.set(0.25, y * 0.045, 0); turn.add(o, chip);
-    }
+    const k = (this.prize ??= (() => {
+      const solid = boneGeometry(), line = (color, behind) => new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, polygonOffset: true, polygonOffsetUnits: behind });
+      return { solid, edge: outline(solid, 0.012), rim: outline(solid, 0.028), ivory: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, emissive: new THREE.Color(0.13, 0.075, 0.022) }), dark: line('#2b1d14', 6000), cream: line('#fff6e6', 12000),
+        glow: new THREE.SpriteMaterial({ map: this.soft([[0, 0.8], [0.35, 0.35], [1, 0]]), color: new THREE.Color(1, 0.42, 0.03), depthWrite: false, opacity: 0.95 }) };
+    })());
+    const g = new THREE.Group(), turn = new THREE.Group(), halo = new THREE.Sprite(k.glow);
+    turn.add(this.mesh(k.solid, k.ivory), this.mesh(k.edge, k.dark, false), this.mesh(k.rim, k.cream, false)); turn.rotation.z = 0.35; turn.scale.setScalar(0.92);
     halo.scale.setScalar(2.4); halo.position.z = -0.55; g.add(halo, turn); g.position.y = 1.2; g.scale.setScalar(1.35); return g;
   }
 

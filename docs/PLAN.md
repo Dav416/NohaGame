@@ -2,26 +2,26 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
-**Ahora:** etapa 3. La base visual ya se renovó y su aspecto está aprobado. Media llega a 56 fps en el Redmi; falta el último tramo hasta 60. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
+**Ahora:** sigue la etapa 4. La 5 está terminada. La base visual de la etapa 3 está publicada, con Media a 56 fps en el Redmi; el resto del rendimiento quedó en pausa por decisión del autor. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
 
 ## Etapas
 
-El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** y al final lo que **se apoya en lo anterior**. Las etapas 1 (paseo infinito) y 2 (huesos) están terminadas.
+El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** y al final lo que **se apoya en lo anterior**. Las etapas 1 (paseo infinito), 2 (huesos) y 5 están terminadas.
 
 ### Lo más importante: rendimiento y calidad
 
 | Etapa | Qué trae | Estado |
 |---|---|---|
-| 3. Rendimiento en el celular | Media a 60 fps en el Redmi, y la decisión del motor | 56 de 60 fps en Media |
+| 3. Rendimiento en el celular | Media a 60 fps en el Redmi, y la decisión del motor | En pausa: base visual publicada, 56 de 60 fps en Media |
 | 4. Calidad: el primer paisaje realista | Un paisaje con la calidad final y el paso desde el parque | Pendiente |
 
 ### Lo sencillo: mucho resultado con poco trabajo
 
 | Etapa | Qué trae | Estado |
 |---|---|---|
-| 5. Inmunidad visible y camino parejo | El enano parpadea al estar inmune, y un camino que no depende de la vida | Pendiente |
+| 5. Inmunidad visible, camino parejo e instrucciones | El enano brilla al estar inmune, un camino que no depende de la vida y una ventana que enseña a jugar | Terminada |
 | 6. Peligros nuevos | Árboles que caen y conejos que se atraviesan, en competitivo | Pendiente |
-| 7. Croquetas | Se recolectan en el camino y se acumulan | Pendiente |
+| 7. Croquetas | Se ganan al terminar cada paseo, según los metros, y se acumulan | Pendiente |
 | 8. Medallas, trofeos y salón | Metas por metros y la vista para verlas | Pendiente |
 
 ### Lo que sigue: se apoya en lo anterior
@@ -45,11 +45,18 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Corregir la elección automática de calidad en el celular.** El Redmi recibe Baja aunque Media le va a 56 fps: mide de 16,9 a 19 ms y el límite es 16,7. El límite no se sube (decidido): un celular más lento recibiría Media y no iría fluido. Se corrige con una medida más exacta o abaratando Media.
-3. **Ganar margen en Media.** Las sombras en movimiento sobre el camino cuestan 0,8 ms y la luz de Noha y el enano, 0,7. Quedan además unos 5,5 ms fijos sin explicar. La meta es 60 fps, y después 10 minutos seguidos.
-4. **Encontrar el tirón a 34 fps** que apareció jugando y no en `tests/pulls.html`, donde el juego corre solo, sin toques, choques ni sonido.
-5. **Confirmar las propuestas** marcadas en este plan.
-6. **Antes de la etapa 12**, elegir dónde guardar las puntuaciones.
+2. **Empezar la etapa 4.** Hace falta Blender 4.5.
+
+Cuando se retome el rendimiento:
+
+1. **Corregir la elección automática de calidad en el celular.** El Redmi recibe Baja aunque Media le va a 56 fps: mide de 16,9 a 19 ms y el límite es 16,7. El límite no se sube (decidido): un celular más lento recibiría Media y no iría fluido. Se corrige con una medida más exacta o abaratando Media.
+2. **Ganar margen en Media.** Las sombras en movimiento sobre el camino cuestan 0,8 ms y la luz de Noha y el enano, 0,7. Quedan además unos 5,5 ms fijos sin explicar. La meta es 60 fps, y después 10 minutos seguidos.
+3. **Encontrar el tirón a 34 fps** que apareció jugando y no en `tests/pulls.html`, donde el juego corre solo, sin toques, choques ni sonido.
+
+Sin fecha:
+
+- **Confirmar las propuestas** marcadas en este plan.
+- **Antes de la etapa 12**, elegir dónde guardar las puntuaciones.
 
 ### Continuar en otra computadora
 
@@ -68,7 +75,7 @@ Para ajustar los huesos, los valores están en `prototipo/src/rules.js`:
 |---|---|---|
 | `bones`, en cada modo de `ENDLESS` | Metros antes del primer trozo | 1000 |
 | `guard`, en cada modo de `ENDLESS` | Obstáculos seguidos que protegen el último trozo | 4 en libre, 6 en competitivo |
-| `TUNING.boneEvery` | Metros entre un trozo y el siguiente | 200 |
+| `TUNING.boneEvery` | Metros entre un lugar para un trozo y el siguiente | 200 |
 | `TUNING.boneWait` | Metros sin trozos después del primer hueso | 800 |
 | `TUNING.boneLonger` | Metros que se suman a esa espera con cada hueso | 200 |
 | `TUNING.boneTrap` | Segundos hasta que se cierra el carril de los dos primeros trozos | 0,6 |
@@ -117,13 +124,18 @@ Lo marcado como **propuesta** todavía no está aprobado.
 - [ ] El parque actual, llevado a la misma calidad.
 - [ ] Propuesta: bosque de pinos con niebla. El detalle está en [OPTIMIZACION.md](OPTIMIZACION.md#primer-paso-propuesto-un-paisaje-de-muestra).
 
-### 5. Inmunidad visible y camino parejo
+### 5. Inmunidad visible, camino parejo e instrucciones
 
-- [ ] **Inmunidad visible:** después de un golpe, el enano parpadea durante 1 segundo.
-  - La inmunidad de 1 segundo ya existe en las reglas (`TUNING.safeTime`); falta mostrarla.
-  - Propuesta: 3 parpadeos suaves. Más de tres destellos por segundo pueden afectar a personas fotosensibles, según la [guía de Xbox](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/118).
-  - Propuesta: si el equipo pide menos movimiento, un brillo fijo en lugar del parpadeo.
-- [ ] El camino usa un azar propio, separado del de los huesos. Los peligros, las croquetas y el online lo necesitan. La razón está en [ONLINE.md](ONLINE.md#la-ventaja-que-ya-tenemos).
+- [x] **Inmunidad visible:** después de un golpe, el enano parpadea durante 1 segundo (`TUNING.safeTime`) con un brillo dorado.
+  - Son 3 parpadeos suaves (`src/blink.js`). Más de tres destellos por segundo pueden afectar a personas fotosensibles, según la [guía de Xbox](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/118).
+  - Si el equipo pide menos movimiento, el brillo queda fijo.
+- [x] **Camino parejo:** con la misma semilla, el camino es el mismo pase lo que pase con cada jugador. Los peligros y el online lo necesitan. La razón está en [ONLINE.md](ONLINE.md#la-ventaja-que-ya-tenemos).
+  - Cada 200 m, más o menos, hay un lugar para un trozo de hueso: dos para los primeros y uno para el último, siempre en ese orden. El trozo aparece solo si al jugador le sirve.
+  - Por eso la pila de troncos y la fila larga de obstáculos ahora también le salen a quien tiene la vida completa.
+  - El hueso del camino tiene la misma forma, colores y contorno que el marcador que se llena (`src/bone.js`).
+  - Quien pierde un trozo puede esperar más: al último hay que llegar con los otros dos. En la simulación, un jugador hábil completa menos huesos (3,8 en vez de 5,1 en libre y 3,1 en vez de 4,7 en competitivo) y llega cerca de un 16 % menos lejos.
+- [x] **Instrucciones:** la ventana **Cómo jugar** se abre sola la primera vez y queda en el inicio y en la pausa. Muestra teclas o gestos según el equipo.
+- [x] Probada y aprobada jugando.
 
 ### 6. Peligros nuevos
 
@@ -135,15 +147,19 @@ Lo marcado como **propuesta** todavía no está aprobado.
 
 ### 7. Croquetas
 
-- [ ] Croquetas en el camino, en los dos modos. Se suman al total del jugador al terminar el paseo.
+- [ ] Se entregan al terminar el paseo, en los dos modos, calculadas según los metros recorridos. No aparecen en el camino.
+- [ ] La pantalla final muestra cuántas se ganaron, por qué, y el total del jugador.
+- [ ] Ganar un trofeo da un premio extra de croquetas. Se agrega con los trofeos, en la etapa 8.
 - [ ] Todo se guarda en el dispositivo, en un formato que permita agregar recompensas sin perder lo anterior.
-- [ ] Propuesta: las filas de croquetas muestran el carril seguro; algunas, con más premio, piden arriesgarse.
+- [ ] Propuesta: 1 croqueta cada 10 m. En competitivo, el doble, porque es más difícil llegar lejos.
+- [ ] Propuesta: al salir desde la pausa también se entregan las de los metros recorridos, igual que se guarda el récord.
 
 ### 8. Medallas, trofeos y salón
 
 - [ ] **Salón de trofeos y medallas**, ganados por metas de metros.
 - [ ] En libre hay más medallas que trofeos; en competitivo, más trofeos que medallas.
 - [ ] Al terminar el paseo se ve qué se ganó y cuánto falta para lo siguiente.
+- [ ] Cada trofeo da un premio extra de croquetas, una sola vez. Propuesta: más croquetas cuanto más lejos está su meta, y un premio menor por cada medalla.
 
 Metas propuestas, según lo que alcanzan los jugadores simulados:
 
@@ -208,7 +224,7 @@ Son mediciones sin los peligros de la etapa 6: hay que repetirlas antes de fijar
 
 ### 13. Online y pantalla dividida
 
-- [ ] Los dos jugadores reciben el mismo camino. Hoy se separa a partir de los 1000 m si uno pierde vida.
+- [x] Los dos jugadores reciben el mismo camino, aunque uno pierda vida (etapa 5).
 - [ ] Pantalla dividida en la misma computadora.
 - [ ] Carrera por internet.
 
@@ -227,4 +243,5 @@ Son mediciones sin los peligros de la etapa 6: hay que repetirlas antes de fijar
 |---|---|---|
 | 1 | `feat/endless` | Sí |
 | 2 | `feat/bones` | Sí |
-| 3, base visual | `perf/visual-base` | No |
+| 3, base visual | `perf/visual-base` | Sí |
+| 5 | `feat/guide-and-safe` | Sí |

@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The game on several phones</title>
-<!-- The real page at the size of several phones, side by side, and whether everything fits. Results go to the console. ?show=menu (default), pause, end or play. ?only=0,2 loads just those. -->
+<!-- The real page at the size of several phones, side by side, and whether everything fits. Results go to the console. ?show=menu (default), guide, pause, end or play. ?only=0,2 loads just those. -->
 <style>body{margin:0;padding:12px;background:#ddd;font:14px system-ui;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}figure{margin:0}iframe{display:block;border:0;border-radius:14px;background:#000}</style>
 <script type="module">
 const query = new URLSearchParams(location.search), show = query.get('show') ?? 'menu', RECORDS = 'noha-records', kept = localStorage.getItem(RECORDS), only = query.get('only')?.split(',').map(Number);
@@ -14,6 +14,11 @@ for (const [i, [name, width, height]] of PHONES.entries()) {
   f.width = width; f.height = height; f.src = '../index.html?mode=competitive&seed=5&fixed=0.5'; caption.textContent = `${name} · ${width} × ${height}`; figure.append(f, caption); document.body.append(figure);
   await until(() => f.contentWindow.noha && !f.contentDocument.getElementById('go').hidden);
   const n = f.contentWindow.noha, $ = (id) => f.contentDocument.getElementById(id);
+  if (show === 'guide') {
+    $('help').click(); const g = $('guide'), box = $('ready').getBoundingClientRect(), wide = [...g.querySelectorAll('*')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > width).length;
+    check(`${name}: nothing is wider than the screen`, !wide && g.scrollWidth <= g.clientWidth, String(wide)); check(`${name}: the button is always in sight`, box.top > 0 && box.bottom <= height && box.height >= 44);
+    g.scrollTop = 1e5; const last = g.querySelector('dl').lastElementChild.getBoundingClientRect(); check(`${name}: it can be read to the end`, last.bottom <= $('ready').getBoundingClientRect().top, `${g.scrollHeight} of ${g.clientHeight}`); g.scrollTop = 0; continue;
+  }
   if (show !== 'menu') {
     $('go').click(); for (let t = 0; t < 4; t += 1 / 60) n.tick(1 / 60);
     Object.assign(n.game, { dist: 1230, hp: 3, pieces: 2, nextRowAt: Infinity, yank: null }); n.game.rows.length = 0; n.tick(1 / 60);

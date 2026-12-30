@@ -37,12 +37,13 @@ test('there are none while no heart is missing', () => {
   for (const mode of ['free', 'competitive']) for (let seed = 1; seed <= 10; seed++) assert.equal(run(mode, seed, 4000, { hp: MAX_HP }).pieces.length, 0);
 });
 
-test('pieces start at 1000 m and come about every 200, also after missing them', () => {
+test('places start at 1000 m and come about every 200: two for the first pieces and one for the last', () => {
   let sum = 0, n = 0;
   for (let seed = 1; seed <= 25; seed++) {
     const { pieces } = run('competitive', seed, 4000, { play: (g) => { g.hp = 2; g.pieces = 0; return autopilot(g); } });
     assert.ok(pieces[0].z >= FIRST && pieces[0].z < FIRST + 150, `seed ${seed}: the first at ${pieces[0].z.toFixed(0)}`);
-    for (let i = 1; i < pieces.length; i++) { const gap = pieces[i].z - pieces[i - 1].z; sum += gap; n++; assert.ok(gap > 130 && gap < 380, `seed ${seed}: ${gap.toFixed(0)}`); }
+    // With none collected every third place, the one of the last piece, stays empty
+    for (let i = 1; i < pieces.length; i++) { const steps = i % 2 ? 1 : 2, gap = (pieces[i].z - pieces[i - 1].z) / steps; sum += gap; n++; assert.ok(gap > 130 && gap < 380, `seed ${seed}: ${gap.toFixed(0)}`); }
   }
   assert.ok(Math.abs(sum / n - EVERY) < 25, (sum / n).toFixed(0));
 });
@@ -55,11 +56,11 @@ test('three pieces make a bone, which gives half a heart, and only then', () => 
   }
 });
 
-test('after a bone there is a wait, longer with each one', () => {
+test('after a bone there is a wait, longer with each one, until the next place for a first piece', () => {
   for (let seed = 1; seed <= 15; seed++) {
     const { events, pieces } = run('competitive', seed, 7500, { play: (g) => { g.hp = 2; return autopilot(g); } }), bones = named(events, 'bone');
     assert.ok(bones.length >= 3, `seed ${seed}: ${bones.length}`);
-    bones.slice(0, 3).forEach((b, i) => { const next = pieces.find((p) => p.z > b.at + 5), wait = next.z - b.at, least = WAIT + LONGER * i; assert.ok(wait >= least && wait < least + 180, `seed ${seed}, bone ${i + 1}: ${wait.toFixed(0)}`); });
+    bones.slice(0, 3).forEach((b, i) => { const next = pieces.find((p) => p.z > b.at + 5), wait = next.z - b.at, least = WAIT + LONGER * i; assert.ok(wait >= least - TUNING.boneEarly && wait < least + 3 * EVERY, `seed ${seed}, bone ${i + 1}: ${wait.toFixed(0)}`); });
   }
 });
 

@@ -9,27 +9,28 @@ El rendimiento y los paisajes están en [OPTIMIZACION.md](OPTIMIZACION.md); las 
 ## Recomendación
 
 1. **Una carrera, no un mundo compartido:** los dos reciben el mismo camino y cada equipo mueve a su propia Noha.
-2. **Preparar las reglas antes de agregar conejos, árboles que caen y croquetas.** Es barato ahora y caro después.
+2. **Preparar las reglas antes de agregar conejos y árboles que caen.** Es barato ahora y caro después.
 3. **Pantalla dividida en la misma computadora antes que por internet.** Es más simple, y Steam permite jugarla a distancia.
 4. **Capacitor para Play Store y Electron para Steam**, desde el mismo código.
 
 ## La ventaja que ya tenemos
 
-`src/rules.js` no conoce los gráficos ni el reloj, y el camino sale de una semilla. Dos equipos pueden crear el mismo camino sin enviarlo. Lo comprobamos con 40 semillas durante 1500 m (medido):
+`src/rules.js` no conoce los gráficos ni el reloj, y el camino sale de una semilla. Dos equipos pueden crear el mismo camino sin enviarlo. Antes de la etapa 5 lo comprobamos con 40 semillas durante 1500 m (medido):
 
 | Comparación entre dos jugadores | ¿Ven el mismo camino? |
 |---|---|
 | Uno a 60 cuadros por segundo y otro a 144 | Sí, en las 40 |
 | Uno perdió un corazón a los 300 m | **No, en ninguna.** Se separa desde los 1000 m |
 
-**Causa:** los huesos aparecen según la vida de cada uno y usan el mismo azar que los obstáculos.
+**Causa:** los huesos aparecían según la vida de cada uno y usaban el mismo azar que los obstáculos. **Ya está corregido:** el camino es el mismo para quien está sano, herido, choca con todo o juega a 144 cuadros. Lo comprueba `tests/path.test.mjs`.
 
 ### Qué hay que cambiar en las reglas
 
-- [ ] Un azar para el camino y otro para cada extra: huesos, croquetas y conejos.
-- [ ] Lugares para los huesos decididos por la semilla. Si no te falta vida, el lugar queda vacío, pero el camino no cambia.
+- [x] Un azar solo para el camino. Los huesos ya no usan ninguno.
+- [ ] Un azar propio para cada extra que venga, como los conejos. Las croquetas no lo necesitan: se calculan con los metros al terminar.
+- [x] Lugares para los huesos decididos por la semilla. Si no te falta vida, el lugar queda vacío, pero el camino no cambia.
 - [ ] Un paso de tiempo fijo, para poder repetir una carrera exacta a partir de sus movimientos.
-- [ ] Una prueba que compare los caminos de dos jugadores distintos.
+- [x] Una prueba que compare los caminos de dos jugadores distintos.
 
 ## Conexión
 
