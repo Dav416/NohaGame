@@ -42,8 +42,8 @@ export const TURF = `vec3 wide=texture2D(map,vMapUv.yx*.4+.37).rgb;diffuseColor.
  float light=dot(diffuseColor.rgb,vec3(.3,.6,.1)),bare=smoothstep(-.02,.05,diffuseColor.r-diffuseColor.g*.8);
  diffuseColor.rgb=mix(diffuseColor.rgb,light*vec3(.95,1.32,.34),bare*.8);`;
 
-/** Vertex code. lawn: metres with every blade, metres where it ends, blades drawn (0 to 1), width. */
+/** Vertex code. Snow buries the lawn. lawn: metres with every blade, metres where it ends, blades drawn (0 to 1), width. */
 export const GROW = `float away=max(cameraPosition.z-(modelMatrix*instanceMatrix*vec4(position,1.)).z,.1),kept=min(lawn.x/away,1.);
- float up=smoothstep(0.,.14,kept*(1.-smoothstep(lawn.y-22.,lawn.y,away))*1.14-blade.z/lawn.z);
+ float up=smoothstep(0.,.14,kept*(1.-smoothstep(lawn.y-22.,lawn.y,away))*1.14-blade.z/lawn.z-1.3*snowAt((modelMatrix*instanceMatrix*vec4(position,1.)).xz));
  if(up<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
  vColor.rgb*=vec3(.86,1.,.9)*(1.5-.6*position.y/(position.y+.08));transformed.y*=up;transformed.xz+=blade.xy*(up*lawn.w/max(kept,.42)-1.);`;

@@ -6,8 +6,16 @@ export const LOOP = 160;
 export const WIDE = 32; // metres of ground, across, that keep park shadows
 /** Follows the sun from a point down to the height of the path: everything on one ray of light ends at the same place. */
 export const FALL = `vec2(${(-SUN.x / SUN.y).toFixed(5)},${(-SUN.z / SUN.y).toFixed(5)})`;
-/** Light of the sky left at a point `g` of the ground, following the sun: a very blurred copy of the shade tells how much is covered around it. */
-export const SKY_LEFT = `float skyLeft(vec2 g){vec4 t=textureLod(park,vec2(g.x/${WIDE.toFixed(1)}+.5,-g.y/${LOOP.toFixed(1)}),5.);
+/**
+ * The landscape at each point of the ground. snow: metres where the snow in sight starts and ends, and how much of its light there is (src/landscapes.js).
+ * season(): the shades that fall there, out of those of bakeShade.
+ */
+export const SEASON = `uniform vec4 snow;
+float snowAt(vec2 p){float m=-p.y+2.6*sin(p.x*.8+1.)+1.4*sin(p.x*2.3+p.y*.9);return smoothstep(snow.x-6.,snow.x+6.,m)*(1.-smoothstep(snow.y-6.,snow.y+6.,m));}
+vec4 season(vec4 t,vec2 p){return mix(t,vec4(1.,t.a,t.b,1.),snowAt(p));}
+`;
+/** Light of the sky left at a point `g` of the ground, following the sun: a very blurred copy of the shade tells how much is covered around it. Goes after SEASON. */
+export const SKY_LEFT = `float skyLeft(vec2 g){vec4 t=season(textureLod(park,vec2(g.x/${WIDE.toFixed(1)}+.5,-g.y/${LOOP.toFixed(1)}),5.),g);
   return mix(.45+.55*t.g*mix(t.b,1.,.4),1.,smoothstep(${(WIDE / 2 - 5).toFixed(1)},${(WIDE / 2).toFixed(1)},abs(g.x)));}`;
 const wrap = THREE.MathUtils.euclideanModulo;
 
@@ -34,11 +42,11 @@ export class Strip {
     });
   }
 
-  /** Puts each stretch where the walker is about to need it. `behind`: metres kept at the back. `detailed`, `reach`: metres ahead. */
-  place(dist, { behind, detailed, reach }) {
+  /** Puts each stretch where the walker is about to need it. `behind`: metres kept at the back. `detailed`, `reach`: metres ahead. `shown(metres)`: whether the stretch that starts there belongs to its landscape. */
+  place(dist, { behind, detailed, reach, shown = () => true }) {
     const n = this.stretches.length, first = Math.floor((dist - behind) / this.size);
     for (let i = first; i < first + n; i++) {
-      const k = wrap(i, n), s = this.stretches[k], ahead = i * this.size - dist, near = ahead < detailed, seen = ahead < reach;
+      const k = wrap(i, n), s = this.stretches[k], ahead = i * this.size - dist, near = ahead < detailed, seen = ahead < reach && shown(i * this.size);
       for (const m of s.near) { m.visible = seen && near; m.position.z = (k - i) * this.size; }
       for (const m of s.far) { m.visible = seen && !near; m.position.z = (k - i) * this.size; }
     }
@@ -47,7 +55,7 @@ export class Strip {
 
 /**
  * Shadows of everything that never moves, seen along the sun and stored once for the whole loop.
- * Red: trunks and lamps. Green: leaves. Blue: kerb. Each surface picks what can fall on it, so nothing shades itself.
+ * Red: trunks and lamps. Green: leaves. Blue: kerb. Alpha: the pines of the snow, which stand on the same metres. Each surface picks what can fall on it, so nothing shades itself.
  */
 export function bakeShade(renderer, casters) {
   const long = Math.min(4096, renderer.capabilities.maxTextureSize);
@@ -56,12 +64,12 @@ export function bakeShade(renderer, casters) {
   for (const { geometry, matrices, channel, map } of casters) {
     const material = new THREE.ShaderMaterial({
       uniforms: { turn, map: { value: map ?? null } }, side: THREE.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false,
-      blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
+      blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.SrcAlphaFactor,
       vertexShader: `uniform float turn;varying vec2 u;
         void main(){u=uv;vec4 p=modelMatrix*instanceMatrix*vec4(position,1.);vec2 g=p.xz+${FALL}*p.y;
         gl_Position=vec4(g.x/${(WIDE / 2).toFixed(1)},(turn-g.y/${LOOP.toFixed(1)})*2.-1.,0.,1.);}`,
       fragmentShader: `uniform sampler2D map;varying vec2 u;
-        void main(){${map ? 'if(texture2D(map,u).a<.5)discard;' : ''}gl_FragColor=vec4(${[0, 1, 2].map((c) => (c === channel ? '0.' : '1.')).join(',')},1.);}`,
+        void main(){${map ? 'if(texture2D(map,u).a<.5)discard;' : ''}gl_FragColor=vec4(${[0, 1, 2, 3].map((c) => (c === channel ? '0.' : '1.')).join(',')});}`,
     });
     const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
     matrices.forEach((m, i) => mesh.setMatrixAt(i, m)); mesh.frustumCulled = false; scene.add(mesh);
@@ -94,16 +102,16 @@ float liveShade(sampler2D m,DirectionalLightShadow l,vec3 at,float lit){
  * `live`: it also gets the moving shadows of the characters and obstacles; 'quick', with harder edges and one reading instead of up to thirteen.
  */
 export function shade(s, park, from, live) {
-  s.uniforms.park = park; s.uniforms.moving = park.moving;
+  s.uniforms.park = park; s.uniforms.moving = park.moving; s.uniforms.snow = park.snow;
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPark;')
     .replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>\n#ifdef USE_SHADOWMAP\nvPark=worldPosition.xz+${FALL}*worldPosition.y;\n#endif`);
   const lights = THREE.ShaderChunk.lights_fragment_begin.replace(/getShadow\( directionalShadowMap\[ i \].*?vDirectionalShadowCoord\[ i \] \)/,
     live ? 'liveShade(directionalShadowMap[ i ],directionalLightShadow,vDirectionalShadowCoord[ i ].xyz,parkShade())' : 'parkShade()');
   s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', lights + (from === 'rgb' ? '\n#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0\nirradiance*=skyLeft(vPark);\n#endif' : '')).replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
     uniform sampler2D park;uniform bool moving;varying vec2 vPark;
-    ${SKY_LEFT}
+    ${SEASON}${SKY_LEFT}
     float parkShade(){
-      vec4 t=texture2D(park,vec2(vPark.x/${WIDE.toFixed(1)}+.5,-vPark.y/${LOOP.toFixed(1)}));
+      vec4 t=season(texture2D(park,vec2(vPark.x/${WIDE.toFixed(1)}+.5,-vPark.y/${LOOP.toFixed(1)})),vPark);
       return mix(${[...from].map((c) => 't.' + c).join('*')},1.,smoothstep(${(WIDE / 2 - 2).toFixed(1)},${(WIDE / 2).toFixed(1)},abs(vPark.x)));
     }
     ${liveShade(live)}`);

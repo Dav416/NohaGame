@@ -8,6 +8,12 @@ const CASTERS = 2;
 export const toActors = (object) => { object.traverse((o) => o.layers.set(ACTORS)); return object; };
 
 /**
+ * What casts shadows wears one of these for them. three.js would share a single one among everything and prepare it again, in the middle of a run,
+ * depending on what is drawn first: a thing with a picture or without it, with bones or without them.
+ */
+export const SHADOW = { still: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), bones: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }) };
+
+/**
  * Gives a character simpler versions of every part, and returns the switch between them:
  * 'full', to be seen up close; 'run', fewer triangles and the same materials; 'matte', materials without reflections; 'light', plain ones. Eyes and nose keep their shine: they are tiny.
  * Its shadow always comes from the simple parts, so it is not drawn whole twice.
@@ -21,7 +27,7 @@ export function versionsOf(group, assets, mat) {
   });
   for (const [o, , simple, { full: material }] of parts) {
     if (!o.castShadow) continue;
-    const m = new THREE.SkinnedMesh(simple, material); m.bind(o.skeleton, o.bindMatrix); m.castShadow = true; m.frustumCulled = false; m.layers.set(CASTERS);
+    const m = new THREE.SkinnedMesh(simple, material); m.bind(o.skeleton, o.bindMatrix); m.castShadow = true; m.customDepthMaterial = SHADOW.bones; m.frustumCulled = false; m.layers.set(CASTERS);
     o.castShadow = false; o.parent.add(m);
   }
   return (version) => { for (const [o, whole, simple, looks] of parts) { o.geometry = version === 'full' ? whole : simple; o.material = looks[version]; } };

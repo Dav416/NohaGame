@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { LANES } from './rules.js';
 import { LOOP, SUN, Strip, bakeShade } from './park.js';
-import { toActors } from './stage.js';
+import { SHADOW, toActors } from './stage.js';
 import { boneGeometry, outline } from './bone.js';
 import { SKY, TURNS, TreePictures } from './pictures.js';
+import { landscapeAt, piece } from './landscapes.js';
+import { KINDS, flakes, pineShadow, pineShape, rays } from './pines.js';
 import { FAR_SHARE, bladeEdges, evenOut, farPatch, fullUntil } from './grass.js';
 
 const HALF = 2.5; // half the width of the path
@@ -15,15 +17,15 @@ export const slope = (x) => (x < -8.5 ? -((-x - 8.5) ** 1.35) * 0.22 : 0) + (x >
 export class World {
   constructor(scene, assets, mat, coin) {
     Object.assign(this, { scene, assets, mat, rows: new Map() });
-    const mesh = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; return o; };
+    const mesh = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.customDepthMaterial = SHADOW.still; o.receiveShadow = true; return o; };
     this.mesh = mesh;
 
     // Far away: always centred on the player
     this.far = new THREE.Group(); scene.add(this.far);
     this.far.add(this.sky(assets.tex.sky));
     for (const o of this.far.children) { o.receiveShadow = false; o.frustumCulled = false; }
-    this.far.add(this.glow());
-    scene.fog = new THREE.FogExp2(new THREE.Color(0.80, 0.60, 0.46), 0.0085);
+    this.halo = this.glow(); this.far.add(this.halo);
+    scene.fog = new THREE.FogExp2(new THREE.Color(), 0); // see weather()
 
     // Ground, shifted in whole texture periods so it never appears to jump
     this.ground = new THREE.Group(); scene.add(this.ground);
@@ -44,6 +46,7 @@ export class World {
     this.ground.add(curb);
 
     this.plant();
+    this.forest();
     this.roadside();
     this.ground.children.forEach((m) => { m.renderOrder = 3; }); this.far.children.forEach((m) => { if (m.isMesh && !m.renderOrder) m.renderOrder = 4; });
     this.light();
@@ -58,7 +61,7 @@ export class World {
   sky(map) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 1, 3, -1, 1, -1, 3, 1], 3));
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { map: { value: map }, valley: { value: this.assets.tex.valley } }, depthWrite: false, toneMapped: false,
+      uniforms: { map: { value: map }, valley: { value: this.assets.tex.valley }, winter: { value: this.assets.tex.winter }, snow: this.mat.park.snow }, depthWrite: false, toneMapped: false,
       vertexShader: 'varying vec3 d;void main(){vec4 p=inverse(projectionMatrix)*vec4(position.xy,1.,1.);d=(vec4(p.xyz/p.w,0.)*viewMatrix).xyz;gl_Position=vec4(position.xy,1.,1.);}',
       fragmentShader: SKY,
     }));
@@ -95,6 +98,41 @@ export class World {
       { near: G('leaves' + k), far: this.pictures.shape(k), farMaterial: this.pictures.material, material: mat.leaves, order: 1, receive: false, matrices: trees[k], tints: tints[k] },
     ]));
     this.casters = [0, 1].flatMap((k) => [{ geometry: G('trunk' + k), matrices: trees[k], channel: 0 }, { geometry: G('leaves' + k), matrices: trees[k], channel: 1, map: assets.tex.leaf }]);
+  }
+
+  /** The snowy pines. They take the place of the trees of the park, closer together and on both sides. */
+  forest() {
+    const o = new THREE.Object3D(), all = [], looks = [], cast = [];
+    const add = (id, x, z, kind, size) => {
+      o.position.set(x, slope(x) - 0.03, -(z % LOOP)); o.scale.setScalar(size); o.updateMatrix(); all.push(o.matrix.clone()); looks.push(new THREE.Color(kind, rnd(id, 50) < 0.5 ? 1 : 0, 0));
+      if (kind < 3) cast.push(o.matrix.clone()); // the small ones hardly give shade
+    };
+    // Rows from the path outwards: metres from the middle, how much they vary, and how many along the loop
+    [[5.4, 1.6, 17], [8.2, 2.4, 20], [12.4, 3.4, 20]].forEach(([from, vary, n], row) => {
+      for (const s of [-1, 1]) for (let k = 0; k < n; k++) {
+        const id = 900 + row * 100 + k * 2 + (s > 0 ? 1 : 0), z = ((k + 0.8 * rnd(id, 52) + (s > 0 ? 0.5 : 0)) * LOOP) / n;
+        add(id, s * (from + vary * rnd(id, 51)), z, KINDS.pines[Math.floor(rnd(id, 53) * 3)], 0.72 + 0.42 * rnd(id, 54));
+      }
+    });
+    for (const s of [-1, 1]) for (let k = 0; k < 26; k++) {
+      const id = 1500 + k * 2 + (s > 0 ? 1 : 0); add(id, s * (3.7 + 2.2 * rnd(id, 51)), ((k + 0.9 * rnd(id, 52)) * LOOP) / 26, rnd(id, 53) < 0.6 ? KINDS.bush : KINDS.young, 0.55 + 0.5 * rnd(id, 54));
+    }
+    this.pines = new Strip(this.scene, 20, [{ near: pineShape(), material: this.mat.pines, order: 1, receive: false, matrices: all, tints: looks }]);
+    this.casters.push({ geometry: pineShadow(), matrices: cast, channel: 3 });
+    this.flakes = flakes(this.mat.park.snow, this.mat.time); this.rays = rays(this.mat.park.snow, this.mat.time); this.scene.add(this.flakes, this.rays);
+  }
+
+  /** The light and the air of the landscape at that metre. Nothing is built or prepared here: only numbers change. */
+  weather(dist) {
+    const { from, to, light } = piece('snow', dist); this.mat.park.snow.value.set(from, to, light, 0);
+    this.flakes.visible = this.rays.visible = light > 0; this.drift.visible = light < 1; if (light === this.cold) return; this.cold = light;
+    const [evening, winter] = (this.airs ??= [ // the lights are the same as in src/quick.js
+      { sun: [5.2, 3.744, 2.236], bounce: [1.15, 0.989, 0.805], low: [0.36, 0.27, 0.15], fog: [0.80, 0.60, 0.46], thick: 0.0085, glow: [1, 0.72, 0.42], dust: [0.85, 0.62, 0.42] },
+      { sun: [3.9, 3.24, 2.57], bounce: [0.85, 0.94, 1.05], low: [0.55, 0.60, 0.72], fog: [0.77, 0.80, 0.86], thick: 0.0145, glow: [0.8, 0.66, 0.5], dust: [0.90, 0.94, 1] },
+    ]), mix = (key, color) => { const [a, b] = [evening[key], winter[key]]; color.setRGB(...a.map((v, i) => v + (b[i] - v) * light)); };
+    mix('sun', this.sun.color); mix('bounce', this.bounce.color); mix('low', this.dome.groundColor); mix('fog', this.scene.fog.color); mix('glow', this.halo.material.color);
+    this.scene.fog.density = evening.thick + (winter.thick - evening.thick) * light;
+    for (const { s } of this.puffs) mix('dust', s.material.color);
   }
 
   /** Works out the shadows of the park and the pictures of its trees. Once, while loading. */
@@ -148,7 +186,8 @@ export class World {
     const all = ['log', 'branch', 'bench', 'rock', 'bin', 'tree', 'pile', 'bone'].map((look, i) => this.makeRow({ id: -1 - i, look, lanes: [1], z: 0, depth: 1 }));
     for (const o of [...all, this.squirrel, this.flag, this.confetti, puff]) o.position.set(at.x, 0, at.z);
     puff.position.y = at.y; puff.visible = this.squirrel.visible = this.flag.visible = this.confetti.visible = true;
-    const park = [...this.trees.all, ...this.grass.all, ...this.lush.all].flat(); for (const m of park) { m.visible = true; m.frustumCulled = false; }
+    const park = [...this.trees.all, ...this.pines.all, ...this.grass.all, ...this.lush.all].flat(); for (const m of park) { m.visible = true; m.frustumCulled = false; } this.flakes.visible = this.rays.visible = true;
+    for (const g of all) g.traverse((o) => { o.frustumCulled = false; }); // the sun does not look there, and their shadows have to be prepared too
     const { rich } = this; for (this.rich of [true, false]) { for (const g of all) this.finish(g); draw(); } // with and without reflections
     this.rich = rich; for (const m of park) m.frustumCulled = true;
     this.scenery(0);
@@ -162,7 +201,7 @@ export class World {
   glow() { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.soft([[0, 0.9], [0.12, 0.42], [0.4, 0.13], [1, 0]]), color: new THREE.Color(1, 0.72, 0.42), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.8 })); s.position.copy(SUN).multiplyScalar(3000); s.scale.setScalar(2600); return s; }
 
   light() {
-    this.sun = new THREE.DirectionalLight(new THREE.Color(1, 0.72, 0.43), 5.2); this.sun.castShadow = true;
+    this.sun = new THREE.DirectionalLight(); this.sun.castShadow = true;
     // The sun only has to look at the path, where everything that moves is: seen from it, that is this box around the point it aims at
     const right = (this._r = new THREE.Vector3(0, 1, 0).cross(SUN).normalize()), up = (this._u = SUN.clone().cross(right)), corner = new THREE.Vector3(), box = { left: 0, right: 0, top: 0, bottom: 0, near: 1, far: 70 };
     for (const x of [-2.9, 2.9]) for (const y of [0, 4.6]) for (const z of [8, -21]) {
@@ -170,8 +209,9 @@ export class World {
       box.left = Math.min(box.left, a); box.right = Math.max(box.right, a); box.bottom = Math.min(box.bottom, b); box.top = Math.max(box.top, b);
     }
     Object.assign(this.sun.shadow.camera, box); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03; this.sun.shadow.radius = 3;
-    this.bounce = new THREE.DirectionalLight(new THREE.Color(1, 0.86, 0.70), 1.15);
-    this.scene.add(this.sun, this.sun.target, this.bounce, this.bounce.target, new THREE.HemisphereLight(new THREE.Color(0.62, 0.74, 1), new THREE.Color(0.36, 0.27, 0.15), 1.25));
+    this.bounce = new THREE.DirectionalLight(); // their colours: weather()
+    this.dome = new THREE.HemisphereLight(new THREE.Color(0.62, 0.74, 1), new THREE.Color(), 1.25);
+    this.scene.add(this.sun, this.sun.target, this.bounce, this.bounce.target, this.dome);
     const blob = new THREE.PlaneGeometry(1, 1); blob.rotateX(-Math.PI / 2);
     const m = new THREE.MeshBasicMaterial({ map: this.soft([[0, 0.75], [0.5, 0.35], [1, 0]]), color: 0x000000, transparent: true, depthWrite: false, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
     this.blobs = [new THREE.Mesh(blob, m), new THREE.Mesh(blob, m.clone())]; this.blobs[0].scale.set(0.95, 1, 1.9); this.blobs[1].scale.set(0.85, 1, 0.85); this.scene.add(...this.blobs);
@@ -187,7 +227,7 @@ export class World {
   leash() {
     const N = 20, g = new THREE.BufferGeometry(), idx = []; this.leashPos = new Float32Array(N * 4 * 3);
     for (let i = 0; i < N - 1; i++) for (let k = 0; k < 4; k++) { const a = i * 4 + k, b = i * 4 + ((k + 1) % 4); idx.push(a, b, a + 4, b, b + 4, a + 4); }
-    g.setAttribute('position', new THREE.BufferAttribute(this.leashPos, 3)); g.setIndex(idx); this.leashMesh = new THREE.Mesh(g, this.mat.leash); this.leashMesh.castShadow = true; this.leashMesh.frustumCulled = false; this.scene.add(toActors(this.leashMesh));
+    g.setAttribute('position', new THREE.BufferAttribute(this.leashPos, 3)); g.setIndex(idx); this.leashMesh = new THREE.Mesh(g, this.mat.leash); this.leashMesh.castShadow = true; this.leashMesh.customDepthMaterial = SHADOW.still; this.leashMesh.frustumCulled = false; this.scene.add(toActors(this.leashMesh));
   }
   drawLeash(a, b, sag, t) {
     const N = 20, P = this.leashPos, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
@@ -293,11 +333,14 @@ export class World {
   reset() { for (const g of this.rows.values()) this.scene.remove(g); this.rows.clear(); for (const p of this.puffs) { p.life = 0; p.s.visible = false; } this.confetti.userData.age = 9; this.confetti.visible = false; }
 
   scenery(dist) {
-    const { rich } = this;
-    this.trees.place(dist, { behind: 9, detailed: rich ? 41 : 21, reach: this.reach });
+    const { rich } = this, { from, to } = piece('snow', dist), snowy = (m) => landscapeAt(m) === 'snow';
+    const bare = (m) => m < from + 12 || m >= to - 16; // the snow starts little by little
+    this.weather(dist);
+    this.trees.place(dist, { behind: 9, detailed: rich ? 41 : 21, reach: this.reach, shown: (m) => !snowy(m) });
+    this.pines.place(dist, { behind: 9, detailed: 999, reach: this.reach, shown: snowy });
     const { detailed, reach } = this.lawn;
-    this.grass.place(dist, { behind: 4, detailed, reach });
-    this.lush.place(dist, { behind: 4, detailed, reach: rich ? reach : -99 });
+    this.grass.place(dist, { behind: 4, detailed, reach, shown: bare });
+    this.lush.place(dist, { behind: 4, detailed, reach: rich ? reach : -99, shown: bare });
     this.ground.position.z = -Math.floor(dist / 20) * 20;
   }
 
