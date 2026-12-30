@@ -2,10 +2,11 @@
 
 Usage:
     blender -b --factory-startup --python tools/valley.py [-- width samples]
+    blender -b --factory-startup --python tools/valley.py -- 2048 40 winter
 
 Afterwards: node tools/stamp.mjs
 
-Writes assets/valley.webp: 180 degrees around straight ahead, height given as height over distance, transparent where the sky is.
+Writes assets/valley.webp, or assets/winter.webp (snow, cold mist and no city): 180 degrees around straight ahead, height given as height over distance, transparent where the sky is.
 The numbers here must match ARC, LOW and HIGH in src/pictures.js.
 
 Coordinates while building are Blender's: X right, Y ahead, Z up. The path is at the origin, 100 m above the valley floor.
@@ -19,7 +20,8 @@ import bpy
 import numpy as np
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "valley.webp")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "winter.webp" if "winter" in args else "valley.webp")
+WINTER = "winter" in args
 WIDE = int(args[0]) if args else 4096
 SAMPLES = int(args[1]) if len(args) > 1 else 40
 ARC, LOW, HIGH = math.pi, -0.42, 0.33
@@ -125,7 +127,7 @@ def make(tree, kind, inputs):
     return n
 
 
-FAR = 8200.0  # metres after which the air has taken most of the colour
+FAR = 2600.0 if WINTER else 8200.0  # metres after which the air has taken most of the colour
 
 
 def through_air(tree, new, shader):
@@ -154,8 +156,8 @@ def through_air(tree, new, shader):
     warm.inputs["From Min"].default_value, warm.inputs["From Max"].default_value = -0.1, 0.95
     link(toward.outputs["Value"], warm.inputs["Value"])
     ramp = new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (0.175, 0.170, 0.250, 1)
-    ramp.color_ramp.elements[1].color = (0.60, 0.350, 0.215, 1)
+    ramp.color_ramp.elements[0].color = (0.40, 0.46, 0.60, 1) if WINTER else (0.175, 0.170, 0.250, 1)
+    ramp.color_ramp.elements[1].color = (0.86, 0.72, 0.60, 1) if WINTER else (0.60, 0.350, 0.215, 1)
     link(warm.outputs[0], ramp.inputs[0])
     air = new("ShaderNodeEmission")
     link(ramp.outputs[0], air.inputs["Color"])
@@ -177,13 +179,13 @@ fields = new("ShaderNodeTexNoise", Scale=0.0031, Detail=9.0)
 t.links.new(geo.outputs["Position"], fields.inputs["Vector"])
 patch = new("ShaderNodeValToRGB")
 patch.color_ramp.elements[0].position, patch.color_ramp.elements[1].position = 0.50, 0.60
-patch.color_ramp.elements[0].color, patch.color_ramp.elements[1].color = (0.018, 0.042, 0.014, 1), (0.13, 0.17, 0.045, 1)
+patch.color_ramp.elements[0].color, patch.color_ramp.elements[1].color = ((0.10, 0.15, 0.17, 1), (0.80, 0.84, 0.92, 1)) if WINTER else ((0.018, 0.042, 0.014, 1), (0.13, 0.17, 0.045, 1))
 t.links.new(fields.outputs["Fac"], patch.inputs[0])
 tone = new("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
 tone.inputs["Factor"].default_value = 0.75
 t.links.new(patch.outputs[0], tone.inputs["A"])
 bright = new("ShaderNodeMapRange")
-bright.inputs["From Max"].default_value, bright.inputs["To Min"].default_value, bright.inputs["To Max"].default_value = 0.9, 1.7, 0.35
+bright.inputs["From Max"].default_value, bright.inputs["To Min"].default_value, bright.inputs["To Max"].default_value = (0.9, *((2.6, 0.5) if WINTER else (1.7, 0.35)))
 t.links.new(crowns.outputs["Distance"], bright.inputs["Value"])
 t.links.new(bright.outputs[0], tone.inputs["B"])
 steep = new("ShaderNodeSeparateXYZ")
@@ -192,7 +194,7 @@ rock = new("ShaderNodeMapRange")
 rock.inputs["From Min"].default_value, rock.inputs["From Max"].default_value = 0.60, 0.42
 t.links.new(steep.outputs["Z"], rock.inputs["Value"])
 colour = new("ShaderNodeMix", data_type="RGBA")
-colour.inputs["B"].default_value = (0.16, 0.125, 0.095, 1)
+colour.inputs["B"].default_value = (0.20, 0.21, 0.25, 1) if WINTER else (0.16, 0.125, 0.095, 1)
 t.links.new(rock.outputs[0], colour.inputs["Factor"])
 t.links.new(tone.outputs["Result"], colour.inputs["A"])
 bump = new("ShaderNodeBump", Strength=0.8, Distance=3.5)
@@ -217,7 +219,7 @@ ground = height(x, y)
 dense = fbm(x * 0.0016 + 40, y * 0.0016 + 11, 3)
 # It thins out towards its edges and climbs the hillsides, instead of ending in a line
 edge = smooth(760, 1400, d) * smooth(5200, 3600, d) * smooth(170, 10, ground) * smooth(1500, -300, x - 0.12 * y) * smooth(0.30, 0.52, dense)
-keep = rng.random(len(x)) < edge
+keep = rng.random(len(x)) < (0 * edge if WINTER else edge)
 x, y, d, ground, dense = (v[keep][:COUNT] for v in (x, y, d, ground, dense))
 core = np.exp(-(np.min(np.hypot(x[:, None] - centres[:, 0], y[:, None] - centres[:, 1]), 1) / 420) ** 2)
 tall = rng.random(len(x)) < (0.012 + 0.34 * core) * smooth(800, 1300, d)
@@ -274,20 +276,21 @@ t.links.new(face.outputs["Result"], body.inputs["Base Color"])
 body.inputs["Emission Color"].default_value = (1.0, 0.55, 0.20, 1)
 t.links.new(maths("MULTIPLY", lamp, 1.6), body.inputs["Emission Strength"])
 through_air(t, new, body.outputs[0])
-city = mesh("city", V, F, town)
-layer = city.data.attributes.new("tint", "FLOAT_COLOR", "POINT")
-layer.data.foreach_set("color", np.repeat(np.concatenate([tint, np.ones((len(x), 1))], 1), 8, axis=0).astype(np.float32).ravel())
+if not WINTER:
+    city = mesh("city", V, F, town)
+    layer = city.data.attributes.new("tint", "FLOAT_COLOR", "POINT")
+    layer.data.foreach_set("color", np.repeat(np.concatenate([tint, np.ones((len(x), 1))], 1), 8, axis=0).astype(np.float32).ravel())
 
 # ---------- light: the low sun of the game and the sky around it
 sun = bpy.data.lights.new("sun", "SUN")
-sun.energy, sun.color, sun.angle = 5.2, (1, 0.66, 0.38), math.radians(1.2)
+sun.energy, sun.color, sun.angle = *((3.4, (1, 0.84, 0.70)) if WINTER else (5.2, (1, 0.66, 0.38))), math.radians(1.2)
 o = bpy.data.objects.new("sun", sun)
 from mathutils import Vector  # noqa: E402  (only exists inside Blender)
 o.rotation_euler = Vector(SUN).to_track_quat("Z", "Y").to_euler()
 scene.collection.objects.link(o)
 world = bpy.data.worlds.new("sky")
 world.use_nodes = True
-world.node_tree.nodes["Background"].inputs[0].default_value = (0.50, 0.52, 0.72, 1)
+world.node_tree.nodes["Background"].inputs[0].default_value = (0.62, 0.72, 0.92, 1) if WINTER else (0.50, 0.52, 0.72, 1)
 world.node_tree.nodes["Background"].inputs[1].default_value = 0.75
 scene.world = world
 
