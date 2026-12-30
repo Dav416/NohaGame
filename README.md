@@ -92,7 +92,7 @@ Antes y después del paisaje en imágenes, en la misma computadora y con el jueg
 | Intel Iris Xe, 1902x984 | Media | 32 fps | 43 fps |
 | Sin tarjeta gráfica, 900x500 | Media | unos 160 ms por cuadro | 88 ms por cuadro |
 
-Falta medir el Redmi Note 17 con estos cambios. Para hacerlo, abre `tests/phone.html` en el celular: el juego se juega solo en cada calidad y muestra el resultado en la pantalla.
+En el Redmi Note 17 (30 de diciembre de 2026, pantalla de 537x1111), Baja llega a 60 cuadros por segundo, Media a 36 y Alta a 14. La meta es Media a 60, así que todavía no se cumple. Para repetir la medida, abre `tests/phone.html` en el celular; `tests/parts.html` muestra cuánto cuesta cada parte del juego.
 
 Si va lento y tu computadora tiene dos tarjetas gráficas, elige **Alto rendimiento** para tu navegador en Configuración de Windows → Sistema → Pantalla → Gráficos.
 
