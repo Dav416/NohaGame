@@ -48,7 +48,8 @@ test('obstacles come faster and faster in both modes', () => {
       const { rows } = run(mode, seed, 3200), g = createGame({ mode });
       early += obstacles(rows, 100, 500) / (400 / cruise(g, 300)); late += obstacles(rows, 2700, 3100) / (400 / cruise(g, 2900));
     }
-    assert.ok(late > early * 1.15, `${mode}: ${(early / 20).toFixed(2)} then ${(late / 20).toFixed(2)} a second`);
+    // From 1000 m on the places for the bones, which have fewer obstacles, take part of the path
+    assert.ok(late > early * 1.05, `${mode}: ${(early / 20).toFixed(2)} then ${(late / 20).toFixed(2)} a second`);
   }
 });
 

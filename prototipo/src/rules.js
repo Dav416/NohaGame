@@ -41,15 +41,17 @@ export const TUNING = {
   hitSlow: 0.5,
   pile: 0.24, // seconds she takes to cross a pile of logs: the jump has to be well timed
   bonePieces: 3, // pieces that make a bone
-  boneEvery: 200, // metres from one piece to the next, caught or not
+  boneEvery: 200, // metres from one place for a piece to the next
   boneWait: 800, // metres without pieces after the first bone
   boneLonger: 200, // and how many more after each one that follows
-  boneReach: [0.65, 0.8], // seconds from the obstacle before a piece to the piece: the first ones, and the last
+  boneEarly: 60, // places are not exactly where planned: one this close to the end of the wait already counts
+  boneReach:[0.65, 0.8], // seconds from the obstacle before a piece to the piece: the first ones, and the last
   boneTrap: 0.6, // seconds from one of the first pieces to the obstacle that closes its lane
   yankEvery: [2, 1], // least groups between pulls, at the start and at the end
   yankChance: [0.55, 0.7],
 };
 
+/** Chance for the path, and only for it: nothing that depends on the player may use it, so everyone with the same seed meets the same path. */
 function nextRandom(g) {
   g.rng = (g.rng * 48271) % 2147483647;
   return g.rng / 2147483647;
@@ -61,7 +63,7 @@ export function createGame({ mode = 'free', seed = 1 } = {}) {
     mode, spec: ENDLESS[mode], rng: (seed * 7919 + 104729) % 2147483647 || 1,
     phase: 'walk', t: 0, dist: 0, speed: TUNING.walkSpeed, hp: MAX_HP,
     lane: 1, x: LANES[1], y: 0, vy: 0, duck: 0, safe: 0,
-    rows: [], nextRowAt: 0, sinceYank: 0, free: 1, wantJump: 0, stumble: 0, wantSide: 0, surge: 0, surgeEnd: 0, gear: 0, yank: null, nextBone: ENDLESS[mode].bones, boneFrom: ENDLESS[mode].bones, pieces: 0, bones: 0, events: [], nextId: 1,
+    rows: [], nextRowAt: 0, sinceYank: 0, free: 1, wantJump: 0, stumble: 0, wantSide: 0, surge: 0, surgeEnd: 0, gear: 0, yank: null, nextPlace: ENDLESS[mode].bones, places: 0, boneFrom: ENDLESS[mode].bones, pieces: 0, bones: 0, events: [], nextId: 1,
   };
   g.nextRowAt = TUNING.walkSpeed * TUNING.walkTime + 22;
   return g;
@@ -109,24 +111,28 @@ function pickMove(g, last) {
 /** Leaves a breath after a group that ends at z. */
 function rest(g, z) { g.nextRowAt = z + metres(g, z, Math.max(along(g, g.spec.react, z) * (1 + 0.3 * nextRandom(g)), TUNING.jumpLink)); }
 
-/** Puts a piece in a lane next to the open one, and plans the next. Pieces keep their pace even if a long group delayed this one. */
-function addPiece(g, z, from) {
+/**
+ * A place for a piece, in a lane next to the open one. The path always has it, and plans the next here: they keep their pace even if a long group delayed this one.
+ * Only the piece depends on the player: whether something is there to heal, the wait after a bone, and whether it is the last one.
+ */
+function addPlace(g, z, from, last) {
   g.free = pick(g, [0, 1, 2].filter((l) => Math.abs(l - g.free) === 1));
-  put(g, z, { type: 'bone', look: 'bone', lanes: [g.free], from });
-  g.nextBone = Math.max(g.nextBone, z - 60) + TUNING.boneEvery;
+  if (g.hp < MAX_HP && z >= g.boneFrom - TUNING.boneEarly && last === (g.pieces === TUNING.bonePieces - 1)) put(g, z, { type: 'bone', look: 'bone', lanes: [g.free], from });
+  else g.nextId++; // the rows that follow keep their numbers
+  g.nextPlace = Math.max(g.nextPlace, z - 60) + TUNING.boneEvery;
 }
 
-/** One of the first pieces: past an obstacle, in a lane that closes right behind it. */
+/** Where the first pieces go: past an obstacle, in a lane that closes right behind it. */
 function addBait(g) {
   const from = g.nextRowAt; let z = from;
   addGate(g, z, pickMove(g, g.lastMove));
-  z += metres(g, z, TUNING.boneReach[0]); addPiece(g, z, from);
+  z += metres(g, z, TUNING.boneReach[0]); addPlace(g, z, from, false);
   z += metres(g, z, TUNING.boneTrap); addGate(g, z, 'side', { near: true });
   g.lastMove = 'side';
   rest(g, z);
 }
 
-/** The last piece: behind a super obstacle, or many in a row. */
+/** Where the last piece goes: behind a super obstacle, or many in a row. */
 function addTrial(g) {
   const from = g.nextRowAt, first = g.rows.length; let z = from, last = null;
   if (nextRandom(g) < 0.5) {
@@ -139,20 +145,20 @@ function addTrial(g) {
   }
   for (const row of g.rows.slice(first)) row.trial = true;
   g.lastMove = last;
-  z += metres(g, z, TUNING.boneReach[1]); addPiece(g, z, from);
+  z += metres(g, z, TUNING.boneReach[1]); addPlace(g, z, from, true);
   rest(g, z);
 }
 
 /** What to show of the bone: nothing, 'open' while pieces can come, or 'rest' while they cannot. It opens a little before the first piece. */
 export function boneState(g) {
-  const open = g.dist >= g.boneFrom - 60;
+  const open = g.dist >= g.boneFrom - TUNING.boneEarly;
   return g.hp >= MAX_HP || (!open && !g.bones) ? null : open ? 'open' : 'rest';
 }
 
 /** Adds the next group: sometimes a pull first, then one obstacle or a chain of them. */
 function addGroup(g) {
   let z = g.nextRowAt, trap = false;
-  if (z >= g.nextBone && z >= g.surgeEnd && g.hp < MAX_HP) return g.pieces < TUNING.bonePieces - 1 ? addBait(g) : addTrial(g); // only while there is something to heal
+  if (z >= g.nextPlace && z >= g.surgeEnd) return ++g.places % TUNING.bonePieces ? addBait(g) : addTrial(g); // two baits and a trial, over and over
   if (g.sinceYank >= Math.round(along(g, TUNING.yankEvery, z)) && nextRandom(g) < along(g, TUNING.yankChance, z)) {
     g.sinceYank = 0;
     const roll = nextRandom(g), kind = roll < 0.36 ? 'pull' : roll < 0.6 ? 'feint' : roll < 0.8 ? 'double' : 'surge';
@@ -191,7 +197,7 @@ function takePiece(g) {
   if (++g.pieces < TUNING.bonePieces) { g.events.push('piece'); return; }
   g.pieces = 0;
   g.hp = Math.min(MAX_HP, g.hp + 1);
-  g.nextBone = g.boneFrom = g.dist + TUNING.boneWait + TUNING.boneLonger * g.bones++;
+  g.boneFrom = g.dist + TUNING.boneWait + TUNING.boneLonger * g.bones++;
   g.events.push('bone');
 }
 
