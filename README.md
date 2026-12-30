@@ -26,9 +26,10 @@ Abre <http://localhost:8123/>. Con doble clic en `index.html` no funciona.
 | Activar o quitar el sonido | M | **Configuración**, en el inicio o en la pausa |
 | Quitar solo la música del inicio | Botón del altavoz | Botón del altavoz |
 
+- La primera vez se abre **Cómo jugar**, con los controles y las reglas. Después queda en el inicio y en la pausa.
 - En el inicio suena la música. Casi todos los navegadores esperan al primer toque o tecla para dejarla sonar. El altavoz de arriba a la derecha la apaga ahí, no en el paseo, y se recuerda.
 - En el celular puedes encadenar movimientos sin levantar el dedo y usar los dos pulgares.
-- Tienes 3 corazones y cada golpe quita medio. El paseo termina cuando se acaban.
+- Tienes 3 corazones y cada golpe quita medio. El paseo termina cuando se acaban. Después de un golpe, el enano brilla durante un segundo y nada le hace daño.
 - Cuando Noha jale hacia un lado, mueve la correa hacia el contrario para frenarla. Si no lo haces, te lanza de costado y pierdes el control por un instante.
 
 ### Modos
@@ -42,11 +43,11 @@ Se eligen en el inicio o al terminar un paseo.
 
 En los dos modos, desde los 1000 m y cuando te falta vida, Noha puede oler trozos de **hueso**. Tres trozos completan un hueso, que recupera medio corazón. El hueso de arriba a la derecha muestra cuántos llevas.
 
-- Aparece un trozo cada 200 m, más o menos, siempre a un lado del camino. Si se te escapa, espera al siguiente.
+- Cada 200 m, más o menos, hay un lugar para un trozo, siempre a un lado del camino: dos para los primeros y uno para el último, siempre en ese orden. El trozo está solo si te sirve; si se te escapa, espera al siguiente.
 - Los dos primeros están en un carril que se cierra enseguida: atrápalo y sal de ahí.
 - El último está detrás de varios obstáculos seguidos (cuatro en libre, seis en competitivo) o de un súper obstáculo: una pila larga de troncos que hay que saltar en el momento justo.
 - Cada golpe te hace perder un trozo.
-- Al completar un hueso no hay trozos durante 800 m, y cada hueso alarga esa espera 200 m más. Mientras tanto, el hueso de arriba se ve apagado.
+- Al completar un hueso no hay trozos durante unos 800 m, y cada hueso alarga esa espera 200 m más. Después aparecen en el siguiente lugar para un primer trozo. Mientras tanto, el hueso de arriba se ve apagado.
 
 Un estandarte rojo con la cara de Noha y tus metros cruza el camino donde quedó tu récord, y una bandera lo marca al final de la barra de arriba. Al superarlo hay fanfarria y confeti, y los metros quedan en dorado. Cada modo tiene el suyo y se guarda en ese navegador, aunque dejes la partida en pausa y te vayas.
 

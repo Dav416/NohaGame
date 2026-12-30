@@ -38,7 +38,7 @@ export function makeMaterials(assets, renderer) {
   const recipes = new Map(), lights = new Map(), mattes = new Map();
   const lawn = { value: new THREE.Vector4(6, 80, 1, 1) }; // see grass.js
   const park = { value: null, moving: { value: true } }; // shadows of the park, worked out while loading
-  /** o.glsl may edit diffuseColor, H (relief in metres) and RG (roughness factor). o.rim: warm edge light. o.through: light through thin parts. o.under, o.live: see shade(). o.fill: light from the sky, for matte materials that used to reflect it. o.gleam: the most sunlight it can mirror, so it shines without burning out. */
+  /** o.glsl may edit diffuseColor, H (relief in metres) and RG (roughness factor). o.rim: warm edge light. o.through: light through thin parts. o.under, o.live: see shade(). o.fill: light from the sky, for matte materials that used to reflect it. o.safe: it glows while nothing can hurt him. o.gleam: the most sunlight it can mirror, so it shines without burning out. */
   function pbr(color, o = {}) {
     // Plants and soil fill most of the screen and never shine: the cheap matte model is enough for them.
     const m = o.matte ? new THREE.MeshLambertMaterial({ color, side: o.side ?? THREE.FrontSide, vertexColors: !!o.colors, ...o.maps }) : new THREE.MeshStandardMaterial({
@@ -46,18 +46,18 @@ export function makeMaterials(assets, renderer) {
       envMap: reflections, envMapIntensity: o.reflect ?? 0.5, ...o.maps,
     });
     if (o.normal) m.normalScale.setScalar(o.normal);
-    const under = o.under ?? 'rg', live = o.live ?? true, plain = !o.glsl && !o.rim && !o.through && !o.vertex && !o.fill && !o.gleam;
-    const key = JSON.stringify([o.matte, o.glsl, o.rim, o.through, o.vertex, o.fill, o.gleam, under, live]);
+    const under = o.under ?? 'rg', live = o.live ?? true, plain = !o.glsl && !o.rim && !o.through && !o.vertex && !o.fill && !o.gleam && !o.safe;
+    const key = JSON.stringify([o.matte, o.glsl, o.rim, o.through, o.vertex, o.fill, o.gleam, o.safe, under, live]);
     m.customProgramCacheKey = () => key;
     m.onBeforeCompile = (s) => {
       shade(s, park, under, live);
       if (plain) return;
       s.uniforms.sunView = { value: m.userData.sunView };
-      s.uniforms.time = m.userData.time; s.uniforms.noiseMap = noiseMap; s.uniforms.lawn = lawn;
+      s.uniforms.time = m.userData.time; s.uniforms.noiseMap = noiseMap; s.uniforms.lawn = lawn; if (o.safe) s.uniforms.safe = safe;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;uniform float time;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>\nvP=position;${o.vertex || ''}`);
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vP;uniform vec3 sunView;\n#define HEAD ${HEAD}\n#define HSC ${HSC}\n${NOISE}`)
+        .replace('#include <common>', `#include <common>\nvarying vec3 vP;uniform vec3 sunView;${o.safe ? 'uniform float safe;' : ''}\n#define HEAD ${HEAD}\n#define HSC ${HSC}\n${NOISE}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\nfloat H=0.,RG=1.;{vec3 p=vP;float PX=length(fwidth(vP));${o.glsl || ''}}`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor*RG,.05,1.);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.glsl && !o.fill && o.glsl.includes('H=') ? 'normal=bmp(normal,-vViewPosition,H);' : ''}`)
@@ -66,18 +66,20 @@ export function makeMaterials(assets, renderer) {
           float back=pow(max(dot(E,-sunView),0.),3.);
           ${o.rim ? `float fr=pow(1.-clamp(dot(normal,E),0.,1.),3.);outgoingLight+=vec3(1.,.68,.38)*fr*${o.rim.toFixed(2)}*(.25+.75*max(dot(normal,sunView),0.));` : ''}
           ${o.fill ? `outgoingLight+=diffuseColor.rgb*vec3(${o.fill.toFixed(2)});` : ''}
-          ${o.through ? `outgoingLight+=diffuseColor.rgb*vec3(1.25,1.,.45)*${o.through.toFixed(2)}*(.25+back)*.8;` : ''}}
+          ${o.through ? `outgoingLight+=diffuseColor.rgb*vec3(1.25,1.,.45)*${o.through.toFixed(2)}*(.25+back)*.8;` : ''}
+          ${o.safe ? 'outgoingLight+=(outgoingLight*1.5+vec3(.42,.24,.07))*safe;' : ''}}
           #include <opaque_fragment>`);
     };
     m.userData.sunView = sunView; m.userData.time = time;
     recipes.set(m, [color, o]);
     return m;
   }
+  const safe = { value: 0 }; // see blink.js
   const noiseMap = { value: noiseTexture() }, sunView = SUN.clone(), time = { value: 0 };
   const sway = 'transformed.x+=sin(time*1.7+position.x*2.+position.z*1.3+instanceMatrix[3].z)*.05*max(position.y,0.)*max(position.y,0.);';
   const { tex } = assets;
   return {
-    park, lawn,
+    park, lawn, safe,
     /** Cheaper version of a material: matte, in plain colours or with the colour texture alone. */
     light(material) {
       if (!lights.has(material)) { const [color, o] = recipes.get(material); lights.set(material, pbr(color, { ...o, maps: o.maps && { map: o.maps.map }, normal: 0, glsl: '', matte: true, live: false, fill: 0.3 })); }
@@ -100,13 +102,13 @@ export function makeMaterials(assets, renderer) {
     tongue: pbr('#c4545c', { rough: 0.38, glsl: 'float k=vn(p*620.);H=k*.00012;diffuseColor.rgb*=(.86+.22*vn(p*45.))*(.94+.12*k);diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.55,.42,.45),diffuseColor.rgb,smoothstep(.10,.20,-(p.z-HEAD.z)/HSC));RG=.8+.5*k;', through: 0.22, rim: 0.25 }),
     strap: pbr('#15161a', { rough: 0.65, rim: 0.5 }),
     vest: pbr('#e8560a', { rough: 0.62, glsl: 'float w=(FINE(sin((p.y+p.z)*760.)*sin((p.y-p.z)*760.)*.5+.5,.005)-.5)*2.;H=w*.0004;diffuseColor.rgb*=.75+.4*vn(p*22.);', rim: 0.7 }),
-    coatCloth: pbr('#4a5a34', { rough: 0.92, glsl: WOOL, rim: 0.7 }),
-    hat: pbr('#7a1f1c', { rough: 0.92, glsl: WOOL, rim: 0.9 }),
-    pants: pbr('#4b3a2c', { rough: 0.92, glsl: WOOL, rim: 0.4 }),
-    leather: pbr('#6b3d1c', { rough: 0.5, glsl: LEATHER, rim: 0.4 }),
-    boots: pbr('#4a2a16', { rough: 0.5, glsl: LEATHER, rim: 0.4 }),
-    skin: pbr('#c98a68', { rough: 0.55, glsl: 'float n=vn(p*42.);H=n*.003;diffuseColor.rgb*=.75+.45*n;', rim: 0.7 }),
-    hair: pbr('#ddd6cb', { rough: 0.55, side: THREE.DoubleSide, through: 0.35 }),
+    coatCloth: pbr('#4a5a34', { rough: 0.92, glsl: WOOL, rim: 0.7, safe: true }),
+    hat: pbr('#7a1f1c', { rough: 0.92, glsl: WOOL, rim: 0.9, safe: true }),
+    pants: pbr('#4b3a2c', { rough: 0.92, glsl: WOOL, rim: 0.4, safe: true }),
+    leather: pbr('#6b3d1c', { rough: 0.5, glsl: LEATHER, rim: 0.4, safe: true }),
+    boots: pbr('#4a2a16', { rough: 0.5, glsl: LEATHER, rim: 0.4, safe: true }),
+    skin: pbr('#c98a68', { rough: 0.55, glsl: 'float n=vn(p*42.);H=n*.003;diffuseColor.rgb*=.75+.45*n;', rim: 0.7, safe: true }),
+    hair: pbr('#ddd6cb', { rough: 0.55, side: THREE.DoubleSide, through: 0.35, safe: true }),
     fur: pbr('#fff', { rough: 0.8, colors: true, rim: 1.4 }),
     path: quickPath({ ...tex.path, park }),
     // The same path for the high level: its tiles catch the low sun

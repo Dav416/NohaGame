@@ -8,6 +8,7 @@ import { Gnome } from './gnome.js';
 import { createSwipes } from './swipes.js';
 import { Records } from './records.js';
 import { standAt } from './framing.js';
+import { blink } from './blink.js';
 import { Sound } from './sound.js';
 import { createVolumes, ICON } from './settings.js';
 import { PRESETS, Quality, choose, drawingTime, recommend } from './quality.js';
@@ -99,6 +100,12 @@ $('defaults').onclick = async () => {
   preset = null; await calibrate(); $('defaults').focus({ preventScroll: true });
 };
 
+// ---------- how to play: it opens by itself the first time
+const LEARNT = 'noha-guide';
+$('help').onclick = () => { $('guide').showModal(); $('guide').scrollTop = 0; };
+$('ready').onclick = () => $('guide').close();
+$('guide').onclose = () => remember(LEARNT, '1');
+
 const SAVED = 'noha-quality';
 try { if (!preset && PRESETS[localStorage.getItem(SAVED)]) preset = localStorage.getItem(SAVED); } catch { /* storage may be blocked: it is measured again */ }
 $('quality').onchange = async (e) => {
@@ -182,7 +189,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 
 const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'duck', KeyS: 'duck' };
 addEventListener('keydown', (e) => {
-  if ($('settings').open && e.code !== 'KeyM') return; // Escape closes it by itself
+  if (($('settings').open || $('guide').open) && e.code !== 'KeyM') return; // Escape closes them by itself
   if (e.code === 'KeyP' || e.code === 'Escape') { mode === 'pause' ? $('go').click() : pause(); return; }
   if (e.code === 'KeyM' && !e.repeat) { setSound(!sound.on); return; }
   if (mode !== 'play' || !KEYS[e.code]) return;
@@ -254,7 +261,7 @@ function tick(dt) {
   if (speed > 5 && (stepSide += dt * speed) > 2.6) { stepSide = 0; world.puff(dogX, 0.05, -dist - lead + 0.4, 0.26); if (game.y === 0) world.puff(game.x, 0.05, -dist, 0.24); }
   shake = Math.max(0, shake - dt * 2.4);
   view(dt, dist, speed);
-  mat.frame(camera, clock);
+  mat.frame(camera, clock); mat.safe.value = blink(over ? 0 : game.safe, calm);
   if (mode !== 'menu') {
     const k = record ? Math.min(1, game.dist / record) : 0;
     // Moving layers is free; repainting them is not
@@ -338,7 +345,7 @@ async function coin() {
     addEventListener('resize', resize); // before measuring: a phone may be turned meanwhile
     if (!fixed) await calibrate(); else { quality = new Quality(0, 1); if (preset) apply({ ...PRESETS[preset][0], scale: stage.scale }); }
     snap = true; tick(0.001);
-    window.noha = { get game() { return game; }, get mode() { return mode; }, tick, sound, dog: noha, gnome, camera, renderer, stage, world, render: (shadows = true) => stage.render(camera, shadows) };
+    window.noha = { get game() { return game; }, get mode() { return mode; }, tick, sound, dog: noha, gnome, safe: () => mat.safe.value, camera, renderer, stage, world, render: (shadows = true) => stage.render(camera, shadows) };
     if (query.has('at')) { // frozen frame for checking poses: ?demo&at=seconds
       const at = +query.get('at'); if (at > 0) { start(); if (query.has('dist')) game.dist = +query.get('dist'); }
       for (let t = 0; t < Math.max(at, 0.5); t += 1 / 60) { tick(1 / 60); if (mode === 'end') mode = 'play'; }
@@ -348,9 +355,9 @@ async function coin() {
       (function hold() { stage.render(camera); requestAnimationFrame(hold); })();
       console.log(`READY hp ${game.hp} phase ${game.phase} dist ${game.dist.toFixed(1)} calls ${stage.calls} tri ${stage.triangles}`); return;
     }
-    panel('Noha', about(), 'Salir a pasear'); $('quality').hidden = fixed; $('config').hidden = false;
+    panel('Noha', about(), 'Salir a pasear'); $('quality').hidden = fixed; $('config').hidden = $('help').hidden = false;
     for (const e of TOUCHES) addEventListener(e, wake); wake();
-    if (demo) start();
+    if (demo) start(); else if (!recall(LEARNT) && !query.has('seed') && !fixed) /* those are tests */ $('help').click();
     requestAnimationFrame((t) => { last = t; frame(t); });
     navigator.serviceWorker?.register('sw.js').catch(() => {}); // only where it is allowed: https or localhost
   } catch (e) { console.error(e); $('text').textContent = location.protocol === 'file:' ? 'Abre el juego desde http://localhost, no con doble clic.' : `No se pudo cargar: ${e.message}`; }

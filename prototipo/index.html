@@ -47,11 +47,29 @@
     <label><input type="radio" name="mode" value="competitive"><span>Competitivo</span></label>
   </fieldset>
   <button id="go" hidden>Salir a pasear</button>
-  <button id="config" hidden>Configuración</button>
-  <button id="leave" hidden>Salir</button>
-  <p id="keys"><span class="keyboard">Teclado: flechas para mover la correa, saltar y agacharte · P pausa · M sonido<br>Celular: desliza el dedo en esa dirección</span><span class="touch">Desliza el dedo para mover la correa, saltar y agacharte</span></p>
+  <div id="more">
+    <button id="help" hidden>Cómo jugar</button>
+    <button id="config" hidden>Configuración</button>
+    <button id="leave" hidden>Salir</button>
+  </div>
 </div>
-<dialog id="settings" aria-labelledby="settings-title">
+<dialog id="guide" class="sheet" aria-labelledby="guide-title">
+  <h2 id="guide-title" tabindex="-1" autofocus>Cómo jugar</h2>
+  <p>Noha vio una ardilla y te arrastra por el parque. Esquiva lo que venga y llega lo más lejos que puedas.</p>
+  <ul id="moves">
+    <li><span class="keyboard"><kbd>←</kbd><kbd>→</kbd></span><svg class="touch" viewBox="0 0 64 40" aria-hidden="true"><path d="M26 20H6m8-8-8 8 8 8M38 20h20m-8-8 8 8-8 8"/><circle cx="32" cy="20" r="6"/></svg><b>Cambiar de carril</b><span class="touch">Desliza a los lados</span></li>
+    <li><span class="keyboard"><kbd>↑</kbd></span><svg class="touch" viewBox="0 0 64 40" aria-hidden="true"><path d="M32 27V5m-8 8 8-8 8 8"/><circle cx="32" cy="33" r="6"/></svg><b>Saltar</b><span class="touch">Desliza hacia arriba</span></li>
+    <li><span class="keyboard"><kbd>↓</kbd></span><svg class="touch" viewBox="0 0 64 40" aria-hidden="true"><path d="M32 13v22m-8-8 8 8 8-8"/><circle cx="32" cy="7" r="6"/></svg><b>Agacharte</b><span class="touch">Desliza hacia abajo</span></li>
+  </ul>
+  <dl>
+    <div><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 16h17V8l14 12-14 12v-8H5z" fill="#ffb03a"/></svg><dt>Si Noha jala, frénala</dt><dd>Una flecha muestra hacia dónde tira. Muévete hacia el lado contrario o te lanzará de costado. A veces engaña y cambia de lado.</dd></div>
+    <div><svg viewBox="0 0 32 30" aria-hidden="true"><path d="M16 28C2 18 2 10 4 6c3-5 9-4 12 1 3-5 9-6 12-1 2 4 2 12-12 22z" fill="#e02a3c" stroke="#fff6e6" stroke-width="2" stroke-linejoin="round"/></svg><dt>Tienes tres corazones</dt><dd>Cada golpe quita medio. Después brillas durante un segundo y nada te hace daño.</dd></div>
+    <div><svg viewBox="-3 -3 86 41" aria-hidden="true"><use href="#bone-shape" fill="#e6cb9c" stroke="#fff6e6" stroke-width="3"/></svg><dt>Los huesos curan</dt><dd>Desde los 1000 m, si te falta vida, busca trozos de hueso. Tres trozos recuperan medio corazón, pero cada golpe te hace perder uno.</dd></div>
+    <div><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#coin"/></svg><dt>Supera tu récord</dt><dd>El paseo no tiene final. Un estandarte rojo marca hasta dónde llegaste en cada modo.</dd></div>
+  </dl>
+  <footer><span class="keyboard"><kbd>P</kbd> Pausa <kbd>M</kbd> Sonido</span><button id="ready">Entendido</button></footer>
+</dialog>
+<dialog id="settings" class="sheet" aria-labelledby="settings-title">
   <h2 id="settings-title" tabindex="-1" autofocus>Configuración</h2>
   <div id="general">
     <fieldset id="quality" class="choice" hidden>
