@@ -16,7 +16,9 @@ const EYE = `vec3 q=(p-HEAD)/HSC;float sd=sign(q.x);vec3 e=normalize(q-vec3(sd*.
  vec3 c=mix(vec3(.004),ir,smoothstep(.50,.57,r));c=mix(c,vec3(.015,.006,.004),smoothstep(.82,.95,r));
  diffuseColor.rgb=mix(c,vec3(.030,.015,.011),smoothstep(1.,1.1,r));`;
 const WOOL = `float w=sin(p.x*480.+p.z*480.)*sin(p.y*480.),n=vn(p*14.)*.6+vn(p*31.)*.4,z=FINE(vn(p*260.),.005);w=(FINE(w*.5+.5,.008)-.5)*2.;H=w*.0005+z*.0011+n*.004;diffuseColor.rgb*=.55+.75*n+.25*z;`;
-const LEATHER = `float n=vn(p*30.)*.6+vn(p*70.)*.4,m=FINE(vn(p*190.),.006);H=n*.004+m*.0008;diffuseColor.rgb*=.45+.95*n;RG=.7+.6*n;`;
+// The same wool from where the camera runs: the weave is thinner than a pixel, so only its average colour is left
+const WOOL_FAR = 'float n=vn(p*14.)*.6+vn(p*31.)*.4;diffuseColor.rgb*=.675+.75*n;';
+const LEATHER =`float n=vn(p*30.)*.6+vn(p*70.)*.4,m=FINE(vn(p*190.),.006);H=n*.004+m*.0008;diffuseColor.rgb*=.45+.95*n;RG=.7+.6*n;`;
 
 /** Random values on a 64-cell grid that repeats. One lookup replaces eight hashes per noise call. */
 function noiseTexture() {
@@ -45,10 +47,12 @@ export function makeMaterials(assets, renderer) {
     });
     if (o.normal) m.normalScale.setScalar(o.normal);
     const under = o.under ?? 'rg', live = o.live ?? true, plain = !o.glsl && !o.rim && !o.through && !o.vertex && !o.fill && !o.gleam;
-    const key = JSON.stringify([o.matte, o.glsl, o.rim, o.through, o.vertex, o.fill, o.gleam, under, live]);
+    const key = JSON.stringify([o.matte, o.flat,o.glsl, o.rim, o.through, o.vertex, o.fill, o.gleam, under, live]);
     m.customProgramCacheKey = () => key;
     m.onBeforeCompile = (s) => {
       shade(s, park, under, live);
+      // On flat ground the relief always points the same way: no need to work out its direction for every pixel
+      if (o.flat) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', 'vec3 relief=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;normal=normalize((viewMatrix*vec4(relief.x,relief.z,-relief.y,0.)).xyz);');
       if (plain) return;
       s.uniforms.sunView = { value: m.userData.sunView };
       s.uniforms.time = m.userData.time; s.uniforms.noiseMap = noiseMap; s.uniforms.lawn = lawn;
@@ -84,7 +88,7 @@ export function makeMaterials(assets, renderer) {
     /** For the medium level: the same colours, pattern and relief textures without mirroring the sky, which phones pay for in every pixel. What has no recipe stays as it is. */
     matte(material) {
       if (!recipes.has(material)) return material;
-      if (!mattes.has(material)) { const [color, o] = recipes.get(material); mattes.set(material, o.matte ? material : pbr(color, { ...o, maps: o.maps && { map: o.maps.map, normalMap: o.maps.normalMap }, matte: true, gleam: '', fill: 0.18 })); }
+      if (!mattes.has(material)) { const [color, o] = recipes.get(material); mattes.set(material, o.matte ? material : pbr(color, { ...o, maps: o.maps && { map: o.maps.map, normalMap: o.maps.normalMap }, matte: true, gleam: '', fill: 0.18, glsl: o.glsl === WOOL ? WOOL_FAR : o.glsl, live: (o.live ?? true) && 'quick' })); }
       return mattes.get(material);
     },
     frame(camera, t) { sunView.copy(SUN).transformDirection(camera.matrixWorldInverse); time.value = t; },
@@ -106,7 +110,7 @@ export function makeMaterials(assets, renderer) {
     skin: pbr('#c98a68', { rough: 0.55, glsl: 'float n=vn(p*42.);H=n*.003;diffuseColor.rgb*=.75+.45*n;', rim: 0.7 }),
     hair: pbr('#ddd6cb', { rough: 0.55, side: THREE.DoubleSide, through: 0.35 }),
     fur: pbr('#fff', { rough: 0.8, colors: true, rim: 1.4 }),
-    path: pbr('#fff', { matte: true, maps: { map: tex.path.map, normalMap: tex.path.normalMap }, under: 'rgb' }),
+    path: pbr('#fff', { matte: true, flat: true,maps: { map: tex.path.map, normalMap: tex.path.normalMap }, under: 'rgb' }),
     // The same path for the high level: its tiles catch the low sun
     tiles: pbr('#f0dcd2', { rough: 1.15, reflect: 0.2, gleam: '.15,.09,.04', maps: tex.path, under: 'rgb' }),
     ground: quickSoil({ map: tex.ground.map, park }),

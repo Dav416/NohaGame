@@ -76,7 +76,7 @@ export function bakeShade(renderer, casters) {
 
 /**
  * Teaches a lit material to read those shadows. `from`: channels that fall on it, like 'rgb'.
- * `live`: it also gets the moving shadows of the characters and obstacles.
+ * `live`: it also gets the moving shadows of the characters and obstacles; 'quick', with harder edges and one reading instead of up to thirteen.
  */
 export function shade(s, park, from, live) {
   s.uniforms.park = park; s.uniforms.moving = park.moving;
@@ -96,6 +96,7 @@ export function shade(s, park, from, live) {
     float liveShade(sampler2D m,DirectionalLightShadow l,vec3 at,float lit){
       at.z+=l.shadowBias;
       if(!moving||lit<.004||at.x<0.||at.x>1.||at.y<0.||at.y>1.||at.z>1.)return lit; // under a tree there is no light left to take away
+      ${live === 'quick' ? 'return lit*AT(0.,0.);' : ''}
       vec2 r=l.shadowRadius/l.shadowMapSize,h=r*.5;
       float s=AT(-r.x,-r.y)+AT(r.x,-r.y)+AT(-r.x,r.y)+AT(r.x,r.y)+AT(0.,0.);
       if(s>4.5)return lit;
