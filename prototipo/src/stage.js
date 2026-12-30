@@ -9,18 +9,22 @@ export const toActors = (object) => { object.traverse((o) => o.layers.set(ACTORS
 
 /**
  * Gives a character simpler versions of every part, and returns the switch between them:
- * 'full', to be seen up close; 'run', fewer triangles and the same materials; 'light', plain materials too. Eyes and nose keep their shine: they are tiny.
+ * 'full', to be seen up close; 'run', fewer triangles and the same materials; 'matte', materials without reflections; 'light', plain ones. Eyes and nose keep their shine: they are tiny.
  * Its shadow always comes from the simple parts, so it is not drawn whole twice.
  */
 export function versionsOf(group, assets, mat) {
   const parts = [];
-  group.traverse((o) => { if (o.isSkinnedMesh) parts.push([o, o.geometry, o.material, assets.geometry(o.geometry.name + 'Low'), o.material === mat.eye || o.material === mat.nose ? o.material : mat.light(o.material)]); });
-  for (const [o, , material, simple] of parts) {
+  group.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const { material: m } = o, shiny = m === mat.eye || m === mat.nose;
+    parts.push([o, o.geometry, assets.geometry(o.geometry.name + 'Low'), { full: m, run: m, matte: shiny ? m : mat.matte(m), light: shiny ? m : mat.light(m) }]);
+  });
+  for (const [o, , simple, { full: material }] of parts) {
     if (!o.castShadow) continue;
     const m = new THREE.SkinnedMesh(simple, material); m.bind(o.skeleton, o.bindMatrix); m.castShadow = true; m.frustumCulled = false; m.layers.set(CASTERS);
     o.castShadow = false; o.parent.add(m);
   }
-  return (version) => { for (const [o, g, m, g2, m2] of parts) { o.geometry = version === 'full' ? g : g2; o.material = version === 'light' ? m2 : m; } };
+  return (version) => { for (const [o, whole, simple, looks] of parts) { o.geometry = version === 'full' ? whole : simple; o.material = looks[version]; } };
 }
 
 /**

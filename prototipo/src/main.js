@@ -40,10 +40,10 @@ const BUDGET = 10; // ms to draw a frame: 60 a second need 16.7, but a run adds 
 const fixed = query.has('fixed') || query.has('at'); // for tests: the picture never adapts
 let quality = null, sharp = 1;
 function resize() { barWidth = $('bar').clientWidth; stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2) * sharp); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-let preset = PRESETS[query.get('quality')] ? query.get('quality') : null, light = false, measuring = false, versions = [];
-/** The light characters are only for the run: in the menu the camera comes close. */
-function dress() { const near = mode === 'menu' && !measuring, version = near ? 'full' : light ? 'light' : 'run'; for (const change of versions) change(version); }
-function apply(s) { world.quality(s.detail, s.look === 'rich'); world.scenery(game.dist); light = s.look === 'light'; stage.look(s.look); dress(); stage.scale = s.scale; if (s.sharp === sharp) stage.setScale(s.scale); else { sharp = s.sharp; resize(); } }
+let preset = PRESETS[query.get('quality')] ? query.get('quality') : null, look = 'normal', measuring = false, versions = [];
+/** The simpler characters are only for the run: in the menu the camera comes close. */
+function dress() { const near = mode === 'menu' && !measuring, version = near ? 'full' : { light: 'light', normal: 'matte', rich: 'run' }[look]; for (const change of versions) change(version); }
+function apply(s) { world.quality(s.detail, s.look === 'rich'); world.scenery(game.dist); look = s.look; stage.look(s.look); dress(); stage.scale = s.scale; if (s.sharp === sharp) stage.setScale(s.scale); else { sharp = s.sharp; resize(); } }
 /** Draws the view of a run for a moment and returns what a frame takes, waiting for the graphics card each time. */
 async function cost(ms) {
   await new Promise(requestAnimationFrame);

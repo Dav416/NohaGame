@@ -45,8 +45,9 @@ async function measure() {
     /** Milliseconds between frames, once the pace has settled. */
     const turn = async () => {
       const next = () => new Promise(win.requestAnimationFrame); for (let i = 0; i < SETTLE; i++) await next();
-      const from = await next(); let now = from, count = 0; while (now - from < TURN) { now = await next(); count++; }
-      return (now - from) / count;
+      const from = await next(), gaps = []; let last = from; while (last - from < TURN || gaps.length < 8) { const now = await next(); gaps.push(now - last); last = now; }
+      const usual = median(gaps), fair = gaps.filter((g) => g < usual * 3); // a pause of the device is not the drawing
+      return fair.reduce((a, b) => a + b) / fair.length;
     };
     say('Preparando'); while (times < 16 && (await turn()) < SLOW) times++;
     const triangles = stage.triangles, calls = stage.calls, tests = [];

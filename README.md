@@ -72,8 +72,8 @@ Se elige en **Configuración**. La primera vez, el juego mide el equipo y propon
 | Nivel | Para qué equipos | Cómo se ve |
 |---|---|---|
 | Baja | Celulares modestos | Paisaje a menor resolución y con menos pasto, sin sombras de personajes ni obstáculos y con sombras fijas del parque. Durante la carrera, los personajes usan modelos y texturas más simples |
-| Media | La mayoría | Personajes completos y todas las sombras; la resolución del paisaje se ajusta al equipo |
-| Alta | Computadoras con tarjeta gráfica dedicada | Además, rayos de sol, resplandor de atardecer, baldosas que reflejan la luz, el doble de pasto, bordes suaves y sombras más finas |
+| Media | La mayoría | Personajes con todas sus texturas y todas las sombras; la resolución del paisaje se ajusta al equipo |
+| Alta | Computadoras con tarjeta gráfica dedicada | Además, personajes y obstáculos que reflejan el cielo, rayos de sol, resplandor de atardecer, baldosas que reflejan la luz, el doble de pasto, bordes suaves y sombras más finas |
 
 Mediciones anteriores al paisaje en imágenes, que varían entre partidas:
 

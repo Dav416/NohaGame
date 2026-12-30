@@ -33,7 +33,7 @@ export function makeMaterials(assets, renderer) {
   pm.dispose();
   const HEAD = `vec3(${assets.headAt.map((v) => v.toFixed(4)).join(',')})`, HSC = assets.headScale.toFixed(3);
 
-  const recipes = new Map(), lights = new Map();
+  const recipes = new Map(), lights = new Map(), mattes = new Map();
   const lawn = { value: new THREE.Vector4(6, 80, 1, 1) }; // see grass.js
   const park = { value: null, moving: { value: true } }; // shadows of the park, worked out while loading
   /** o.glsl may edit diffuseColor, H (relief in metres) and RG (roughness factor). o.rim: warm edge light. o.through: light through thin parts. o.under, o.live: see shade(). o.fill: light from the sky, for matte materials that used to reflect it. o.gleam: the most sunlight it can mirror, so it shines without burning out. */
@@ -80,6 +80,12 @@ export function makeMaterials(assets, renderer) {
     light(material) {
       if (!lights.has(material)) { const [color, o] = recipes.get(material); lights.set(material, pbr(color, { ...o, maps: o.maps && { map: o.maps.map }, normal: 0, glsl: '', matte: true, live: false, fill: 0.3 })); }
       return lights.get(material);
+    },
+    /** For the medium level: the same colours, pattern and relief textures without mirroring the sky, which phones pay for in every pixel. What has no recipe stays as it is. */
+    matte(material) {
+      if (!recipes.has(material)) return material;
+      if (!mattes.has(material)) { const [color, o] = recipes.get(material); mattes.set(material, o.matte ? material : pbr(color, { ...o, maps: o.maps && { map: o.maps.map, normalMap: o.maps.normalMap }, matte: true, gleam: '', fill: 0.18 })); }
+      return mattes.get(material);
     },
     frame(camera, t) { sunView.copy(SUN).transformDirection(camera.matrixWorldInverse); time.value = t; },
     // Noha's coat is grown and baked in Blender: tools/noha.py

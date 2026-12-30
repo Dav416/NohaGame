@@ -145,7 +145,8 @@ export class World {
     for (const o of [...all, this.squirrel, this.flag, this.confetti, puff]) o.position.set(at.x, 0, at.z);
     puff.position.y = at.y; puff.visible = this.squirrel.visible = this.flag.visible = this.confetti.visible = true;
     const park = [...this.trees.all, ...this.grass.all, ...this.lush.all].flat(); for (const m of park) { m.visible = true; m.frustumCulled = false; }
-    draw(); for (const m of park) m.frustumCulled = true;
+    const { rich } = this; for (this.rich of [true, false]) { for (const g of all) this.finish(g); draw(); } // with and without reflections
+    this.rich = rich; for (const m of park) m.frustumCulled = true;
     this.scenery(0);
     for (const g of all) this.scene.remove(g); puff.visible = this.squirrel.visible = this.flag.visible = this.confetti.visible = false; this.confetti.position.set(0, 0, 0); this.mark(0);
   }
@@ -208,9 +209,11 @@ export class World {
       else if (row.look === 'bin') { const b = mesh(G('bin'), m.bin); b.scale.setScalar(1.12); o.add(b); }
       else { const l = mesh(G('saplingLeaves'), m.leaves); l.customDepthMaterial = this.leafDepth(); o.add(mesh(G('sapling'), m.bark), l); o.rotation.y = rnd(row.id, lane) * 6; }
     }
-    g.position.z = -row.z; this.scene.add(toActors(g));
+    g.position.z = -row.z; this.scene.add(toActors(g)); this.finish(g);
     return g;
   }
+  /** Reflections on the obstacles are only for the high level: they are drawn at full resolution. */
+  finish(g) { g.traverse((o) => { if (!o.isMesh) return; const full = (o.userData.full ??= o.material); o.material = this.rich ? full : this.mat.matte(full); }); }
 
   /** The prize: a big piece of bone that swings in the air, with a golden glow behind. */
   bone() {
@@ -303,7 +306,8 @@ export class World {
   }
 
   quality(level, rich = false) { // 0 lowest, 4 highest
-    this.rich = rich; this.floor[0].material = rich ? this.mat.tiles : this.mat.path;
+    this.rich = rich; for (const g of this.rows.values()) this.finish(g);
+    this.floor[0].material = rich ? this.mat.tiles : this.mat.path;
     this.reach = [84, 84, 108, 126, 146][level];
     for (const m of this.small) m.count = 180 * [2, 2, 2, 3, 5][level]; // whole 20 m stretches, nearest first
     const drawn = [0.45, 0.55, 0.75, 1, 1][level], total = this.blades[0].index.count / 9; this.lawn = rich ? { detailed: 14, reach: 104 } : { detailed: 8, reach: 80 };

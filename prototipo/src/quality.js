@@ -1,7 +1,7 @@
 /**
  * What the player can choose. Each level has a few steps, best first, and the game only moves between them.
  * scale: resolution of the scenery. detail: 0 to 4, see World.quality. sharp: resolution of the whole screen.
- * look: 'light' has simpler characters and no moving shadows during the run, for phones with a modest graphics chip;
+ * look: 'normal' draws characters and obstacles without reflections; 'light' has simpler characters and no moving shadows during the run, for phones with a modest graphics chip;
  * 'rich' adds smooth edges, sunbeams and shiny tiles, for real graphics cards.
  */
 export const PRESETS = {
