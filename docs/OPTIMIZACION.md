@@ -26,7 +26,7 @@ La meta es el Redmi Note 17: Snapdragon 6s 4G Gen 2 con gráfica Adreno 610, de 
 
 ### Qué cuesta cada parte en el Redmi (medido)
 
-Media, paisaje al 60 %, 30 de diciembre de 2026. Margen de error: 0,9 ms.
+Media, paisaje al 60 %, 30 de diciembre de 2026, **antes de rehacer el otoño**: ya no hay pasto y los árboles son imágenes. Margen de error: 0,9 ms.
 
 | Parte | Cuesta |
 |---|---|
@@ -90,7 +90,7 @@ Los metros salen de nuestros jugadores simulados y del ritmo del juego, sin cont
 
 | Metros | Paisaje | Luz | Estado |
 |---|---|---|---|
-| 0 | Parque sobre la ciudad, en otoño | Atardecer dorado | Rehecho con imágenes; por aprobar y medir en el Redmi |
+| 0 | Parque sobre la ciudad, en otoño | Atardecer dorado | Aprobado |
 | 600 | Bosque de pinos nevado | Niebla fría con rayos de sol | Aprobado |
 | 1200 | Lago de montaña en primavera, con pinos y flores | Mañana clara, reflejo pintado en el fondo | Pendiente |
 | 1800 | Pueblo de piedra | Hora azul, faroles encendidos | Pendiente |
@@ -102,8 +102,18 @@ Mientras falten los demás, después de la nieve vuelve el otoño.
 ### Cómo están hechos el otoño y el bosque nevado
 
 - **Los árboles son imágenes.** Se modelan en Blender hoja por hoja (`tools/autumn.py`, `tools/pines.py`) y en el juego cada uno es una lámina de dos triángulos que mira al jugador. El fondo y el suelo de hojas también son imágenes. Ya no hay pasto ni flores en 3D.
-- **En el Redmi** (30 de diciembre de 2026, Media), con el parque anterior: parque 16,1 ms por cuadro, nieve 11,1 y 18,8 mientras cambia. Falta medir el otoño nuevo.
-- **El otoño nuevo cuesta menos que el parque anterior** (Media, la ronda más limpia):
+- **En el Redmi** (30 de diciembre de 2026, Media, lo habitual de nueve rondas):
+
+| | Con el parque anterior | Con el otoño nuevo |
+|---|---|---|
+| Parque | 16,1 ms | 10,4 ms |
+| Nieve | 11,1 ms | 10,0 ms |
+| Mientras cambia | 18,8 ms | 10,9 ms |
+| Fluidez al cambiar | 52-53 fps | 59 fps |
+| Cuadros tardíos | 3 de 1009 | 0 de 1147 |
+
+  La nieve no cambió entre las dos medidas: su diferencia, cerca de 10 %, es lo que varía el celular de una vez a otra. La mejora del parque y del cambio es mucho mayor.
+- **En la computadora** (Media, la ronda más limpia):
 
 | | Antes | Ahora |
 |---|---|---|
@@ -117,6 +127,16 @@ Mientras falten los demás, después de la nieve vuelve el otoño.
 - **Los obstáculos son los mismos**, más oscuros y con nieve encima para destacar sobre el blanco. Diferencia de color con lo que tienen detrás: en otoño, de 25 a 42; en la nieve, tronco 30-34, tacho 29-36, piedra 23-32, rama 23-27, árbol 23-25, banca 20-26. La meta es 25.
 
 Con más paisajes, cargar todo al principio dejará de alcanzar. Entonces hará falta lo que sigue.
+
+### Cómo agregar el próximo paisaje
+
+1. **Árboles:** copiar `tools/autumn.py`, que usa la luz y la cámara de `tools/studio.py`. Tres árboles altos y dos plantas bajas en una sola imagen.
+2. **Fondo:** una opción nueva en `tools/valley.py`, como `winter`. El lago va aquí, con su reflejo pintado.
+3. **Suelo:** una imagen de 4 x 4 m que se repite, sin luz, como la de las hojas.
+4. **Dónde aparece:** su nombre en `ROUTE`, en `src/landscapes.js`.
+5. **Plantarlo:** una llamada a `grove()` en `src/world.js`, con su luz y su aire en `weather()`.
+6. **Antes de sumar el tercero:** hoy el juego solo sabe mezclar dos paisajes (`uniform snow` en `src/park.js`) y carga todo al principio. Hay que ampliar esa mezcla y decidir qué se carga por adelantado.
+7. **Comprobar:** `npm test`, `tests/landscapes.html` en la computadora y en el celular.
 
 ### Cómo cambiar sin tirones
 

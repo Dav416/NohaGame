@@ -102,9 +102,11 @@ En el Redmi Note 17 (30 de diciembre de 2026, paisaje al 60 %), con los personaj
 | Dibujar un cuadro | 27 ms | 16 ms |
 | Cuadros a tiempo | 37 % | 93 % |
 
+Desde entonces, los árboles y el suelo del otoño pasaron a ser imágenes: dibujar un cuadro toma 10,4 ms y Media va a 59 fps, sin cuadros tardíos al cambiar de paisaje (`tests/landscapes.html`).
+
 En el mismo celular, Baja va a 60 fps y Alta a 13. La primera vez el juego puede elegir Baja en celulares que soportan Media: se cambia en **Configuración**.
 
-La meta es Media a 60 fps: falta poco, y todavía no se midió con el celular caliente. Para repetir la medida, abre `tests/phone.html` en el celular; `tests/parts.html` muestra cuánto cuesta cada parte del juego.
+La meta es Media a 60 fps: está a un paso, y todavía no se midió con el celular caliente. Para repetir la medida, abre `tests/phone.html` en el celular; `tests/parts.html` muestra cuánto cuesta cada parte del juego.
 
 Si va lento y tu computadora tiene dos tarjetas gráficas, elige **Alto rendimiento** para tu navegador en Configuración de Windows → Sistema → Pantalla → Gráficos.
 
