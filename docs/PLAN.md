@@ -14,6 +14,10 @@ Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el mo
 | 4. Puntuaciones | Base de datos y tabla con los tres primeros lugares | Pendiente; falta elegir dónde guardar los datos |
 | 5. Paisajes | Preparar el juego para cambiar de apariencia según los metros | Pendiente; los paisajes se definen después |
 | 6. Motor | Estudiar si conviene un motor más potente | Estudiado: se sigue con three.js y cambia la forma de construir el paisaje |
+| 7. Online y pantalla dividida | Carreras contra otra persona, en la misma computadora o por internet | A futuro |
+| 8. Tiendas | Play Store y Steam | A futuro |
+
+La [investigación de rendimiento, online y tiendas](INVESTIGACION.md) explica las opciones, los costos y el orden propuesto para llegar hasta ahí. Ese orden todavía no está aprobado.
 
 Las puntuaciones van después de los huesos y los peligros porque estos cambian hasta dónde se puede llegar: las marcas anteriores dejarían de ser comparables.
 
@@ -77,7 +81,18 @@ Después de cambiarlos, `npm test` y `node tools/difficulty.mjs` muestran si el 
 ### 6. Motor
 
 - [x] Comparar el motor actual (three.js) y las alternativas.
-- [x] Recomendar un camino sencillo de mantener: seguir con three.js. Si el Redmi no alcanza la meta, la alternativa es PlayCanvas.
+- [x] Recomendar un camino sencillo de mantener: seguir con three.js. Si el Redmi no alcanza la meta, la alternativa es un motor nativo, Godot o Unity: PlayCanvas tendría el mismo límite del navegador.
+
+### 7. Online y pantalla dividida
+
+- [ ] Los dos jugadores reciben el mismo camino. Hoy se separa a partir de los 1000 m si uno pierde vida.
+- [ ] Pantalla dividida en la misma computadora.
+- [ ] Carrera por internet.
+
+### 8. Tiendas
+
+- [ ] Play Store.
+- [ ] Steam, con mando.
 
 ## Cómo se trabaja cada etapa
 
