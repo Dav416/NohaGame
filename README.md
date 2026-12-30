@@ -4,7 +4,7 @@ Juego 3D para el navegador. Un duende saca a pasear a Noha, una braco alemán co
 
 Es un prototipo: hoy tiene un paisaje (un parque en la montaña) y dos modos sin final, **Libre** y **Competitivo**, donde el reto es superar tu propio récord.
 
-Lo que viene está en el [plan por etapas](docs/PLAN.md).
+El estado de cada etapa, lo que viene y cómo retomar el desarrollo están en el [plan por etapas](docs/PLAN.md).
 
 ## Cómo jugar
 
@@ -38,6 +38,14 @@ Se eligen en el inicio o al terminar un paseo.
 | Libre | Sin final. Menos obstáculos y más tiempo para frenar a Noha; se complica poco a poco |
 | Competitivo | Sin final. La dificultad sube el doble de rápido y llega más lejos |
 
+En competitivo, desde los 1000 m y cuando te falta vida, Noha puede oler trozos de **hueso**. Tres trozos completan un hueso, que recupera medio corazón. El hueso de arriba a la derecha muestra cuántos llevas.
+
+- Aparece un trozo cada 200 m, más o menos, siempre a un lado del camino. Si se te escapa, espera al siguiente.
+- Los dos primeros están en un carril que se cierra enseguida: atrápalo y sal de ahí.
+- El último está detrás de seis obstáculos seguidos o de un súper obstáculo: una pila larga de troncos que hay que saltar en el momento justo.
+- Cada golpe te hace perder un trozo.
+- Al completar un hueso no hay trozos durante 800 m, y cada hueso alarga esa espera 200 m más. Mientras tanto, el hueso de arriba se ve apagado.
+
 Un estandarte rojo con la cara de Noha y tus metros cruza el camino donde quedó tu récord, y una bandera lo marca al final de la barra de arriba. Al superarlo hay fanfarria y confeti, y los metros quedan en dorado. Cada modo tiene el suyo y se guarda en ese navegador, aunque dejes la partida en pausa y te vayas.
 
 ## Configuración
@@ -47,8 +55,8 @@ Se abre con el botón **Configuración**, en el inicio, en la pausa o al termina
 | Sección | Qué ajusta |
 |---|---|
 | General | Calidad de la imagen y el interruptor **Sonido**, que silencia todo |
-| Noha | Ladridos, jadeo, pasos y jalones |
-| Ambiente | Música (con la fanfarria del récord), viento, pasos del enano y choques |
+| Noha | Ladridos (con el mordisco al hueso), jadeo, pasos y jalones |
+| Ambiente | Música (con la fanfarria del récord y las campanas del hueso), viento, pasos del enano y choques |
 
 - Cada sonido va de 0 a 150 %; 100 % es la mezcla original. Al mover un volumen escuchas una muestra.
 - El botón del altavoz silencia un sonido o una sección completa, y al reactivarlo vuelve a su volumen.
@@ -100,7 +108,7 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
 
 ```bash
-npm test                     # pruebas de las reglas, los récords, los gestos, la calidad, el sonido y los volúmenes
+npm test                     # pruebas de las reglas, los huesos, los récords, los gestos, la calidad, el sonido y los volúmenes
 node tools/difficulty.mjs    # metros que alcanzan los jugadores simulados en cada modo
 ```
 

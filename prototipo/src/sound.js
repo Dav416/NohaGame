@@ -99,7 +99,11 @@ export class Sound {
   toggle(on) { this.on = on; this.pause(); }
 
   /** How loud one of the sounds in mixer.js is, 1 being as it was mixed. */
-  volume(name, gain) { this.volumes[name] = gain; if (this.ctx) this.lanes[name].gain.setTargetAtTime(gain, this.ctx.currentTime, 0.02); }
+  volume(name, gain) {
+    this.volumes[name] = gain; if (!this.ctx) return;
+    // The browser may leave a lane asleep while nothing sounds in it, and start the fade only with the next sound. The value fixed at the end makes it wake up in its place.
+    const t = this.ctx.currentTime, param = this.lanes[name].gain; param.cancelScheduledValues(t); param.setTargetAtTime(gain, t, 0.02); param.setValueAtTime(gain, t + 0.15);
+  }
   /** While the settings are open the game makes no sound of its own: only samples are heard. */
   rehearse(on) { this.trying = on; if (on && this.ctx) for (const g of [this.wind.gain, this.panting.gain]) { g.cancelScheduledValues(0); g.setTargetAtTime(0, this.ctx.currentTime, 0.05); } }
   /** Lets the player hear what a volume is about. */
@@ -210,6 +214,17 @@ export class Sound {
     };
     [0, 4, 7].forEach((note, i) => horn(note, 0.12 * i, 0.15, 0.17));
     for (const [note, level] of [[12, 0.17], [7, 0.09], [4, 0.09], [0, 0.08]]) horn(note, 0.38, 1.3, level);
+  }
+
+  /** The bone: three crunches and two bright bells. Each piece before it: one crunch and one bell, higher with the second. The bells belong to the music. */
+  treat(piece = 0) {
+    if (!this.live) return;
+    const { ctx } = this; this.hush();
+    for (let i = 0; i < (piece ? 1 : 3); i++) this.puff({ lane: 'barks', level: 0.4 - 0.08 * i, tone: 1900 - 250 * i, q: 1.5, length: 0.05, wait: 0.11 * i });
+    (piece ? [[659, 784][piece - 1]] : [988, 1319]).forEach((hz, i) => {
+      const t = ctx.currentTime + 0.02 + 0.1 * i, g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.2, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7); g.connect(this.lanes.music);
+      for (const [ratio, much] of [[1, 1], [2, 0.3]]) { const o = ctx.createOscillator(), v = ctx.createGain(); o.frequency.value = hz * ratio; v.gain.value = much; o.connect(v).connect(g); o.start(t); o.stop(t + 0.72); }
+    });
   }
 
   whistle(pitch) { for (const { ratio, bands } of this.whistles) for (const f of bands) f.frequency.setTargetAtTime(pitch * ratio, this.ctx.currentTime, 0.25); }

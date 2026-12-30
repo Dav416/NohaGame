@@ -2,20 +2,40 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
-**Ahora:** la etapa 1 está terminada. **Sigue:** la etapa 2, los huesos.
+**Ahora:** las etapas 1 y 2 están terminadas y el desarrollo está en pausa antes de la 3. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
 
 ## Etapas
 
 | Etapa | Qué trae | Estado |
 |---|---|---|
 | 1. Paseo infinito | Modos libre y competitivo, récord con estandarte, celebración y salida desde la pausa | Terminada |
-| 2. Huesos | Un premio que recupera medio corazón | Pendiente |
+| 2. Huesos | Tres trozos completan un hueso, que recupera medio corazón | Terminada |
 | 3. Peligros nuevos | Árboles que se caen y conejos que se atraviesan | Pendiente |
 | 4. Puntuaciones | Base de datos y tabla con los tres primeros lugares | Pendiente; falta elegir dónde guardar los datos |
 | 5. Paisajes | Preparar el juego para cambiar de apariencia según los metros | Pendiente; los paisajes se definen después |
 | 6. Motor | Estudiar si conviene un motor más potente | Pendiente; es un estudio, no una migración |
 
 Las puntuaciones van después de los huesos y los peligros porque estos cambian hasta dónde se puede llegar: las marcas anteriores dejarían de ser comparables.
+
+## Para retomar
+
+1. **Medir en el celular.** Falta comprobar la fluidez en el Redmi Note 17 con el sonido, el confeti del récord y los huesos.
+2. **Empezar la etapa 3** en una rama nueva creada desde `main`.
+3. **Antes de la etapa 4**, elegir dónde guardar las puntuaciones. Es la única etapa que espera una decisión para empezar.
+
+Para ajustar los huesos, los valores están en `prototipo/src/rules.js`:
+
+| Valor | Qué cambia | Hoy |
+|---|---|---|
+| `ENDLESS.competitive.bones` | Metros antes del primer trozo | 1000 |
+| `TUNING.boneEvery` | Metros entre un trozo y el siguiente | 200 |
+| `TUNING.boneWait` | Metros sin trozos después del primer hueso | 800 |
+| `TUNING.boneLonger` | Metros que se suman a esa espera con cada hueso | 200 |
+| `TUNING.boneTrap` | Segundos hasta que se cierra el carril de los dos primeros trozos | 0,6 |
+| `TUNING.boneRow` | Obstáculos seguidos que protegen el último trozo | 6 |
+| `TUNING.pile` | Segundos que dura el cruce de la pila de troncos | 0,24 |
+
+Después de cambiarlos, `npm test` y `node tools/difficulty.mjs` muestran si el juego sigue siendo justo y hasta dónde llega cada tipo de jugador.
 
 ## Qué se espera de cada etapa
 
@@ -30,10 +50,13 @@ Las puntuaciones van después de los huesos y los peligros porque estos cambian 
 
 ### 2. Huesos
 
-- [ ] Solo en competitivo.
-- [ ] Recuperan medio corazón.
-- [ ] Aparecen como premio al superar un súper obstáculo o varios seguidos, y luego hay que atraparlos.
-- [ ] Llegan después de bastantes metros y de forma esporádica.
+- [x] Solo en competitivo.
+- [x] Tres trozos completan un hueso, que recupera medio corazón. Un indicador arriba a la derecha se llena con ellos.
+- [x] Aparecen desde los 1000 m, solo cuando falta vida, cada 200 m más o menos.
+- [x] Los dos primeros tientan a un carril que se cierra; el último está detrás de un súper obstáculo o de varios seguidos.
+- [x] Cada golpe hace perder un trozo.
+- [x] Después de cada hueso hay una espera, cada vez más larga.
+- [x] Probados y aprobados jugando.
 
 ### 3. Peligros nuevos
 
@@ -62,6 +85,7 @@ Las puntuaciones van después de los huesos y los peligros porque estos cambian 
 2. Se juega y se ajusta hasta aprobarla.
 3. Se une a `main` con un commit de merge, para que el historial muestre qué trajo cada etapa.
 
-| Etapa | Rama |
-|---|---|
-| 1 | `feat/endless` |
+| Etapa | Rama | En `main` |
+|---|---|---|
+| 1 | `feat/endless` | Sí |
+| 2 | `feat/bones` | Sí |
