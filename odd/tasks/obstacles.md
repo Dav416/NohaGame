@@ -14,7 +14,7 @@ Branch `feat/obstacles`. One pull or merge at the end, after the user approves. 
 
 - [x] T1 (S1-S5) Blender 4.5.9, the tool that builds them, log and bench; before and after pictures for approval. Inline.
 - [x] T2 (S1-S5) Bin, rock, tree, branch and pile. After the approval of T1. Inline.
-- [ ] T3 (S1, S2) Measure on the Redmi, documents, merge. Inline.
+- [x] T3 (S1, S2) Measure on the Redmi, documents, merge. Inline.
 
 ## Log
 
@@ -41,3 +41,4 @@ Branch `feat/obstacles`. One pull or merge at the end, after the user approves. 
 - L21, user: "Cuando se acabe la partida volvamos a poner a noha que mire hacia atrás jadeando antes de que salga el aviso del final del récord y los metros recorridos". It was the end of a level won, removed in 06fa653. Back for every fall (src/ending.js). They stop where there is room, and the record is saved at the fall, not with the panel.
 - L22, user: "También haz que noha arrastre la enano unos pocos metros antes de esa animación". 6 m at 6 m/s (3 to 14 to find room), leash tight and the gnome bouncing.
 - L23, user: "También mejores el agacharse del enano para que se note un poco más". Height while ducking 0.90 m, before 1.17 (running 1.40): squatting, hat folded back, some dust. Rules and hit sizes unchanged.
+- L24, user: "Me gusta, quedó muy bien, aquí están las imágenes de la prueba". Redmi, parts.html, Medium: 57 fps, 96 % of frames on time, longest 34 ms; one frame 15.3 ms (margin 0.5); obstacles 1.7 ms ± 0.2 (before 1.8), trees 1.4, path 2.2. Merged into local main; the push is of the user.
