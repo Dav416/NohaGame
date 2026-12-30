@@ -96,9 +96,11 @@ En el Redmi Note 17 (30 de diciembre de 2026, paisaje al 60 %), con los personaj
 
 | Media en el Redmi | Antes | Ahora |
 |---|---|---|
-| Fluidez | 35 fps | 55 fps |
-| Dibujar un cuadro | 27 ms | 16,2 ms |
-| Cuadros a tiempo | 39 % | 92 % |
+| Fluidez | 36 fps | 56 fps |
+| Dibujar un cuadro | 27 ms | 16 ms |
+| Cuadros a tiempo | 37 % | 93 % |
+
+En el mismo celular, Baja va a 60 fps y Alta a 13. La primera vez el juego puede elegir Baja en celulares que soportan Media: se cambia en **Configuración**.
 
 La meta es Media a 60 fps: falta poco, y todavía no se midió con el celular caliente. Para repetir la medida, abre `tests/phone.html` en el celular; `tests/parts.html` muestra cuánto cuesta cada parte del juego.
 

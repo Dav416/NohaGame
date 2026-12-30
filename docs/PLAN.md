@@ -2,7 +2,7 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
-**Ahora:** etapa 3. La base visual ya se renovó (rama `perf/visual-base`) y Media llega a 55 fps en el Redmi; falta el último tramo hasta 60 y aprobar cómo se ve. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
+**Ahora:** etapa 3. La base visual ya se renovó y su aspecto está aprobado. Media llega a 56 fps en el Redmi; falta el último tramo hasta 60. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
 
 ## Etapas
 
@@ -12,7 +12,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 
 | Etapa | Qué trae | Estado |
 |---|---|---|
-| 3. Rendimiento en el celular | Media a 60 fps en el Redmi, y la decisión del motor | 55 de 60 fps en Media |
+| 3. Rendimiento en el celular | Media a 60 fps en el Redmi, y la decisión del motor | 56 de 60 fps en Media |
 | 4. Calidad: el primer paisaje realista | Un paisaje con la calidad final y el paso desde el parque | Pendiente |
 
 ### Lo sencillo: mucho resultado con poco trabajo
@@ -45,16 +45,15 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Volver a medir en el celular** con `tests/parts.html`. El camino tiene una luz nueva (`quickPath`, en `src/quick.js`) y la lista muestra qué ahorraría quitarle el relieve, las sombras en movimiento o parte del filtro de su textura. El ahorro de 2,2 ms «sin relieve» que figuraba aquí no era válido: en esa prueba el camino no se dibujaba. La meta es Media a 60 fps, y después 10 minutos seguidos.
-3. **Comprobar en el celular la elección automática de calidad**: en Configuración, restablecer los valores y ver qué nivel elige. Ya no cuenta lo que tarda en responder la gráfica (`drawingTime`, en `src/quality.js`).
-4. **Dibujar el pasto lejano como imagen**, si todavía hace falta: cuesta 1,2 ms en el Redmi.
-5. **Aprobar cómo se ve** Media en el celular y unir la rama a `main`, que publica el juego.
-6. **Confirmar las propuestas** marcadas en este plan.
-7. **Antes de la etapa 12**, elegir dónde guardar las puntuaciones.
+2. **Corregir la elección automática de calidad en el celular.** El Redmi recibe Baja aunque Media le va a 56 fps: mide de 16,9 a 19 ms y el límite es 16,7. Propuesta: subir `ENOUGH`, en `src/main.js`, a 20.
+3. **Ganar margen en Media.** Las sombras en movimiento sobre el camino cuestan 0,8 ms y la luz de Noha y el enano, 0,7. Quedan además unos 5,5 ms fijos sin explicar. La meta es 60 fps, y después 10 minutos seguidos.
+4. **Encontrar el tirón a 34 fps** que apareció jugando y no en `tests/pulls.html`, donde el juego corre solo, sin toques, choques ni sonido.
+5. **Confirmar las propuestas** marcadas en este plan.
+6. **Antes de la etapa 12**, elegir dónde guardar las puntuaciones.
 
 ### Continuar en otra computadora
 
-1. Descargar la rama: `git clone -b perf/visual-base https://github.com/Dav416/NohaGame.git`
+1. Descargar la rama: `git clone https://github.com/Dav416/NohaGame.git`
 2. Abrir el juego: `cd NohaGame/prototipo`, `node tools/serve.mjs` y visitar http://localhost:8123.
 3. Comprobar que todo funciona: `npm test`. No hace falta instalar nada.
 4. Solo para volver a generar modelos o imágenes: `npm install` y Blender 4.5.
@@ -103,10 +102,10 @@ Lo marcado como **propuesta** todavía no está aprobado.
 ### 3. Rendimiento en el celular
 
 - [x] Medir en el Redmi Note 17 qué cuesta cada parte, con `tests/parts.html`.
-- [x] Personajes y obstáculos sin reflejos en Media y Baja: de 35 a 55 fps.
+- [x] Personajes y obstáculos sin reflejos en Media y Baja: de 36 a 56 fps en Media.
 - [ ] Media a 60 fps en el Redmi, y después 10 minutos seguidos.
 - [ ] Que la elección automática de calidad acierte en celulares.
-- [ ] Aprobar la base visual y unirla a `main`.
+- [x] Aprobar la base visual y unirla a `main`.
 - [ ] Aplicar lo que falta: hojas ajustadas a su silueta, camino más barato y filtrado de texturas. La lista está en [OPTIMIZACION.md](OPTIMIZACION.md#qué-falta-optimizar).
 - [ ] Con esos números, confirmar three.js o probar un motor nativo, **antes** de crear más contenido. Las condiciones están en [OPTIMIZACION.md](OPTIMIZACION.md#motor).
 
