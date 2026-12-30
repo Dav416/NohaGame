@@ -38,7 +38,13 @@ Se eligen en el inicio o al terminar un paseo.
 | Libre | Sin final. Menos obstáculos y más tiempo para frenar a Noha; se complica poco a poco |
 | Competitivo | Sin final. La dificultad sube el doble de rápido y llega más lejos |
 
-En competitivo, después de 700 m y cuando te falta vida, Noha puede oler un **hueso**, que recupera medio corazón. Está al final de seis obstáculos seguidos o de un súper obstáculo: una pila larga de troncos que hay que saltar en el momento justo. Si chocas, lo pierdes; si pasas, muévete a su lado del camino para atraparlo. Cada hueso hace que el siguiente tarde más.
+En competitivo, desde los 1000 m y cuando te falta vida, Noha puede oler trozos de **hueso**. Tres trozos completan un hueso, que recupera medio corazón. El hueso de arriba a la derecha muestra cuántos llevas.
+
+- Aparece un trozo cada 200 m, más o menos, siempre a un lado del camino. Si se te escapa, espera al siguiente.
+- Los dos primeros están en un carril que se cierra enseguida: atrápalo y sal de ahí.
+- El último está detrás de seis obstáculos seguidos o de un súper obstáculo: una pila larga de troncos que hay que saltar en el momento justo.
+- Cada golpe te hace perder un trozo.
+- Al completar un hueso no hay trozos durante 800 m, y cada hueso alarga esa espera 200 m más. Mientras tanto, el hueso de arriba se ve apagado.
 
 Un estandarte rojo con la cara de Noha y tus metros cruza el camino donde quedó tu récord, y una bandera lo marca al final de la barra de arriba. Al superarlo hay fanfarria y confeti, y los metros quedan en dorado. Cada modo tiene el suyo y se guarda en ese navegador, aunque dejes la partida en pausa y te vayas.
 

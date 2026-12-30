@@ -210,12 +210,14 @@ export class World {
     return g;
   }
 
-  /** The prize: a big bone that swings in the air, with a golden glow behind. */
+  /** The prize: a big piece of bone that swings in the air, with a golden glow behind. */
   bone() {
-    const k = (this.prize ??= { stick: new THREE.CylinderGeometry(0.085, 0.085, 0.7, 14).rotateZ(Math.PI / 2), end: new THREE.SphereGeometry(0.13, 16, 12), ivory: new THREE.MeshStandardMaterial({ color: new THREE.Color(0.52, 0.41, 0.26), roughness: 0.6, emissive: new THREE.Color(0.10, 0.07, 0.03) }), glow: new THREE.SpriteMaterial({ map: this.soft([[0, 0.8], [0.35, 0.35], [1, 0]]), color: new THREE.Color(1, 0.42, 0.03), depthWrite: false, opacity: 0.95 }) });
+    const k = (this.prize ??= { stick: new THREE.CylinderGeometry(0.1, 0.1, 0.42, 14).rotateZ(Math.PI / 2), end: new THREE.SphereGeometry(0.155, 16, 12), chip: new THREE.ConeGeometry(0.075, 0.13, 7).rotateZ(-Math.PI / 2), ivory: new THREE.MeshStandardMaterial({ color: new THREE.Color(0.52, 0.41, 0.26), roughness: 0.6, emissive: new THREE.Color(0.10, 0.07, 0.03) }), glow: new THREE.SpriteMaterial({ map: this.soft([[0, 0.8], [0.35, 0.35], [1, 0]]), color: new THREE.Color(1, 0.42, 0.03), depthWrite: false, opacity: 0.95 }) });
     const g = new THREE.Group(), turn = new THREE.Group(), halo = new THREE.Sprite(k.glow); turn.add(this.mesh(k.stick, k.ivory)); turn.rotation.z = 0.35;
-    for (const x of [-1, 1]) for (const y of [-1, 1]) { const o = this.mesh(k.end, k.ivory); o.position.set(x * 0.37, y * 0.1, 0); turn.add(o); }
-    halo.scale.setScalar(2.8); halo.position.z = -0.55; g.add(halo, turn); g.position.y = 1.2; g.scale.setScalar(1.35); return g;
+    for (const y of [-1, 1]) { // the round end, and the splinters where it broke
+      const o = this.mesh(k.end, k.ivory), chip = this.mesh(k.chip, k.ivory); o.position.set(-0.24, y * 0.12, 0); chip.position.set(0.25, y * 0.045, 0); turn.add(o, chip);
+    }
+    halo.scale.setScalar(2.4); halo.position.z = -0.55; g.add(halo, turn); g.position.y = 1.2; g.scale.setScalar(1.35); return g;
   }
 
   /** The flag of the record: a red and gold banner hung over the path, with Noha's coin in the middle. */

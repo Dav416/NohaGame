@@ -17,6 +17,7 @@ const w = f.contentWindow, d = f.contentDocument, n = w.noha, $ = (id) => d.getE
 const key = (code) => w.dispatchEvent(new w.KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
 const swipe = (dx, dy) => { const o = (type, x, y) => $('view').dispatchEvent(new w.PointerEvent(type, { clientX: x, clientY: y, pointerId: 7, bubbles: true })); o('pointerdown', 300, 300); o('pointermove', 300 + dx, 300 + dy); o('pointerup', 300 + dx, 300 + dy); };
 const forward = (s) => { for (let t = 0; t < s; t += 1 / 60) n.tick(1 / 60); };
+const seen = (id) => $(id).getClientRects().length > 0;
 const clear = () => { n.game.rows.length = 0; n.game.nextRowAt = Infinity; n.game.yank = null; };
 
 $('go').click();
@@ -45,10 +46,19 @@ for (const kind of ['feint', 'double', 'surge']) {
   check('pull ' + kind, said.has(want) && $('tug').className === '' && arrow === (kind !== 'surge'), [...said].join(' '));
 }
 
-// The bone gives half a heart back, and only once
-clear(); n.game.lane = 1; n.game.x = 0; n.game.hp = 3; n.game.rows.push({ id: 9150, z: n.game.dist + 6, from: n.game.dist + 5, type: 'bone', look: 'bone', lanes: [1], passed: false, hit: false });
-const news = new Set(); let drawn = false; for (let i = 0; i < 60; i++) { n.tick(1 / 60); news.add($('call').textContent); drawn ||= n.world.rows.has(9150); }
-check('bone', n.game.hp === 4 && drawn && !n.world.rows.has(9150) && news.has('¡Medio corazón!') && $('hearts').getAttribute('aria-label') === 'Vidas: 2 de 3', [...news].join(' '));
+// Three pieces fill the bone, a hit drops one, and the last gives half a heart back
+clear(); Object.assign(n.game, { lane: 1, x: 0, hp: 3, dist: 1200, safe: 0 }); let id = 9150; const filled = () => $('bone').querySelectorAll('.piece.on').length;
+const meet = (row) => { const news = new Set(); let drawn = false; id++; n.game.rows.push({ id, z: n.game.dist + 6, from: n.game.dist + 5, lanes: [1], passed: false, hit: false, ...row }); for (let i = 0; i < 90; i++) { n.tick(1 / 60); news.add($('call').textContent); drawn ||= n.world.rows.has(id); } return { news, drawn, gone: !n.world.rows.has(id) }; };
+const piece = { type: 'bone', look: 'bone' }; n.tick(1 / 60);
+check('the empty bone shows', seen('bone') && filled() === 0 && $('bone').getAttribute('aria-label') === 'Hueso: 0 de 3 trozos');
+const one = meet(piece); check('a piece fills a third', one.drawn && one.gone && filled() === 1 && n.game.hp === 3, $('bone').getAttribute('aria-label'));
+meet(piece); check('two pieces fill two', filled() === 2 && n.game.hp === 3);
+const ouch = meet({ type: 'solid', look: 'rock', lanes: [0, 1, 2] }); check('a hit drops one', filled() === 1 && n.game.hp === 2 && ouch.news.has('¡Perdiste un trozo!'), [...ouch.news].join(' '));
+meet(piece); const whole = meet(piece);
+check('the third gives half a heart', n.game.hp === 3 && whole.news.has('¡Medio corazón!') && $('hearts').getAttribute('aria-label') === 'Vidas: 1.5 de 3', [...whole.news].join(' '));
+check('and the bone rests, empty', $('bone').getAttribute('class') === 'rest' && filled() === 0, $('bone').getAttribute('aria-label'));
+n.game.hp = 6; n.tick(1 / 60); check('with every heart there is no bone', !seen('bone'));
+n.game.bones = 0;
 
 // Shifting up is announced and the view opens
 await until(() => n.game.phase === 'chase');

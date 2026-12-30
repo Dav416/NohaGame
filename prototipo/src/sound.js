@@ -216,12 +216,12 @@ export class Sound {
     for (const [note, level] of [[12, 0.17], [7, 0.09], [4, 0.09], [0, 0.08]]) horn(note, 0.38, 1.3, level);
   }
 
-  /** The bone: three crunches and two bright bells. The bells belong to the music. */
-  treat() {
+  /** The bone: three crunches and two bright bells. Each piece before it: one crunch and one bell, higher with the second. The bells belong to the music. */
+  treat(piece = 0) {
     if (!this.live) return;
     const { ctx } = this; this.hush();
-    for (let i = 0; i < 3; i++) this.puff({ lane: 'barks', level: 0.4 - 0.08 * i, tone: 1900 - 250 * i, q: 1.5, length: 0.05, wait: 0.11 * i });
-    [988, 1319].forEach((hz, i) => {
+    for (let i = 0; i < (piece ? 1 : 3); i++) this.puff({ lane: 'barks', level: 0.4 - 0.08 * i, tone: 1900 - 250 * i, q: 1.5, length: 0.05, wait: 0.11 * i });
+    (piece ? [[659, 784][piece - 1]] : [988, 1319]).forEach((hz, i) => {
       const t = ctx.currentTime + 0.02 + 0.1 * i, g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.2, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7); g.connect(this.lanes.music);
       for (const [ratio, much] of [[1, 1], [2, 0.3]]) { const o = ctx.createOscillator(), v = ctx.createGain(); o.frequency.value = hz * ratio; v.gain.value = much; o.connect(v).connect(g); o.start(t); o.stop(t + 0.72); }
     });

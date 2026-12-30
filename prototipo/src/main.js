@@ -10,7 +10,7 @@ import { Records } from './records.js';
 import { Sound } from './sound.js';
 import { createVolumes } from './settings.js';
 import { PRESETS, Quality, choose, recommend } from './quality.js';
-import { createGame, step, autopilot, openLane, gateAhead, LANES, TUNING } from './rules.js';
+import { createGame, step, autopilot, openLane, gateAhead, boneState, LANES, TUNING } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -131,6 +131,17 @@ function hearts() {
   $('hearts').innerHTML = [0, 1, 2].map((i) => one(Math.max(0, Math.min(1, (game.hp - i * 2) / 2)), i)).join('');
   $('hearts').setAttribute('aria-label', `Vidas: ${game.hp / 2} de 3`);
 }
+let marked = ''; // what the bone shows now
+/** The bone fills up with its pieces. It is only there while a heart is missing, and it fades while no piece can come. */
+function bone() {
+  const state = boneState(game), now = `${state} ${game.pieces}`; if (now === marked) return; marked = now;
+  const b = $('bone'); b.toggleAttribute('hidden', !state); b.setAttribute('class', state ?? '');
+  b.querySelectorAll('.piece').forEach((p, i) => p.classList.toggle('on', i < game.pieces));
+  b.setAttribute('aria-label', state === 'rest' ? 'Hueso: en espera' : `Hueso: ${game.pieces} de ${TUNING.bonePieces} trozos`);
+}
+const swell = (id) => $(id).animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 600);
+/** Bits that fly off what she has just caught. */
+const crumbs = (n) => { for (let i = 0; i < n; i++) world.puff(game.x + (Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 0.6, -game.dist - 0.4, 0.3, 1.8); };
 function call(text) { if (clock < party) return; const c = $('call'); c.textContent = text; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); }
 function panel(title, text, button) { $('panel').hidden = !title; $('modes').hidden = mode === 'pause'; $('leave').hidden = mode !== 'pause'; $('panel').className = ''; if (!title) return; $('panel').querySelector('h1').textContent = title; $('text').textContent = text; $('go').textContent = button; $('go').hidden = false; $('go').focus({ preventScroll: true }); }
 
@@ -173,9 +184,10 @@ function react(events) {
     if (e === 'spotted') call('¡Una ardilla!');
     else if (e === 'chase') { shake = 0.5; for (let i = 0; i < 10; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.6, 0.4, 1.6); }
     else if (e === 'hit') { sound.crash(); hearts(); gnome.hit(); shake = 1; world.burst(game.x, 0.4, -game.dist - 0.3); $('hurt').animate([{ opacity: 0.9 }, { opacity: 0 }], 500); navigator.vibrate?.(60); }
-    else if (e === 'smell') call('¡Huele un hueso!');
-    else if (e === 'bone') { hearts(); sound.treat(); call('¡Medio corazón!'); $('hearts').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 600); navigator.vibrate?.(40); for (let i = 0; i < 12; i++) world.puff(game.x + (Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 0.6, -game.dist - 0.4, 0.3, 1.8); }
-    else if (e === 'boneLost') call('¡Adiós, hueso!');
+    else if (e === 'smell') { if (game.pieces !== 1) call(game.pieces ? '¡Último trozo!' : '¡Huele un hueso!'); }
+    else if (e === 'piece') { sound.treat(game.pieces); bone(); swell('bone'); navigator.vibrate?.(25); crumbs(6); }
+    else if (e === 'bone') { hearts(); sound.treat(); call('¡Medio corazón!'); swell('hearts'); navigator.vibrate?.(40); crumbs(12); }
+    else if (e === 'boneLost') { call('¡Perdiste un trozo!'); $('bone').querySelectorAll('.piece')[game.pieces].animate([{ opacity: 1, transform: 'none' }, { opacity: 1, transform: 'translate(-3px,-7px) rotate(-6deg)', offset: 0.25 }, { opacity: 0, transform: 'translate(-9px,46px) rotate(-40deg)' }], { duration: 750, easing: 'ease-in' }); }
     else if (e === 'land') { for (let i = 0; i < 6; i++) world.puff(game.x, 0.05, -game.dist, 0.3, 1.1); }
     else if ((e === 'pull' || e === 'feint') && game.yank) { sound.pull(game.yank.dir); if (e === 'feint') { shake = 0.3; call('¡Te engañó!'); } const d = game.yank.dir; $('tug').className = d > 0 ? 'on' : 'on left'; $('tug').style.setProperty('--d', `${d * 16}px`); }
     else if (e === 'feint') $('tug').className = '';
@@ -231,6 +243,7 @@ function tick(dt) {
     const k = record ? Math.min(1, game.dist / record) : 0;
     // Moving layers is free; repainting them is not
     $('fill').style.transform = `scaleX(${k})`; $('face').style.transform = `translateX(${k * barWidth}px)`;
+    bone();
     const m = Math.floor(game.dist); if (m !== shown) $('metres').textContent = `${shown = m} m`;
   }
   if (mode === 'play' && over && endT > 1.7) {

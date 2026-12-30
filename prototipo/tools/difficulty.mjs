@@ -43,5 +43,6 @@ function play(mode, who, id) {
 for (const mode of Object.keys(ENDLESS)) for (const [name, who] of Object.entries(PLAYERS)) {
   const games = Array.from({ length: GAMES }, (_, i) => play(mode, who, i + 1)), at = (list, k) => Math.round(list.sort((a, b) => a - b)[Math.floor(k * (GAMES - 1))]);
   const far = games.map((g) => g.dist), long = games.map((g) => g.t);
-  console.log(`${mode.padEnd(11)} ${name.padEnd(8)} metres ${at(far, 0.1)} / ${at(far, 0.5)} / ${at(far, 0.9)}  seconds ${at(long, 0.5)}  bones ${(games.reduce((n, g) => n + (g.bone || 0), 0) / GAMES).toFixed(1)} lost ${(games.reduce((n, g) => n + (g.boneLost || 0), 0) / GAMES).toFixed(1)}`);
+  const mean = (event) => (games.reduce((n, g) => n + (g[event] || 0), 0) / GAMES).toFixed(1);
+  console.log(`${mode.padEnd(11)} ${name.padEnd(8)} metres ${at(far, 0.1)} / ${at(far, 0.5)} / ${at(far, 0.9)}  seconds ${at(long, 0.5)}  bones ${mean('bone')}  pieces lost ${mean('boneLost')}`);
 }
