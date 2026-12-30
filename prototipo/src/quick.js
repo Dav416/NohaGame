@@ -114,7 +114,7 @@ export function quickPath({ map, normalMap, park }) {
  */
 export function quickProp({ map, park, gain = 1 }) {
   return new THREE.ShaderMaterial({
-    fog: true, toneMapped: false, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: map }, park },
+    side: THREE.DoubleSide, fog: true, toneMapped: false, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: map }, park },
     vertexShader: `varying vec2 vMapUv;varying float vLit;uniform sampler2D park;
       #include <common>
       #include <fog_pars_vertex>

@@ -130,7 +130,7 @@ function skin(g, bones, weights) {
 /** Triangle budget per part. The run is seen from behind and a few metres away. */
 const BUDGET = {
   dogBody: 13000, dogStrap: 3200, dogVest: 3600, dogHead: 7500, dogJaw: 1400, dogMouth: 400, dogNose: 1100,
-  gnCoat: 5500, gnLeather: 2800, gnPants: 2000, gnBoots: 2200, gnSkin: 4800, gnHat: 3200, squirrel: 1800, rock: 1400, valley: 9000,
+  gnCoat: 5500, gnLeather: 2800, gnPants: 2000, gnBoots: 2200, gnSkin: 4800, gnHat: 3200, squirrel: 1800, valley: 9000,
 };
 /** Drops triangles where the shape barely changes, then drops the vertices nobody uses. */
 function simplify(g, triangles) {
@@ -311,19 +311,8 @@ function bakeModels() {
   const sq = nets((x, y, z) => { const X = Math.abs(x); let d = rc(x, y, z, [0, 0.075, 0.06], [0, 0.10, -0.06], 0.052, 0.042); d = smin(d, el(x, y, z, [0, 0.135, -0.115], [0.030, 0.031, 0.042]), 0.03); d = smin(d, rc(X, y, z, [0.018, 0.155, -0.10], [0.022, 0.185, -0.095], 0.010, 0.004), 0.008); d = smin(d, rc(X, y, z, [0.035, 0.06, 0.06], [0.04, 0.015, 0.03], 0.028, 0.012), 0.02); d = smin(d, rc(X, y, z, [0.028, 0.08, -0.07], [0.03, 0.015, -0.10], 0.014, 0.009), 0.015); d = smin(d, rc(x, y, z, [0, 0.08, 0.10], [0, 0.13, 0.17], 0.018, 0.038), 0.02); d = smin(d, rc(x, y, z, [0, 0.13, 0.17], [0, 0.20, 0.24], 0.038, 0.042), 0.02); return smin(d, rc(x, y, z, [0, 0.20, 0.24], [0, 0.22, 0.32], 0.042, 0.012), 0.02) + 0.004 * (vn(x * 90 + 9, y * 90, z * 40 + 9) - 0.5); }, [-0.09, -0.01, -0.18], [0.09, 0.27, 0.35], 0.0085);
   parts.squirrel = paint(sq, (x, y, z) => (z < -0.12 && Math.abs(x) > 0.02 && y > 0.135 && y < 0.15 ? [0.01, 0.01, 0.01] : mix3(cream, fur, ss(0.04, 0.075, y + Math.max(0, z) * 0.3)).map((c) => c * (0.7 + 0.5 * vn(x * 60 + 9, y * 60, z * 30 + 9)))));
 
-  // ======== OBSTACLES
-  const bark = (o, a) => 1 + 0.13 * (vn(o.x * 3 + 20, Math.cos(a) * 2 + 9, Math.sin(a) * 2 + 9) - 0.5) + 0.06 * Math.sin(a * 7 + o.x * 2);
-  parts.log = merge([loft([[-2.75, 0.24, 0.03, 0.26], [-1.2, 0.25, -0.02, 0.25], [0.6, 0.25, 0.02, 0.235], [2.7, 0.25, 0, 0.215]], 22, 10, bark), loft([[-1.0, 0.36, 0, 0.06], [-1.12, 0.62, 0.06, 0.045], [-1.05, 0.78, 0.02, 0.016]], 8, 5, bark), loft([[1.3, 0.34, 0.05, 0.05], [1.42, 0.52, 0.16, 0.035], [1.40, 0.62, 0.2, 0.012]], 8, 5, bark)]);
+  // Obstacles are made in Blender: tools/obstacles.py
   const vb = (o, a) => 1 + 0.16 * (vn(Math.cos(a) * 2 + o.x * 2 + 30, o.y * 1.5, Math.sin(a) * 2 + 9) - 0.5) + 0.09 * Math.sin(a * 5 + o.y * 1.2);
-  parts.branch = merge([loft([[-3.35, -0.3, 0, 0.55], [-3.32, 0.35, 0, 0.32], [-3.3, 1.3, 0, 0.26], [-3.4, 3.2, 0, 0.21], [-3.3, 5, 0, 0.10]], 20, 10, vb), loft([[-3.3, 1.25, 0, 0.17], [-2.2, 1.42, 0.03, 0.135], [-0.6, 1.36, -0.02, 0.115], [1.2, 1.40, 0.02, 0.09], [2.9, 1.52, 0, 0.03]], 14, 9, bark), loft([[0.5, 1.4, 0, 0.05], [0.9, 1.75, 0.1, 0.035], [1.5, 2.0, 0.12, 0.01]], 7, 5, bark), loft([[-1.4, 1.42, 0, 0.055], [-1.0, 1.85, -0.1, 0.035], [-0.7, 2.2, -0.1, 0.01]], 7, 5, bark)]);
-  parts.sapling = loft([[0, -0.2, 0, 0.34], [0.01, 0.2, 0, 0.21], [0.03, 1.1, 0, 0.165], [-0.02, 2.4, 0.03, 0.13], [0.04, 3.6, 0, 0.05]], 18, 10, vb);
-  const boxy = (w, h, d, x, y, z) => { const g = fromGeo(new THREE.BoxGeometry(w, h, d, 10, 4, 6).toNonIndexed ? new THREE.BoxGeometry(w, h, d, 10, 4, 6) : 0); for (let i = 0; i < g.position.length; i += 3) { const n = 0.02 * (vn(g.position[i] * 7 + 9, g.position[i + 1] * 7 + 9, g.position[i + 2] * 7 + 9) - 0.5); for (let k = 0; k < 3; k++) g.position[i + k] = g.position[i + k] * (1 + n) + [x, y, z][k]; } return g; };
-  parts.bench = merge([boxy(1.45, 0.11, 0.46, 0, 0.44, 0), boxy(0.19, 0.42, 0.38, -0.46, 0.2, 0), boxy(0.19, 0.42, 0.38, 0.46, 0.2, 0)]);
-  parts.rock = nets((x, y, z) => { let d = el(x, y, z, [0, 0.45, 0], [0.62, 0.80, 0.42]); d = smin(d, el(x, y, z, [0.3, 0.2, 0.05], [0.42, 0.5, 0.42]), 0.1); return smax(d + 0.22 * (fb(x * 1.7 + 20, y * 1.7 + 20, z * 1.7 + 20, 4) - 0.45) + 0.05 * Math.abs(vn(x * 6 + 9, y * 6 + 9, z * 6 + 9) - 0.5), -0.1 - y, 0.02); }, [-0.95, -0.12, -0.65], [0.95, 1.45, 0.65], 0.045);
-  const tube = (r0, r1, y0, y1) => { const g = fromGeo(new THREE.CylinderGeometry(r1, r0, y1 - y0, 28, 1, true)); for (let i = 1; i < g.position.length; i += 3) g.position[i] += (y0 + y1) / 2; return g; };
-  const torus = (r, t, y) => { const g = new THREE.TorusGeometry(r, t, 8, 28); g.rotateX(Math.PI / 2); g.translate(0, y, 0); return fromGeo(g); };
-  const post = (x) => { const g = new THREE.CylinderGeometry(0.035, 0.035, 1.25, 10); g.translate(x, 0.62, 0); return fromGeo(g); };
-  parts.bin = merge([tube(0.27, 0.33, 0.35, 1.15), torus(0.33, 0.028, 1.15), torus(0.27, 0.02, 0.36), post(-0.38), post(0.38)]);
 
   // ======== TREES: trunk plus leaf cards with rounded normals
   function cards(list, n, size, spread, tone) {
@@ -341,8 +330,6 @@ function bakeModels() {
     for (let b = 0; b < 12; b++) { const a = b * 2.4, t = 0.36 + 0.48 * (b / 12), L = sp * (1.1 - t * 0.55) * RR(0.8, 1.1), X = lean * t * 1.4, Y = h * t, ex = X + Math.cos(a) * L, ez = Math.sin(a) * L, ey = Y + h * RR(0.08, 0.2); tr.push(loft([[X, Y, 0, r * 0.42], [X + Math.cos(a) * L * 0.5, Y + h * 0.035, Math.sin(a) * L * 0.5, r * 0.24], [ex, ey, ez, r * 0.05]], 6, 4, vb)); for (const q of [0.68, 1.0]) cl.push([X + (ex - X) * q, Y + (ey - Y) * q + 0.15, ez * q, sp * RR(0.32, 0.46)]); }
     parts[`trunk${k}`] = merge(tr); parts[`leaves${k}`] = cards(cl, 26, 0.72, 0.75, tone);
   });
-  parts.saplingLeaves = cards([[0, 3.2, 0, 0.75], [0.5, 2.9, 0.2, 0.5], [-0.5, 2.95, -0.1, 0.5], [0, 3.8, 0, 0.5]], 34, 0.5, 0.8, 0.12);
-  parts.branchLeaves = cards([[-0.4, 1.75, 0, 0.32], [0.9, 1.72, 0.05, 0.34], [1.9, 1.62, 0, 0.36], [2.7, 1.6, 0, 0.34], [-1.5, 1.8, 0, 0.3], [-3.3, 5, 0, 1.3], [-2.6, 4.5, 0.4, 0.9], [-4.1, 4.5, -0.3, 0.9]], 34, 0.42, 0.6, 0.1);
 
   // ======== GRASS PATCH, 4 x 4 m
   { const g = { position: [], normal: [], color: [], index: [] };
@@ -386,7 +373,6 @@ async function bakeTextures() {
   }, { rough: true }));
   jobs.push(surface('ground', 1024, 4, (u, v) => { const n = pf(u, v, 5, 4, 5), m = pf(u, v, 60, 4, 6), s = pf(u, v, 160, 2, 7, 40); return { c: mix3([0.05, 0.085, 0.018], [0.14, 0.115, 0.05], ss(0.45, 0.65, n)).map((q) => q * (0.45 + 1.1 * m) * (0.7 + 0.6 * s)), h: m * 0.03 }; }));
   jobs.push(surface('bark', 1024, 1.4, (u, v) => { const n = pf(u, v, 8, 4, 8, 3), r = Math.abs(pf(u, v, 16, 2, 9, 4) - 0.5) * 3.2, m = pf(u, v, 90, 3, 10, 50), ms = ss(0.48, 0.64, pf(u, v, 4, 4, 11)), k = clamp(r); let c = mix3([0.05, 0.033, 0.022], [0.25, 0.18, 0.125], k * 0.75 + m * 0.3); c = mix3(c, [0.075, 0.10, 0.028].map((q) => q * (0.5 + m)), ms * 0.65); return { c: c.map((q) => q * (0.5 + n)), h: k * 0.035 + m * 0.008 }; }));
-  jobs.push(surface('stone', 1024, 1.6, (u, v) => { const n = pf(u, v, 6, 5, 12), m = pf(u, v, 60, 4, 13), ms = ss(0.52, 0.66, pf(u, v, 4, 4, 14)); return { c: mix3([0.27, 0.25, 0.22].map((q) => q * (0.35 + 0.9 * n + 0.4 * m)), [0.06, 0.09, 0.02], ms * 0.6), h: n * 0.03 + m * 0.008 }; }));
   // leaf cluster with alpha
   { const n = 512, b = Buffer.alloc(n * n * 4); for (let i = 0; i < n * n; i++) { b[i * 4] = 150; b[i * 4 + 1] = 150; b[i * 4 + 2] = 150; }
     for (let i = 0; i < 17; i++) { const cx = 256 + Math.cos(i * 2.4) * Math.sqrt(i) * 46, cy = 256 + Math.sin(i * 2.4) * Math.sqrt(i) * 46, a = i * 2.1, l = 66, w = 30, base = 165 + ((i * 53) % 75);

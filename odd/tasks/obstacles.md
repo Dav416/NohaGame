@@ -13,7 +13,7 @@ Branch `feat/obstacles`. One pull or merge at the end, after the user approves. 
 ## Tasks
 
 - [x] T1 (S1-S5) Blender 4.5.9, the tool that builds them, log and bench; before and after pictures for approval. Inline.
-- [ ] T2 (S1-S5) Bin, rock, tree, branch and pile. After the approval of T1. Inline.
+- [x] T2 (S1-S5) Bin, rock, tree, branch and pile. After the approval of T1. Inline.
 - [ ] T3 (S1, S2) Measure on the Redmi, documents, merge. Inline.
 
 ## Log
@@ -27,3 +27,5 @@ Branch `feat/obstacles`. One pull or merge at the end, after the user approves. 
 - L7, user: "No me gusta como se ve la silla y el tronco está muy brilloso, haz el tronco más opaco y la silla que quede más similar a una silla de parque que tenga un efecto más de piedra y de musgo como la de antes pero que sea más notoria"
 - L8, second version, waiting for approval. This replaces the sage green bench of S3. Bench: thick seat on two carved legs, pale worn stone with moss, 340 triangles, difference 25-42. Log: matte beige bark with a little moss, 652 triangles, difference 16-34 (under 25 in 4 of 12 places, all in full sun). Pile 20-36. `npm test` 109/109.
 - L9, user, about the second version: "Me gustan". T1 approved; T2 starts.
+- L10, T2 built, waiting for the user's opinion. Difference with what is behind, point by point (needed for the branch: averages hide leaves against leaves), lowest and highest of 12 places in Medium: rock 27-31 -> 30-44, bin 40-51 -> 45-54, tree 30-33 -> 38-41, branch 25-32 -> 31-44, bench 30-44, log 27-40, pile 28-41. Triangles: rock 1400 -> 42, bin 1032 -> 420, tree 1712 -> 1466, branch 3432 -> 1404. Old models and the unused stone texture removed: the download stays the same (447 KB out, 461 KB in). Rebuilding the park with bake.mjs will place the grass differently, because the old leaves used the same dice.
+- L11, checks: `npm test` 109/109; live, offline and quality pages passed. The quality page now asks that obstacles wear their own light at every level, instead of reflecting the sky in High. Pending: Redmi, and the other pages before the merge.

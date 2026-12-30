@@ -114,12 +114,9 @@ export function makeMaterials(assets, renderer) {
     // The same path for the high level: its tiles catch the low sun
     tiles: pbr('#f0dcd2', { rough: 1.15, reflect: 0.2, gleam: '.15,.09,.04', maps: tex.path, under: 'rgb' }),
     ground: quickSoil({ map: tex.ground.map, park }),
-    bark: pbr('#fff', { rough: 0.95, maps: tex.bark, reflect: 0.3, rim: 0.35 }),
     // Bark far from the path hardly reflects: the matte model is enough
     treeBark: pbr('#fff', { matte: true, maps: tex.bark, rim: 0.35, fill: 0.1, under: 'g', live: false }),
-    stone: pbr('#fff', { rough: 0.9, glsl: 'float n=vn(p*7.)*.5+vn(p*18.)*.3+vn(p*50.)*.2;H=n*.02;diffuseColor.rgb=mix(vec3(.13,.12,.105),vec3(.42,.39,.34),n);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.09,.02),smoothstep(.5,.66,vn(p*3.+4.))*.6);' }),
     curb: pbr('#fff', { matte: true, glsl: 'float n=vn(p*18.)*.6+vn(p*50.)*.4;diffuseColor.rgb=mix(vec3(.15,.14,.12),vec3(.40,.37,.32),n);' }),
-    bin: pbr('#1c6b48', { rough: 0.45, side: THREE.DoubleSide, glsl: 'float n=vn(p*24.);diffuseColor.rgb*=.7+.5*n;', rim: 0.6 }),
     prop: quickProp({ map: tex.props, park }), foot: quickFoot(),
     // Plants and soil have their own cheaper light: see quick.js
     leaves: quickPlant({ through: 1.5, map: tex.leaf, park }),

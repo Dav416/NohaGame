@@ -16,7 +16,7 @@ export async function loadAssets(renderer, onProgress = () => {}, modest = false
   const base = new URL('../assets/', import.meta.url).href;
   const marks = await fetch(base + 'index.json').then((r) => r.json()), at = (file) => `${base + file}?v=${marks[file]}`; // see sw.js
   let done = 0;
-  const total = 15 + packs.length;
+  const total = 13 + packs.length;
   const tick = (v) => { onProgress(++done / total); return v; };
   const get = async (file, kind) => {
     const r = await fetch(at(file));
@@ -37,9 +37,9 @@ export async function loadAssets(renderer, onProgress = () => {}, modest = false
     ]);
     return { map, normalMap, ...(roughnessMap && { roughnessMap }) };
   };
-  const [models, path, ground, bark, stone, noha, leaf, props, sky, valley] = await Promise.all([
+  const [models, path, ground, bark, noha, leaf, props, sky, valley] = await Promise.all([
     Promise.all(packs.map(async (p) => { const [index, bin] = await Promise.all([get(p + '.json', 'json'), get(p + '.bin', 'arrayBuffer')]); return tick({ ...index, bin }); })),
-    surface('path', true), surface('ground'), surface('bark'), surface('stone'), surface('noha'),
+    surface('path', true), surface('ground'), surface('bark'), surface('noha'),
     texture('leaf', { repeat: false }), texture('props', { repeat: false }), texture('sky', { repeat: false }), texture('valley', { color: false, repeat: false }),
   ]);
   sky.mapping = THREE.EquirectangularReflectionMapping;
@@ -60,7 +60,7 @@ export async function loadAssets(renderer, onProgress = () => {}, modest = false
     }
     return (cache[name] = g);
   };
-  return { geometry, skeletons, headAt, headScale, tex: { path, ground, bark, stone, noha, leaf, props, sky, valley } };
+  return { geometry, skeletons, headAt, headScale, tex: { path, ground, bark, noha, leaf, props, sky, valley } };
 }
 
 /** Bones from the baked rest pose. All rest rotations are zero, so animation angles are absolute. */
