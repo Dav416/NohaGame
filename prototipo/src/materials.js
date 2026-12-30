@@ -38,7 +38,7 @@ export function makeMaterials(assets, renderer) {
   const recipes = new Map(), lights = new Map(), mattes = new Map();
   const lawn = { value: new THREE.Vector4(6, 80, 1, 1) }; // see grass.js
   const park = { value: null, moving: { value: true } }; // shadows of the park, worked out while loading
-  /** o.glsl may edit diffuseColor, H (relief in metres) and RG (roughness factor). o.rim: warm edge light. o.through: light through thin parts. o.under, o.live: see shade(). o.fill: light from the sky, for matte materials that used to reflect it. o.safe: it glows while nothing can hurt him. o.gleam: the most sunlight it can mirror, so it shines without burning out. */
+  /** o.glsl may edit diffuseColor, H (relief in metres) and RG (roughness factor). o.rim: warm edge light. o.through: light through thin parts. o.under, o.live: see shade(). o.fill: light from the sky, for matte materials that used to reflect it. o.lift: light from the side of the player, for obstacles, whose visible side never gets the sun. o.safe: it glows while nothing can hurt him. o.gleam: the most sunlight it can mirror, so it shines without burning out. */
   function pbr(color, o = {}) {
     // Plants and soil fill most of the screen and never shine: the cheap matte model is enough for them.
     const m = o.matte ? new THREE.MeshLambertMaterial({ color, side: o.side ?? THREE.FrontSide, vertexColors: !!o.colors, ...o.maps }) : new THREE.MeshStandardMaterial({
@@ -46,8 +46,8 @@ export function makeMaterials(assets, renderer) {
       envMap: reflections, envMapIntensity: o.reflect ?? 0.5, ...o.maps,
     });
     if (o.normal) m.normalScale.setScalar(o.normal);
-    const under = o.under ?? 'rg', live = o.live ?? true, plain = !o.glsl && !o.rim && !o.through && !o.vertex && !o.fill && !o.gleam && !o.safe;
-    const key = JSON.stringify([o.matte, o.glsl, o.rim, o.through, o.vertex, o.fill, o.gleam, o.safe, under, live]);
+    const under = o.under ?? 'rg', live = o.live ?? true, plain = !o.glsl && !o.rim && !o.through && !o.vertex && !o.fill && !o.gleam && !o.safe && !o.lift;
+    const key = JSON.stringify([o.matte, o.glsl, o.rim, o.through, o.vertex, o.fill, o.gleam, o.safe, o.lift, under, live]);
     m.customProgramCacheKey = () => key;
     m.onBeforeCompile = (s) => {
       shade(s, park, under, live);
@@ -67,6 +67,7 @@ export function makeMaterials(assets, renderer) {
           ${o.rim ? `float fr=pow(1.-clamp(dot(normal,E),0.,1.),3.);outgoingLight+=vec3(1.,.68,.38)*fr*${o.rim.toFixed(2)}*(.25+.75*max(dot(normal,sunView),0.));` : ''}
           ${o.fill ? `outgoingLight+=diffuseColor.rgb*vec3(${o.fill.toFixed(2)});` : ''}
           ${o.through ? `outgoingLight+=diffuseColor.rgb*vec3(1.25,1.,.45)*${o.through.toFixed(2)}*(.25+back)*.8;` : ''}
+          ${o.lift ? `float ahead=clamp(dot(normal,E),0.,1.);outgoingLight+=(diffuseColor.rgb*vec3(1.,.93,.80)*(.35+.65*ahead)+vec3(.10,.065,.03)*pow(1.-ahead,2.))*${o.lift.toFixed(2)};` : ''}
           ${o.safe ? 'outgoingLight+=(outgoingLight*1.5+vec3(.42,.24,.07))*safe;' : ''}}
           #include <opaque_fragment>`);
     };
@@ -114,12 +115,15 @@ export function makeMaterials(assets, renderer) {
     // The same path for the high level: its tiles catch the low sun
     tiles: pbr('#f0dcd2', { rough: 1.15, reflect: 0.2, gleam: '.15,.09,.04', maps: tex.path, under: 'rgb' }),
     ground: quickSoil({ map: tex.ground.map, park }),
+    bark: pbr('#fff', { rough: 0.95, maps: tex.bark, reflect: 0.3, rim: 0.35, lift: 0.35 }), branchBark: pbr('#fff', { rough: 0.95, maps: tex.bark, reflect: 0.3, rim: 0.35, lift: 0.7 }),
     // Bark far from the path hardly reflects: the matte model is enough
     treeBark: pbr('#fff', { matte: true, maps: tex.bark, rim: 0.35, fill: 0.1, under: 'g', live: false }),
+    stone: pbr('#fff', { rough: 0.9, lift: 0.45, glsl: 'float n=vn(p*7.)*.5+vn(p*18.)*.3+vn(p*50.)*.2;H=n*.02;diffuseColor.rgb=mix(vec3(.13,.12,.105),vec3(.42,.39,.34),n);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.09,.02),smoothstep(.5,.66,vn(p*3.+4.))*.6);' }),
     curb: pbr('#fff', { matte: true, glsl: 'float n=vn(p*18.)*.6+vn(p*50.)*.4;diffuseColor.rgb=mix(vec3(.15,.14,.12),vec3(.40,.37,.32),n);' }),
+    bin: pbr('#1c6b48', { rough: 0.45, lift: 0.55, side: THREE.DoubleSide, glsl: 'float n=vn(p*24.);diffuseColor.rgb*=.7+.5*n;', rim: 0.6 }),
     prop: quickProp({ map: tex.props, park }), foot: quickFoot(),
     // Plants and soil have their own cheaper light: see quick.js
-    leaves: quickPlant({ through: 1.5, map: tex.leaf, park }),
+    leaves: quickPlant({ through: 1.5, map: tex.leaf, park }), treeLeaves: quickPlant({ through: 1.9, map: tex.leaf, park }), branchLeaves: quickPlant({ through: 2.5, map: tex.leaf, park }),
     grass: quickPlant({ through: 1.1, shaded: true, vertex: sway + GROW, attributes: 'attribute vec3 blade;uniform vec4 lawn;', uniforms: { time, lawn }, park }),
     lamp: pbr('#1d2420', { rough: 0.45, rim: 0.8, under: 'g', live: false }),
     leash: pbr('#15161a', { rough: 0.7, side: THREE.DoubleSide }),

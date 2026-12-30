@@ -23,8 +23,8 @@ try {
   check('the run moves', paused > before);
   await pick('medium'); check('changing it in the pause keeps the run', w.noha.mode === 'pause' && w.noha.game.dist === paused && body() === 'dogBodyLow', body());
   const rock = n.world.makeRow({ id: 9999, look: 'rock', lanes: [1], z: paused + 20, depth: 1 }); n.world.rows.set(9999, rock);
-  const kinds = () => { const list = new Set(); for (const g of [n.dog.group.children.find((o) => o.geometry?.name.startsWith('dogBody'))]) g.traverse((o) => { if (o.isMesh) list.add(o.material.type); }); return [...list].join(); };
-  for (const [level, kind] of [['high', 'MeshStandardMaterial'], ['medium', 'MeshLambertMaterial'], ['low', 'MeshLambertMaterial']]) { await pick(level); check(`${level}: Noha ${level === 'high' ? 'reflects' : 'does not reflect'} the sky`, kinds() === kind, kinds()); check(`${level}: the obstacles wear their own light`, rock.children[0].children[0].material === n.world.mat.prop); }
+  const kinds = () => { const list = new Set(); for (const g of [rock, n.dog.group.children.find((o) => o.geometry?.name.startsWith('dogBody'))]) g.traverse((o) => { if (o.isMesh) list.add(o.material.type); }); return [...list].join(); };
+  for (const [level, kind] of [['high', 'MeshStandardMaterial'], ['medium', 'MeshLambertMaterial'], ['low', 'MeshLambertMaterial']]) { await pick(level); check(`${level}: Noha and the obstacles ${level === 'high' ? 'reflect' : 'do not reflect'} the sky`, kinds() === kind, kinds()); }
   check('and back', body() === 'dogBodyLow'); $('go').click(); await until(() => w.noha.game.dist > paused);
   await open(); check('the choice is remembered', chosen() === 'low', chosen());
 } catch (e) { bad++; console.log('FAIL ' + e.stack); }

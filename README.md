@@ -74,7 +74,7 @@ Se elige en **Configuración**. La primera vez, el juego mide el equipo y propon
 |---|---|---|
 | Baja | Celulares modestos | Paisaje a menor resolución y con menos pasto, sin sombras de personajes ni obstáculos y con sombras fijas del parque. Durante la carrera, los personajes usan modelos y texturas más simples |
 | Media | La mayoría | Personajes con todas sus texturas y todas las sombras; la resolución del paisaje se ajusta al equipo |
-| Alta | Computadoras con tarjeta gráfica dedicada | Además, personajes que reflejan el cielo, rayos de sol, resplandor de atardecer, baldosas que reflejan la luz, el doble de pasto, bordes suaves y sombras más finas |
+| Alta | Computadoras con tarjeta gráfica dedicada | Además, personajes y casi todos los obstáculos que reflejan el cielo, rayos de sol, resplandor de atardecer, baldosas que reflejan la luz, el doble de pasto, bordes suaves y sombras más finas |
 
 Mediciones anteriores al paisaje en imágenes, que varían entre partidas:
 
@@ -113,7 +113,7 @@ Para que sea fluido, casi todo queda listo durante la carga: el parque completo,
 
 Los modelos están separados por paquetes (`park`, `props`, `noha` y `gnome`), para agregar otros paisajes o personajes sin cargar todo. Con `https` o en `localhost`, el navegador guarda el juego: la siguiente vez abre sin volver a descargar los modelos y funciona sin conexión.
 
-Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin paso de compilación. Los modelos y texturas se generan con código, y el pelaje de Noha y los obstáculos se hacen en [Blender](https://www.blender.org). Los obstáculos llevan su luz pintada en la textura: así se distinguen del camino incluso en la sombra y cuestan poco de dibujar.
+Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin paso de compilación. Los modelos y texturas se generan con código, y el pelaje de Noha, el tronco y la banca se hacen en [Blender](https://www.blender.org). El tronco y la banca llevan su luz pintada en la textura; los demás obstáculos reciben un poco de luz del lado del jugador. Así se distinguen del camino incluso en la sombra.
 
 | Dentro de `prototipo/` | Qué contiene |
 |---|---|
@@ -132,12 +132,12 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `src/framing.js` | Calcula dónde poner la cámara para que Noha se vea completa en el inicio de cualquier celular |
 | `src/quality.js` | Niveles de calidad (baja, media y alta); mide el equipo al cargar y evita cambios en plena partida |
 | `sw.js` | Guarda el juego en el dispositivo |
-| `tools/bake.mjs` | Genera `assets/`, menos el valle y los obstáculos (requiere `npm install`) |
+| `tools/bake.mjs` | Genera `assets/`, menos el valle, el tronco y la banca (requiere `npm install`) |
 | `tools/lod.mjs` | Crea las versiones livianas de los personajes; `bake.mjs` lo usa al terminar |
 | `tools/pack.mjs` | Separa los modelos en paquetes y los reduce; `bake.mjs` lo usa al terminar |
 | `tools/stamp.mjs` | Marca cada archivo de `assets/` según su contenido, para que los dispositivos sepan cuál cambió |
 | `tools/valley.py` | Dibuja el valle y la ciudad en Blender 4.5 |
-| `tools/obstacles.py` | Modela los obstáculos en Blender 4.5 y pinta su luz en la textura |
+| `tools/obstacles.py` | Modela el tronco y la banca en Blender 4.5 y pinta su luz en la textura |
 | `tools/noha.py` | Hace crecer el pelaje de Noha en Blender 4.5 y lo pasa al modelo liviano |
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
 
@@ -162,7 +162,7 @@ blender -b --factory-startup --python tools/valley.py
 node tools/stamp.mjs
 ```
 
-Para rehacer los obstáculos (tarda unos dos minutos):
+Para rehacer el tronco y la banca (tarda alrededor de un minuto):
 
 ```bash
 blender -b --factory-startup --python tools/obstacles.py
