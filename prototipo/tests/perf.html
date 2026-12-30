@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <title>Cost of each part</title>
 <style>body{margin:0}iframe{border:0;width:100vw;height:100vh}</style>
-<!-- Renders one frozen frame many times, hiding one part at a time, and waits for the GPU each time. -->
+<!-- ?quality=low, medium or high. Renders one frozen frame many times, hiding one part at a time, and waits for the GPU each time. -->
 <iframe id="f" ></iframe>
 <script type="module">
 const f = document.getElementById('f'); f.src = '../index.html?' + location.search.slice(1) + '&seed=3&fixed&mode=competitive';
@@ -21,8 +21,8 @@ const best = (k) => { let m = 1e9; for (let i = 0; i < k; i++) { const t = perfo
 const cost = () => { n.render(); sync(); return best(20); };
 const tick = () => { const t = performance.now(); for (let i = 0; i < 60; i++) n.tick(1 / 600); return (performance.now() - t) / 60; };
 const full = cost();
-console.log(`FULL ${full.toFixed(1)} ms, tick (CPU) ${tick().toFixed(2)} ms, tri ${n.stage.triangles}`);
-const without = (name, list) => { const was = list.map((o) => o.visible), show = (on) => list.forEach((o, i) => { o.visible = on && was[i]; }); let a = 1e9, b = 1e9; for (let k = 0; k < 4; k++) { show(false); b = Math.min(b, best(6)); show(true); a = Math.min(a, best(6)); } console.log(`WITHOUT ${name}: ${a.toFixed(1)} -> ${b.toFixed(1)} ms (saves ${(a - b).toFixed(1)})`); };
+console.log(`FULL ${full.toFixed(1)} ms, tick (CPU) ${tick().toFixed(2)} ms, tri ${n.stage.triangles}, calls ${n.stage.calls}`);
+const without = (name, list) => { n.render(shadows); const whole = n.stage.triangles, was = list.map((o) => o.visible), show = (on) => list.forEach((o, i) => { o.visible = on && was[i]; }); let a = 1e9, b = 1e9; for (let k = 0; k < 4; k++) { show(false); b = Math.min(b, best(6)); show(true); a = Math.min(a, best(6)); } show(false); n.render(shadows); const rest = n.stage.triangles; show(true); console.log(`WITHOUT ${name}: ${a.toFixed(1)} -> ${b.toFixed(1)} ms (saves ${(a - b).toFixed(1)} ms, ${whole - rest} triangles)`); };
 const all = scene.children.filter((o) => o.isInstancedMesh), [trunks0, leaves0, trunks1, leaves1] = n.world.trees.all;
 without('lamps, flowers, litter', n.world.ground.children.slice(-4)); without('drift', [n.world.drift]);
 without('grass', n.world.grass.all.flat()); without('tree trunks', [...trunks0, ...trunks1]); without('tree leaves', [...leaves0, ...leaves1]);

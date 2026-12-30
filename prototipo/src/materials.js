@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SUN, shade } from './park.js';
+import { GROW, TURF } from './grass.js';
 
 const NOISE = `
 uniform sampler3D noiseMap;
@@ -32,6 +33,7 @@ export function makeMaterials(assets, renderer) {
   const HEAD = `vec3(${assets.headAt.map((v) => v.toFixed(4)).join(',')})`, HSC = assets.headScale.toFixed(3);
 
   const recipes = new Map(), lights = new Map();
+  const lawn = { value: new THREE.Vector4(6, 80, 1, 1) }; // see grass.js
   const park = { value: null, moving: { value: true } }; // shadows of the park, worked out while loading
   /** o.glsl may edit diffuseColor, H (relief in metres) and RG (roughness factor). o.rim: warm edge light. o.through: light through thin parts. o.under, o.live: see shade(). o.fill: light from the sky, for matte materials that used to reflect it. o.gleam: the most sunlight it can mirror, so it shines without burning out. */
   function pbr(color, o = {}) {
@@ -48,8 +50,8 @@ export function makeMaterials(assets, renderer) {
       shade(s, park, under, live);
       if (plain) return;
       s.uniforms.sunView = { value: m.userData.sunView };
-      s.uniforms.time = m.userData.time; s.uniforms.noiseMap = noiseMap;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;uniform float time;')
+      s.uniforms.time = m.userData.time; s.uniforms.noiseMap = noiseMap; s.uniforms.lawn = lawn;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;uniform float time;' + (o.attributes || ''))
         .replace('#include <begin_vertex>', `#include <begin_vertex>\nvP=position;${o.vertex || ''}`);
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\nvarying vec3 vP;uniform vec3 sunView;\n#define HEAD ${HEAD}\n#define HSC ${HSC}\n${NOISE}`)
@@ -73,7 +75,7 @@ export function makeMaterials(assets, renderer) {
   const { tex } = assets;
   const leafMaps = { map: tex.leaf, alphaTest: 0.5 };
   return {
-    park,
+    park, lawn,
     /** Cheaper version of a material: matte, in plain colours or with the colour texture alone. */
     light(material) {
       if (!lights.has(material)) { const [color, o] = recipes.get(material); lights.set(material, pbr(color, { ...o, maps: o.maps && { map: o.maps.map }, normal: 0, glsl: '', matte: true, live: false, fill: 0.3 })); }
@@ -101,14 +103,14 @@ export function makeMaterials(assets, renderer) {
     path: pbr('#fff', { matte: true, maps: { map: tex.path.map, normalMap: tex.path.normalMap }, under: 'rgb' }),
     // The same path for the high level: its tiles catch the low sun
     tiles: pbr('#f0dcd2', { rough: 1.15, reflect: 0.2, gleam: '.42,.25,.10', maps: tex.path, under: 'rgb' }),
-    ground: pbr('#fff', { matte: true, under: 'rgb', maps: tex.ground }),
+    ground: pbr('#fff', { matte: true, under: 'rgb', maps: tex.ground, glsl: TURF }),
     bark: pbr('#fff', { rough: 0.95, maps: tex.bark, reflect: 0.3, rim: 0.35 }),
     treeBark: pbr('#fff', { rough: 0.95, maps: tex.bark, reflect: 0.3, rim: 0.35, under: 'g', live: false }),
     stone: pbr('#fff', { rough: 0.9, glsl: 'float n=vn(p*7.)*.5+vn(p*18.)*.3+vn(p*50.)*.2;H=n*.02;diffuseColor.rgb=mix(vec3(.13,.12,.105),vec3(.42,.39,.34),n);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.09,.02),smoothstep(.5,.66,vn(p*3.+4.))*.6);' }),
     curb: pbr('#fff', { matte: true, glsl: 'float n=vn(p*18.)*.6+vn(p*50.)*.4;diffuseColor.rgb=mix(vec3(.15,.14,.12),vec3(.40,.37,.32),n);' }),
     bin: pbr('#1c6b48', { rough: 0.45, side: THREE.DoubleSide, glsl: 'float n=vn(p*24.);diffuseColor.rgb*=.7+.5*n;', rim: 0.6 }),
     leaves: pbr('#fff', { matte: true, side: THREE.DoubleSide, colors: true, maps: leafMaps, through: 1.5 }),
-    grass: pbr('#fff', { matte: true, side: THREE.DoubleSide, colors: true, through: 1.1, under: 'rgb', vertex: sway }),
+    grass: pbr('#fff', { matte: true, side: THREE.DoubleSide, colors: true, through: 1.1, under: 'rgb', vertex: sway + GROW, attributes: 'attribute vec3 blade;uniform vec4 lawn;' }),
     lamp: pbr('#1d2420', { rough: 0.45, rim: 0.8, under: 'g', live: false }),
     leash: pbr('#15161a', { rough: 0.7, side: THREE.DoubleSide }),
     glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.1, 1.0) }),
