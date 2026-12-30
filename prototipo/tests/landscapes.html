@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noha: el cambio de paisaje</title>
+<!-- Also for a real device. The game plays itself through both changes of landscape, and the page checks that each one is where it should be, that nothing
+     is built or prepared in the middle of the run, and how the frames arrive. Then it draws the same moment in each landscape many times to compare what
+     they cost, without waiting for the graphics chip (see parts.html). Results stay on the screen. ?auto starts alone. ?quality=low, medium (default) or high. -->
+<style>
+body{margin:0;background:#1c1512;color:#fff6e6;font:16px/1.45 system-ui,sans-serif}iframe{position:fixed;inset:0;border:0;width:100vw;height:100vh}
+#out{padding:20px}h1{font-size:25px;margin:0 0 8px}button{font:inherit;margin-top:10px;padding:12px 22px;border:0;border-radius:99px;background:#f0701c;color:#fff}
+</style>
+<div id="out"><h1>El cambio de paisaje</h1><p id="text">El juego corre solo y pasa por la nieve. Dura cerca de un minuto. No toques la pantalla.</p><ul id="list"></ul><button id="go">Empezar</button></div>
+<script type="module">
+import { freshGame } from './fresh.js';
+const $ = (id) => document.getElementById(id), query = new URLSearchParams(location.search), wait = (ms) => new Promise((r) => setTimeout(r, ms)), median = (l) => l.toSorted((a, b) => a - b)[l.length >> 1];
+let bad = 0; const note = (text) => { const li = document.createElement('li'); li.textContent = text; $('list').append(li); };
+const check = (name, ok, extra = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${extra}`); note(`${ok ? '✔' : '✘'} ${name} ${extra}`); };
+const tell = (text) => { console.log('NOTE ' + text); note(text); };
+
+async function run() {
+  bad = 0; $('list').textContent = ''; $('out').hidden = true; const mark = await freshGame();
+  const f = document.createElement('iframe'); f.src = `../index.html?quality=${query.get('quality') ?? 'medium'}&fixed=0.6&seed=3&demo&mode=competitive`; document.body.append(f);
+  try {
+    for (let i = 0; i < 1200 && f.contentWindow.noha?.mode !== 'play'; i++) await wait(50);
+    const win = f.contentWindow, n = win.noha, { world, stage, renderer } = n, next = () => new Promise(win.requestAnimationFrame);
+    const seen = (strip) => strip.all.flat().filter((m) => m.visible).length;
+    const goTo = (metres) => { Object.assign(n.game, { dist: metres, hp: 6, yank: null, nextRowAt: metres + 40 }); n.game.rows.length = 0; world.reset(); };
+    const look = () => ({ trees: seen(world.trees), pines: seen(world.pines), light: world.mat.park.snow.value.z });
+    await wait(2500);
+
+    // Both changes, played
+    for (const [name, from] of [['del otoño a la nieve', 480], ['de la nieve al otoño', 1080]]) {
+      goTo(from); await wait(700); const known = new Set(renderer.info.programs), programs = known.size, textures = renderer.info.memory.textures, geometries = renderer.info.memory.geometries, gaps = [], light = []; let last = await next();
+      while (n.game.dist < from + 220 && gaps.length < 1500) { const now = await next(); gaps.push(now - last); last = now; n.game.hp = 6; light.push(world.mat.park.snow.value.z); }
+      const usual = median(gaps), late = gaps.filter((g) => g > usual * 2.5).length;
+      const fresh = renderer.info.programs.filter((p) => !known.has(p)).map((p) => p.name || 'uno'), more = renderer.info.memory.textures - textures;
+      check(`${name}: no se prepara nada en plena carrera`, !fresh.length && more <= 0, `(${programs} programas, ${textures} imágenes, ${geometries} formas${fresh.length || more > 0 ? `; nuevos: ${fresh.join(', ')} y ${more} imágenes` : ''})`);
+      check(`${name}: la luz cambia poco a poco`, light.every((v, i) => !i || Math.abs(v - light[i - 1]) < 0.12) && Math.abs(light.at(-1) - light[0]) > 0.9);
+      tell(`${name}: ${(1000 / (gaps.reduce((a, b) => a + b) / gaps.length)).toFixed(0)} fps; cuadros tardíos, ${late} de ${gaps.length}; el más largo, ${Math.max(...gaps).toFixed(0)} ms`);
+    }
+
+    // What there is in each one
+    f.contentDocument.getElementById('pause').click(); f.contentDocument.getElementById('panel').hidden = true;
+    const at = (metres) => { goTo(metres); n.tick(1 / 60); world.update(0, { dist: metres, rows: [] }, [{ x: 0, y: 0, z: -metres - 2.3 }, { x: 0, y: 0, z: -metres }]); n.camera.position.z = -metres + 3.5; n.camera.updateMatrixWorld(); };
+    const autumn = (at(300), look()), snow = (at(900), look()), back = (at(1500), look());
+    check('otoño: árboles de otoño, sin pinos', autumn.trees > 0 && autumn.pines === 0 && autumn.light === 0);
+    check('nieve: pinos, sin árboles de otoño', snow.pines > 0 && snow.trees === 0 && snow.light === 1);
+    check('a los 1200 m vuelve el otoño', back.trees > 0 && back.pines === 0 && back.light === 0);
+
+    // What each one costs: the same picture several times a frame, until the screen is not the limit
+    let times = 1; const draw = stage.render; stage.render = (camera, shadows) => { for (let i = 0; i < times; i++) draw.call(stage, camera, shadows); };
+    const pace = async (ms) => { for (let i = 0; i < 5; i++) await next(); const gaps = []; let last = await next(); const from = last; while (last - from < ms) { const now = await next(); gaps.push(now - last); last = now; } const usual = median(gaps), fair = gaps.filter((g) => g < usual * 3); return fair.reduce((a, b) => a + b) / fair.length; };
+    // The quietest round counts: whatever else the device is doing only adds time
+    const PLACES = { park: 300, snow: 940, change: 560 }, took = { park: [], snow: [], change: [] }, size = {};
+    at(300); while (times < 200 && (await pace(250)) < 45) times = Math.ceil(times * 1.4);
+    for (let k = 0; k < 9; k++) for (const [name, metres] of Object.entries(PLACES)) { at(metres); took[name].push((await pace(420)) / times); size[name] = `${Math.round(stage.triangles / 1000)} mil triángulos, ${stage.calls} llamadas`; }
+    const cost = Object.fromEntries(Object.entries(took).map(([k, l]) => [k, Math.min(...l)])), ms = (v) => v.toFixed(2).replace('.', ',');
+    for (const [key, name] of [['park', 'Parque'], ['snow', 'Nieve'], ['change', 'Mientras cambia']]) tell(`${name}: ${ms(cost[key])} ms por cuadro (lo habitual, ${ms(median(took[key]))}); ${size[key]}`);
+    check('los dos paisajes cuestan parecido', Math.max(cost.snow, cost.park) <= Math.min(cost.snow, cost.park) * 1.15, `(la nieve, ${Math.round((100 * cost.snow) / cost.park)} % del parque)`);
+    const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'); tell(`${gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}, ${stage.width}x${stage.height}, versión ${mark}`);
+  } catch (e) { check('la prueba terminó', false, e.message); }
+  f.remove(); $('out').hidden = false; $('text').textContent = 'Listo. Haz una captura de la lista.'; $('go').textContent = 'Repetir'; console.log(`RESULT ${bad ? bad + ' failed' : 'all passed'}`);
+}
+$('go').onclick = run; if (query.has('auto')) run();
+</script>
+</html>

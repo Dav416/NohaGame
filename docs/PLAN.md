@@ -2,7 +2,7 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
-**Ahora:** está en marcha la etapa 4. Su primera parte, los obstáculos más visibles (tronco, banca y rama nuevos, hechos en Blender, y un poco de luz en los demás), está lista junto con los árboles nuevos: hojas anchas, corteza de placas y copas verdes, doradas y naranjas. También volvió el final en que Noha mira hacia atrás jadeando, ahora después de arrastrar al enano unos metros, y el enano se agacha más. Está medido en el Redmi: 57 fps en Media y 1,7 ms por cuadro para los obstáculos (antes, 56 y 1,8). La 5 está terminada. La base visual de la etapa 3 está publicada, con Media a 56 fps en el Redmi; el resto del rendimiento quedó en pausa por decisión del autor. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
+**Ahora:** está en marcha la etapa 4 y ya hay dos paisajes, aprobados y medidos en el Redmi: el **otoño**, rehecho con árboles como imágenes y el suelo cubierto de hojas, y el **bosque de pinos nevado**, que aparece a los 600 m. Media va a 59 fps en el Redmi, sin cuadros tardíos al cambiar de paisaje. **Lo que sigue:** el lago en primavera, a los 1200 m. Las etapas 1, 2 y 5 están terminadas; de la 3 queda lo que está en [Para retomar](#para-retomar).
 
 ## Etapas
 
@@ -12,8 +12,8 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 
 | Etapa | Qué trae | Estado |
 |---|---|---|
-| 3. Rendimiento en el celular | Media a 60 fps en el Redmi, y la decisión del motor | En pausa: base visual publicada, 56 de 60 fps en Media |
-| 4. Calidad: el primer paisaje realista | Un paisaje con la calidad final y el paso desde el parque | Pendiente |
+| 3. Rendimiento en el celular | Media a 60 fps en el Redmi, y la decisión del motor | En pausa: 59 de 60 fps en Media; falta probarlo 10 minutos seguidos |
+| 4. Calidad: el primer paisaje realista | Un paisaje con la calidad final y el paso desde el parque | En marcha: otoño nuevo y bosque nevado, aprobados |
 
 ### Lo sencillo: mucho resultado con poco trabajo
 
@@ -45,11 +45,11 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. Sigue el paisaje. Hace falta Blender 4.5.
+2. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo y el bosque nevado también. Sigue el **lago en primavera**, a los 1200 m, con pinos y flores, con la misma receta: árboles, fondo y suelo como imágenes hechas en Blender 4.5. Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
 
 Cuando se retome el rendimiento:
 
-1. **Corregir la elección automática de calidad en el celular.** El Redmi recibe Baja aunque Media le va a 56 fps: mide de 16,9 a 19 ms y el límite es 16,7. El límite no se sube (decidido): un celular más lento recibiría Media y no iría fluido. Se corrige con una medida más exacta o abaratando Media.
+1. **Corregir la elección automática de calidad en el celular.** El Redmi recibía Baja: medía de 16,9 a 19 ms y el límite es 16,7. Con el otoño nuevo Media cuesta unos 10,4 ms, así que quizá ya se corrigió solo: hay que comprobarlo borrando los datos del juego en el celular. El límite no se sube (decidido): un celular más lento recibiría Media y no iría fluido. Se corrige con una medida más exacta o abaratando Media.
 2. **Ganar margen en Media.** Las sombras en movimiento sobre el camino cuestan 0,8 ms y la luz de Noha y el enano, 0,7. Quedan además unos 5,5 ms fijos sin explicar. La meta es 60 fps, y después 10 minutos seguidos.
 3. **Encontrar el tirón a 34 fps** que apareció jugando y no en `tests/pulls.html`, donde el juego corre solo, sin toques, choques ni sonido.
 
@@ -118,11 +118,12 @@ Lo marcado como **propuesta** todavía no está aprobado.
 
 ### 4. Calidad: el primer paisaje realista
 
-- [ ] Un paisaje nuevo con la calidad final: luz calculada en Blender y materiales tomados de la realidad.
-- [ ] El paso desde el parque, sin tirones.
+- [x] Un paisaje nuevo, el bosque de pinos nevado, con sus árboles y su fondo hechos en Blender como imágenes.
+- [x] El paso desde el parque, sin preparar nada en plena carrera.
 - [ ] Media fluida en el Redmi, igual que en el parque.
 - [ ] El parque actual, llevado a la misma calidad.
-- [ ] Propuesta: bosque de pinos con niebla. El detalle está en [OPTIMIZACION.md](OPTIMIZACION.md#primer-paso-propuesto-un-paisaje-de-muestra).
+- [x] El otoño rehecho de la misma manera: árboles como imágenes y hojas en lugar de pasto.
+- [x] Medido en el Redmi: 59 fps al cambiar de paisaje. El detalle está en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-están-hechos-el-otoño-y-el-bosque-nevado).
 
 ### 5. Inmunidad visible, camino parejo e instrucciones
 
@@ -205,7 +206,7 @@ Son mediciones sin los peligros de la etapa 6: hay que repetirlas antes de fijar
 
 - [ ] El mundo cambia a medida que se avanza.
 - [ ] Cada paisaje copia la receta de la etapa 4 y respeta su presupuesto.
-- [ ] Propuesta: uno nuevo cada 1000 m. El recorrido está en [OPTIMIZACION.md](OPTIMIZACION.md#paisajes-que-cambian-durante-el-paseo).
+- [x] Uno nuevo cada 600 m (`src/landscapes.js`), en los dos modos. El recorrido, de seis paisajes, está en [OPTIMIZACION.md](OPTIMIZACION.md#paisajes-que-cambian-durante-el-paseo).
 
 ### 11. Más para desbloquear
 

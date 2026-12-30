@@ -9,7 +9,7 @@ El juego online y las tiendas están en [ONLINE.md](ONLINE.md); las etapas, en [
 ## Recomendación
 
 1. **Calcular la belleza antes de jugar.** Luz, sombras suaves y fondos se preparan en Blender; el celular solo los muestra. Es lo que permite acercarse al realismo sin una tarjeta gráfica.
-2. **Un paisaje nuevo cada 1000 m**, con una entrada natural (un túnel de árboles, un puente) que disimula el cambio.
+2. **Un paisaje nuevo cada 600 m**, con la luz y el aire que cambian poco a poco en el límite.
 3. **Hacer primero un solo paisaje, con la calidad final**, y medirlo en el Redmi. Los demás copian la receta.
 4. **Seguir con three.js mientras el Redmi sostenga Media a 60 fps.** Si no llega, pasar a un motor nativo.
 
@@ -26,7 +26,7 @@ La meta es el Redmi Note 17: Snapdragon 6s 4G Gen 2 con gráfica Adreno 610, de 
 
 ### Qué cuesta cada parte en el Redmi (medido)
 
-Media, paisaje al 60 %, 30 de diciembre de 2026. Margen de error: 0,9 ms.
+Media, paisaje al 60 %, 30 de diciembre de 2026, **antes de rehacer el otoño**: ya no hay pasto y los árboles son imágenes. Margen de error: 0,9 ms.
 
 | Parte | Cuesta |
 |---|---|
@@ -81,25 +81,62 @@ Los metros salen de nuestros jugadores simulados y del ritmo del juego, sin cont
 | 2500 | unos 3:00 | unos 1:50 | Uno de cada diez normales |
 | 10 000 | 9:25 | 6:04 | La mitad de los expertos |
 
-**Propuesta (criterio):**
+**Decidido: un paisaje nuevo cada 600 m**, en los dos modos. Con 1000 m, el jugador normal típico (1441 m en libre) solo conocería dos. Con 600 llega al tercero, y el cambio coincide con los saltos de velocidad: cada 600 m en libre y cada 300 en competitivo.
 
-- **A los 500 m cambia la luz**, dentro del mismo paisaje: hasta un principiante nota que el mundo avanza.
-- **Cada 1000 m cambia el paisaje.**
-- Después del último, se repiten con otra hora del día.
-- **Al llegar a un paisaje se desbloquea** para empezar ahí un paseo libre. Así es parte del recorrido y también una recompensa.
+- Después del último vuelve el primero.
+- **Al llegar a un paisaje se desbloquea** para empezar ahí un paseo libre (propuesta). Así es parte del recorrido y también una recompensa.
 
-### Ideas de recorrido
+### El recorrido
 
-| Metros | Paisaje | Luz | Entrada |
+| Metros | Paisaje | Luz | Estado |
 |---|---|---|---|
-| 0 | Parque sobre la ciudad (actual) | Atardecer dorado | — |
-| 1000 | Bosque de pinos | Niebla con rayos entre los árboles | Los árboles se cierran sobre el camino |
-| 2000 | Lago de montaña | Mañana clara, reflejo pintado en el fondo | Puente de madera |
-| 3000 | Pueblo de piedra | Hora azul, faroles encendidos | Arco de piedra |
-| 4000 | Alta montaña con nieve | Luz fría y viento | Túnel en la roca |
-| 5000 | Parque de noche | Luna y ciudad iluminada | Curva entre árboles |
+| 0 | Parque sobre la ciudad, en otoño | Atardecer dorado | Aprobado |
+| 600 | Bosque de pinos nevado | Niebla fría con rayos de sol | Aprobado |
+| 1200 | Lago de montaña en primavera, con pinos y flores | Mañana clara, reflejo pintado en el fondo | Pendiente |
+| 1800 | Pueblo de piedra | Hora azul, faroles encendidos | Pendiente |
+| 2400 | Alta montaña: roca, viento y nubes por debajo | Luz fría | Pendiente |
+| 3000 | Parque de noche | Luna y ciudad iluminada | Pendiente |
 
-Es una lista para elegir. El orden alterna cerrado y abierto, y cálido y frío, para que cada cambio se sienta.
+Mientras falten los demás, después de la nieve vuelve el otoño.
+
+### Cómo están hechos el otoño y el bosque nevado
+
+- **Los árboles son imágenes.** Se modelan en Blender hoja por hoja (`tools/autumn.py`, `tools/pines.py`) y en el juego cada uno es una lámina de dos triángulos que mira al jugador. El fondo y el suelo de hojas también son imágenes. Ya no hay pasto ni flores en 3D.
+- **En el Redmi** (30 de diciembre de 2026, Media, lo habitual de nueve rondas):
+
+| | Con el parque anterior | Con el otoño nuevo |
+|---|---|---|
+| Parque | 16,1 ms | 10,4 ms |
+| Nieve | 11,1 ms | 10,0 ms |
+| Mientras cambia | 18,8 ms | 10,9 ms |
+| Fluidez al cambiar | 52-53 fps | 59 fps |
+| Cuadros tardíos | 3 de 1009 | 0 de 1147 |
+
+  La nieve no cambió entre las dos medidas: su diferencia, cerca de 10 %, es lo que varía el celular de una vez a otra. La mejora del parque y del cambio es mucho mayor.
+- **En la computadora** (Media, la ronda más limpia):
+
+| | Antes | Ahora |
+|---|---|---|
+| Triángulos del parque | 231 mil | 53 mil |
+| Parque, GTX 1650 | 0,51 ms | 0,38 ms |
+| Parque, Intel UHD | 3,89 ms | 3,12 ms |
+| Mientras cambia, GTX 1650 | 0,48 ms | 0,37 ms |
+| Mientras cambia, Intel UHD | 4,14 ms | 3,07 ms |
+
+- **El cambio no prepara nada en plena carrera.** Todo se carga al principio; en el límite solo cambian números: dónde empieza la nieve, la luz y el aire. `tests/landscapes.html` lo comprueba y también sirve en el celular.
+- **Los obstáculos son los mismos**, más oscuros y con nieve encima para destacar sobre el blanco. Diferencia de color con lo que tienen detrás: en otoño, de 25 a 42; en la nieve, tronco 30-34, tacho 29-36, piedra 23-32, rama 23-27, árbol 23-25, banca 20-26. La meta es 25.
+
+Con más paisajes, cargar todo al principio dejará de alcanzar. Entonces hará falta lo que sigue.
+
+### Cómo agregar el próximo paisaje
+
+1. **Árboles:** copiar `tools/autumn.py`, que usa la luz y la cámara de `tools/studio.py`. Tres árboles altos y dos plantas bajas en una sola imagen.
+2. **Fondo:** una opción nueva en `tools/valley.py`, como `winter`. El lago va aquí, con su reflejo pintado.
+3. **Suelo:** una imagen de 4 x 4 m que se repite, sin luz, como la de las hojas.
+4. **Dónde aparece:** su nombre en `ROUTE`, en `src/landscapes.js`.
+5. **Plantarlo:** una llamada a `grove()` en `src/world.js`, con su luz y su aire en `weather()`.
+6. **Antes de sumar el tercero:** hoy el juego solo sabe mezclar dos paisajes (`uniform snow` en `src/park.js`) y carga todo al principio. Hay que ampliar esa mezcla y decidir qué se carga por adelantado.
+7. **Comprobar:** `npm test`, `tests/landscapes.html` en la computadora y en el celular.
 
 ### Cómo cambiar sin tirones
 
@@ -130,7 +167,7 @@ Subway Surfers City también carga su mundo por tramos y los reutiliza [6].
 
 | Consejo | En Noha | Qué falta |
 |---|---|---|
-| Superficies opacas siempre que se pueda [7]; los recortes por transparencia pueden anular el descarte de lo tapado en Adreno [8] | El pasto es geometría; las hojas usan recorte | Ajustar la malla a la silueta de las hojas: un autor midió cerca de 30 % menos píxeles con 5 vértices [9] |
+| Superficies opacas siempre que se pueda [7]; los recortes por transparencia pueden anular el descarte de lo tapado en Adreno [8] | Los árboles y las hojas usan recorte | Ajustar la malla a la silueta de las hojas: un autor midió cerca de 30 % menos píxeles con 5 vértices [9] |
 | Pasar trabajo del píxel al vértice [7] | Hecho en plantas y suelo | Camino, cordón y corteza |
 | Texturas comprimidas ASTC o ETC2 [2] [8] | No | Hacerlo con el primer paisaje nuevo |
 | Filtrado anisotrópico de 2x como máximo [2] | Color a 4x, relieve a 1x | Bajar el color a 2x en equipos modestos |

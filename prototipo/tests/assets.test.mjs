@@ -18,7 +18,7 @@ test('directions keep pointing the same way', () => {
 });
 test('each pack is whole: every part fits in its own file', () => {
   const BYTES = { Float32Array: 4, Uint32Array: 4, Uint16Array: 2, Uint8Array: 1, Int8Array: 1 };
-  for (const [pack, some] of [['noha', 'dogBody'], ['gnome', 'gnCoat'], ['park', 'grass']]) {
+  for (const [pack, some] of [['noha', 'dogBody'], ['gnome', 'gnCoat'], ['park', 'trunk0']]) {
     const { parts } = read(pack + '.json'), size = fs.statSync(path.join(ASSETS, pack + '.bin')).size; assert.ok(parts[some], pack);
     for (const [name, part] of Object.entries(parts)) {
       const points = part.position[2] / 3;

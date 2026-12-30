@@ -55,11 +55,11 @@ async function measure() {
     /** `off` changes something and returns how to put it back. */
     const compare = (name, off, kind = 'parts') => tests.push({ name, off, kind, saved: [], triangles: 0 });
     const hide = (objects) => () => { const was = objects.map((o) => o.visible); for (const o of objects) o.visible = false; return () => objects.forEach((o, i) => { o.visible = was[i]; }); };
-    const G = world.ground.children, side = (strip, which) => strip.stretches.flatMap((s) => s[which]);
+    const G = world.ground.children;
     compare('Nada', () => () => {}, 'control');
     for (const [name, objects] of [
-      ['Pasto cercano', side(world.grass, 'near')], ['Pasto lejano', side(world.grass, 'far')], ['Árboles', world.trees.all.flat()], ['Camino, suelo y cordón', G.slice(0, 4)],
-      ['Faroles, flores y hojas', [...G.slice(4, 8), world.drift]], ['Cielo, valle y ciudad', world.far.children], ['Obstáculos', [...world.rows.values()]], ['Noha', [n.dog.group]], ['Enano', [n.gnome.group]],
+      ['Árboles', world.trees.all.flat()], ['Camino, suelo y cordón', G.slice(0, 4)],
+      ['Faroles y hojas', [...G.slice(4, 8), world.drift]], ['Cielo, valle y ciudad', world.far.children], ['Obstáculos', [...world.rows.values()]], ['Noha', [n.dog.group]], ['Enano', [n.gnome.group]],
     ]) compare(name, hide(objects));
     compare('Sombras en movimiento', () => { shadows = false; return () => { shadows = true; }; });
     compare('Nada', () => () => {}, 'control');

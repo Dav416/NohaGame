@@ -7,7 +7,6 @@ import { stamp } from './stamp.mjs';
 
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
 const TYPES = { Float32Array, Uint16Array, Uint32Array, Uint8Array, Int8Array };
-const AS_THEY_ARE = ['grass']; // the game reshapes it while loading
 
 /** Directions fit in a byte each. The fourth one is only there because cards read four at a time. */
 export function smallNormals(a) {
@@ -36,7 +35,7 @@ export function pack() {
   for (const [name, part] of Object.entries(manifest.parts)) for (const [key, [type, at, n]] of Object.entries(part)) {
     const to = out[Object.keys(PACKS).find((k) => PACKS[k](name))];
     let a = new TYPES[type](bin, at, n);
-    if (type === 'Float32Array' && !AS_THEY_ARE.includes(name)) a = key === 'normal' ? smallNormals(a) : key === 'skinWeight' ? smallWeights(a) : key === 'uv' ? smallUv(a) : a;
+    if (type === 'Float32Array') a = key === 'normal' ? smallNormals(a) : key === 'skinWeight' ? smallWeights(a) : key === 'uv' ? smallUv(a) : a;
     const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), pad = (4 - (b.length % 4)) % 4;
     (to.parts[name] ??= {})[key] = [a.constructor.name, to.off, a.length]; to.chunks.push(b, Buffer.alloc(pad)); to.off += b.length + pad;
   }

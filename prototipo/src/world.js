@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { LANES } from './rules.js';
 import { LOOP, SUN, Strip, bakeShade } from './park.js';
-import { toActors } from './stage.js';
+import { SHADOW, toActors } from './stage.js';
 import { boneGeometry, outline } from './bone.js';
-import { SKY, TURNS, TreePictures } from './pictures.js';
-import { FAR_SHARE, bladeEdges, evenOut, farPatch, fullUntil } from './grass.js';
+import { SKY } from './pictures.js';
+import { landscapeAt, piece } from './landscapes.js';
+import { BROAD, KINDS, PINES, flakes, pineShadow, rays, treeShape } from './forest.js';
 
 const HALF = 2.5; // half the width of the path
 const FLAG = { wide: 5.8, high: 2.13, top: 4.75 }; // metres
@@ -15,15 +16,15 @@ export const slope = (x) => (x < -8.5 ? -((-x - 8.5) ** 1.35) * 0.22 : 0) + (x >
 export class World {
   constructor(scene, assets, mat, coin) {
     Object.assign(this, { scene, assets, mat, rows: new Map() });
-    const mesh = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; return o; };
+    const mesh = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.customDepthMaterial = SHADOW.still; o.receiveShadow = true; return o; };
     this.mesh = mesh;
 
     // Far away: always centred on the player
     this.far = new THREE.Group(); scene.add(this.far);
     this.far.add(this.sky(assets.tex.sky));
     for (const o of this.far.children) { o.receiveShadow = false; o.frustumCulled = false; }
-    this.far.add(this.glow());
-    scene.fog = new THREE.FogExp2(new THREE.Color(0.80, 0.60, 0.46), 0.0085);
+    this.halo = this.glow(); this.far.add(this.halo);
+    scene.fog = new THREE.FogExp2(new THREE.Color(), 0); // see weather()
 
     // Ground, shifted in whole texture periods so it never appears to jump
     this.ground = new THREE.Group(); scene.add(this.ground);
@@ -58,53 +59,68 @@ export class World {
   sky(map) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 1, 3, -1, 1, -1, 3, 1], 3));
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { map: { value: map }, valley: { value: this.assets.tex.valley } }, depthWrite: false, toneMapped: false,
+      uniforms: { map: { value: map }, valley: { value: this.assets.tex.valley }, winter: { value: this.assets.tex.winter }, snow: this.mat.park.snow }, depthWrite: false, toneMapped: false,
       vertexShader: 'varying vec3 d;void main(){vec4 p=inverse(projectionMatrix)*vec4(position.xy,1.,1.);d=(vec4(p.xyz/p.w,0.)*viewMatrix).xyz;gl_Position=vec4(position.xy,1.,1.);}',
       fragmentShader: SKY,
     }));
     m.frustumCulled = false; m.renderOrder = 5; return m;
   }
 
-  /** Trees and grass for the whole loop. Nothing here is worked out again during the run: stretches only move ahead once left behind. */
-  plant() {
-    const { scene, assets, mat } = this, o = new THREE.Object3D(), G = (n) => assets.geometry(n), trees = [[], []], tiles = [], more = [], places = 27;
-    for (let k = 0; k < places; k++) for (const s of [-1, 1, 2]) {
-      const id = k * 3 + s; if (rnd(id, 1) > (s < 0 ? 0.42 : s === 1 ? 0.72 : 0.8)) continue; // the left side stays open to the valley
-      const x = s < 0 ? -5 - 2.8 * rnd(id, 2) : s === 1 ? 5.2 + 2.5 * rnd(id, 2) : 11 + 7 * rnd(id, 2);
-      o.position.set(x, slope(x), -(((k * LOOP) / places + 4 * rnd(id, 4)) % LOOP)); o.rotation.set(0, (Math.floor(rnd(id, 5) * TURNS) / TURNS) * 2 * Math.PI, 0); o.scale.setScalar(0.85 + 0.4 * rnd(id, 6)); o.updateMatrix();
-      trees[rnd(id, 3) < 0.5 ? 0 : 1].push(o.matrix.clone());
+  /**
+   * Trees of one landscape for the whole loop. Nothing here is worked out again during the run: stretches only move ahead once left behind.
+   * base: a number of its own, so that each landscape falls differently. rows: from the path outwards, as [metres from the middle, how much they vary, how many along the loop on the left, and on the right].
+   * small: how many bushes on each side. low: share of them of the first kind. size: the smallest tree and how much they vary. dark: the most a tree can be darker than another.
+   */
+  grove({ base, rows, small, low, size: [least, vary], dark = 0 }) {
+    const o = new THREE.Object3D(), matrices = [], tints = [], cast = [[], [], []];
+    const add = (id, x, z, kind, size) => {
+      o.position.set(x, slope(x) - 0.03, -(z % LOOP)); o.rotation.y = 0; o.scale.setScalar(size); o.updateMatrix(); matrices.push(o.matrix.clone()); tints.push(new THREE.Color(kind, rnd(id, 50) < 0.5 ? 1 : 0, dark * rnd(id, 55)));
+      if (kind < 3) { o.rotation.y = 6.28 * rnd(id, 56); o.updateMatrix(); cast[kind].push(o.matrix.clone()); } // the small ones hardly give shade
+    };
+    rows.forEach(([from, wide, ...sides], row) => {
+      for (const s of [-1, 1]) for (let k = 0, n = sides[s < 0 ? 0 : 1]; k < n; k++) { const id = base + row * 100 + k * 2 + (s > 0 ? 1 : 0), z = ((k + 0.8 * rnd(id, 52) + (s > 0 ? 0.5 : 0)) * LOOP) / n; add(id, s * (from + wide * rnd(id, 51)), z, KINDS.tall[Math.floor(rnd(id, 53) * 3)], least + vary * rnd(id, 54)); }
+    });
+    for (const s of [-1, 1]) for (let k = 0; k < small; k++) {
+      const id = base + 600 + k * 2 + (s > 0 ? 1 : 0); add(id, s * (3.7 + 2.2 * rnd(id, 51)), ((k + 0.9 * rnd(id, 52)) * LOOP) / small, rnd(id, 53) < low ? KINDS.low : KINDS.high, 0.55 + 0.5 * rnd(id, 54));
     }
-    o.rotation.order = 'ZYX';
-    for (let k = 0; k < LOOP / 4; k++) for (const c of [-8.55, -4.6, 4.6, 8.55]) {
-      const id = k * 7 + c, lean = Math.atan((slope(c + 1) - slope(c - 1)) / 2);
-      o.position.set(c, slope(c) - 0.02, -k * 4); o.rotation.set(0, Math.floor(rnd(id) * 4) * (Math.PI / 2), lean); o.scale.set(1, 0.85 + 0.4 * rnd(id, 5), 1); o.updateMatrix(); tiles.push(o.matrix.clone());
-      // Between those, for the high level: twice the grass
-      o.position.z -= 2; o.rotation.y += Math.PI / 2; o.scale.y *= 0.85; o.updateMatrix(); more.push(o.matrix.clone());
-    }
-    const near = G('grass'), thin = new THREE.BufferGeometry(); evenOut(near.attributes.position.array); near.setAttribute('blade', new THREE.BufferAttribute(bladeEdges(near.attributes.position.array), 3));
-    for (const [k, v] of Object.entries(farPatch(Object.fromEntries(Object.entries(near.attributes).map(([k, a]) => [k, a.array]))))) thin.setAttribute(k, new THREE.BufferAttribute(v, 3));
-    this.blades = [near, thin];
-    this.grass = new Strip(scene, 8, [{ near, far: thin, material: mat.grass, order: 2, receive: true, matrices: tiles }]);
-    this.lush = new Strip(scene, 8, [{ near, far: thin, material: mat.grass, order: 2, receive: true, matrices: more }]);
-    this.pictures = new TreePictures([0, 1].map((k) => [{ geometry: G('trunk' + k), material: mat.treeBark, receive: true }, { geometry: G('leaves' + k), material: mat.leaves, receive: false }]));
-    // Autumn: most trees stay green, others turn gold or orange. Those of the obstacles are always green, to stand out from the path
-    const autumn = [[0.52, [1, 1, 1]], [0.70, [1.7, 1.1, 0.9]], [0.87, [2.6, 1.1, 0.8]], [1, [2.7, 0.72, 0.7]]].map(([upTo, c]) => [upTo, new THREE.Color(...c)]);
-    const tints = trees.map((list, k) => list.map((_, i) => autumn.find(([upTo]) => rnd(i, 40 + k) <= upTo)[1]));
-    this.trees = new Strip(scene, 20, [0, 1].flatMap((k) => [
-      { near: G('trunk' + k), material: mat.treeBark, order: 1, receive: true, matrices: trees[k] },
-      { near: G('leaves' + k), far: this.pictures.shape(k), farMaterial: this.pictures.material, material: mat.leaves, order: 1, receive: false, matrices: trees[k], tints: tints[k] },
-    ]));
-    this.casters = [0, 1].flatMap((k) => [{ geometry: G('trunk' + k), matrices: trees[k], channel: 0 }, { geometry: G('leaves' + k), matrices: trees[k], channel: 1, map: assets.tex.leaf }]);
+    return { matrices, tints, cast };
   }
 
-  /** Works out the shadows of the park and the pictures of its trees. Once, while loading. */
+  /** The trees of autumn and the snowy pines. Both stand on the same metres, one after the other. */
+  plant() {
+    const { scene, assets, mat } = this, G = (n) => assets.geometry(n), { snow } = mat.park;
+    const strip = (size, material, { matrices, tints }) => new Strip(scene, 20, [{ geometry: treeShape(size), material, order: 1, receive: false, matrices, tints }]);
+    // On the left they leave gaps for the valley and the city
+    const broad = this.grove({ base: 300, rows: [[5.6, 1.6, 9, 14], [9.8, 3.2, 9, 16], [14, 4, 0, 16]], small: 22, low: 0.55, size: [0.74, 0.34], dark: 0.16 });
+    const cold = this.grove({ base: 900, rows: [[5.4, 1.6, 17, 17], [8.2, 2.4, 20, 20], [12.4, 3.4, 20, 20]], small: 26, low: 0.6, size: [0.72, 0.42] });
+    this.trees = strip(BROAD, mat.broad, broad); this.pines = strip(PINES, mat.pines, cold);
+    this.casters = [
+      ...broad.cast.flatMap((matrices, kind) => [{ geometry: G('trunk' + (kind % 2)), matrices, channel: 0 }, { geometry: G('leaves' + (kind % 2)), matrices, channel: 1, map: assets.tex.leaf }]),
+      { geometry: pineShadow(), matrices: cold.cast.flat(), channel: 3 },
+    ];
+    this.flakes = flakes(snow, mat.time); this.rays = rays(snow, mat.time); scene.add(this.flakes, this.rays);
+  }
+
+  /** The light and the air of the landscape at that metre. Nothing is built or prepared here: only numbers change. */
+  weather(dist) {
+    const { from, to, light } = piece('snow', dist); this.mat.park.snow.value.set(from, to, light, 0);
+    this.flakes.visible = this.rays.visible = light > 0; this.drift.visible = light < 1; if (light === this.cold) return; this.cold = light;
+    const [evening, winter] = (this.airs ??= [ // the lights are the same as in src/quick.js
+      { sun: [5.2, 3.744, 2.236], bounce: [1.15, 0.989, 0.805], low: [0.36, 0.27, 0.15], fog: [0.80, 0.60, 0.46], thick: 0.0085, glow: [1, 0.72, 0.42], dust: [0.85, 0.62, 0.42] },
+      { sun: [3.9, 3.24, 2.57], bounce: [0.85, 0.94, 1.05], low: [0.55, 0.60, 0.72], fog: [0.77, 0.80, 0.86], thick: 0.0145, glow: [0.8, 0.66, 0.5], dust: [0.90, 0.94, 1] },
+    ]), mix = (key, color) => { const [a, b] = [evening[key], winter[key]]; color.setRGB(...a.map((v, i) => v + (b[i] - v) * light)); };
+    mix('sun', this.sun.color); mix('bounce', this.bounce.color); mix('low', this.dome.groundColor); mix('fog', this.scene.fog.color); mix('glow', this.halo.material.color);
+    this.scene.fog.density = evening.thick + (winter.thick - evening.thick) * light;
+    for (const { s } of this.puffs) mix('dust', s.material.color);
+  }
+
+  /** Works out the shadows of the park. Once, while loading. */
   bake(renderer) {
     const still = (mesh, channel) => ({ geometry: mesh.geometry, channel, matrices: Array.from({ length: mesh.count }, (_, i) => { const m = new THREE.Matrix4(); mesh.getMatrixAt(i, m); return m; }) });
     this.mat.park.value = bakeShade(renderer, [...this.casters, still(this.lamps[0], 0), still(this.curb, 2)]);
-    this.pictures.bake(renderer, this.scene, [0, 1].map((k) => this.casters[k * 2].matrices[0]), (camera) => this.mat.frame(camera, 0));
   }
 
-  /** Lamps, fallen leaves, flowers and drifting leaves: near things passing by are what make speed visible. */
+  /** Lamps, fallen leaves and drifting leaves: near things passing by are what make speed visible. */
   roadside() {
     const { scene, assets, mat } = this, o = new THREE.Object3D(), c = new THREE.Color();
     const make = (g, m, n, cast) => { const i = new THREE.InstancedMesh(g, m, n); i.castShadow = cast; i.receiveShadow = !cast; i.frustumCulled = false; return i; };
@@ -115,20 +131,17 @@ export class World {
     // These repeat every 20 m, like the ground they lie on
     const flat = new THREE.PlaneGeometry(0.17, 0.17); flat.rotateX(-Math.PI / 2);
     const litter = make(flat, mat.drift, 1260, false);
-    const petals = new THREE.BufferGeometry(), pp = [], pc = [], pn = [], pi = [];
-    for (let k = 0; k < 5; k++) { const a = (k / 5) * 6.283, b = pp.length / 3; for (const [r, h, w] of [[0, 0.2, 0], [0.045, 0.225, 0.42], [0.045, 0.225, -0.42], [0.072, 0.215, 0]]) { pp.push(Math.cos(a + w) * r, h, Math.sin(a + w) * r); pc.push(1, 1, r ? 1 : 0.35); pn.push(0, 1, 0); } pi.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
-    petals.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); petals.setAttribute('color', new THREE.Float32BufferAttribute(pc, 3)); petals.setAttribute('normal', new THREE.Float32BufferAttribute(pn, 3)); petals.setIndex(pi);
-    const flowers = make(petals, mat.petals, 1260, false);
+    const loose = make(flat, mat.drift, 1260, false); // on the ground of the trees, not quite flat: they give it depth
     for (let i = 0; i < 1260; i++) {
       const k = i % 180, tile = Math.floor(i / 180), z = 12 - tile * 20 - rnd(k, 11) * 20, side = rnd(k, 12) < 0.5 ? -1 : 1;
       const x = side * (2.42 - 2.3 * rnd(k, 13) ** 2.2);
       o.position.set(x, 0.022 + 0.012 * rnd(k, 14), z); o.rotation.set(0.25 * (rnd(k, 15) - 0.5), rnd(k, 16) * 6.28, 0.25 * (rnd(k, 17) - 0.5)); o.scale.setScalar(0.6 + 0.8 * rnd(k, 18)); o.updateMatrix(); litter.setMatrixAt(i, o.matrix);
       litter.setColorAt(i, c.setHSL(0.045 + 0.075 * rnd(k, 19), 0.75, 0.42 + 0.2 * rnd(k, 20)));
-      const clump = Math.floor(k / 9), fx = (clump % 2 ? 1 : -1) * (3 + 3.6 * rnd(clump, 21) + 0.8 * (rnd(k, 22) - 0.5));
-      o.position.set(fx, slope(fx) - 0.02, 12 - tile * 20 - rnd(clump, 23) * 19 - 0.9 * rnd(k, 24)); o.rotation.set(0, rnd(k, 25) * 6.28, 0); o.scale.setScalar(0.9 + 0.7 * rnd(k, 26)); o.updateMatrix(); flowers.setMatrixAt(i, o.matrix);
-      flowers.setColorAt(i, c.set(['#ffd23c', '#ffffff', '#c77dff', '#ff7a4d'][clump % 4]));
+      const far = side * (2.75 + 5 * rnd(k, 21) ** 1.3);
+      o.position.set(far, slope(far) + 0.015 + 0.03 * rnd(k, 22), 12 - tile * 20 - rnd(k, 23) * 20); o.rotation.set(1.1 * (rnd(k, 24) - 0.5), rnd(k, 25) * 6.28, 1.1 * (rnd(k, 26) - 0.5)); o.scale.setScalar(0.9 + 0.7 * rnd(k, 27)); o.updateMatrix(); loose.setMatrixAt(i, o.matrix);
+      loose.setColorAt(i, c.setHSL(0.02 + 0.10 * rnd(k, 28), 0.85, 0.40 + 0.2 * rnd(k, 29)));
     }
-    this.ground.add(...this.lamps, litter, flowers); this.small = [litter, flowers];
+    this.ground.add(...this.lamps, litter, loose); this.small = [litter, loose];
     this.drift = make(new THREE.PlaneGeometry(0.15, 0.15), mat.drift, 70, false);
     for (let i = 0; i < 70; i++) this.drift.setColorAt(i, c.setHSL(0.05 + 0.09 * rnd(i, 31), 0.8, 0.5));
     scene.add(this.drift);
@@ -148,7 +161,8 @@ export class World {
     const all = ['log', 'branch', 'bench', 'rock', 'bin', 'tree', 'pile', 'bone'].map((look, i) => this.makeRow({ id: -1 - i, look, lanes: [1], z: 0, depth: 1 }));
     for (const o of [...all, this.squirrel, this.flag, this.confetti, puff]) o.position.set(at.x, 0, at.z);
     puff.position.y = at.y; puff.visible = this.squirrel.visible = this.flag.visible = this.confetti.visible = true;
-    const park = [...this.trees.all, ...this.grass.all, ...this.lush.all].flat(); for (const m of park) { m.visible = true; m.frustumCulled = false; }
+    const park = [...this.trees.all, ...this.pines.all].flat(); for (const m of park) { m.visible = true; m.frustumCulled = false; } this.flakes.visible = this.rays.visible = true;
+    for (const g of all) g.traverse((o) => { o.frustumCulled = false; }); // the sun does not look there, and their shadows have to be prepared too
     const { rich } = this; for (this.rich of [true, false]) { for (const g of all) this.finish(g); draw(); } // with and without reflections
     this.rich = rich; for (const m of park) m.frustumCulled = true;
     this.scenery(0);
@@ -162,7 +176,7 @@ export class World {
   glow() { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.soft([[0, 0.9], [0.12, 0.42], [0.4, 0.13], [1, 0]]), color: new THREE.Color(1, 0.72, 0.42), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.8 })); s.position.copy(SUN).multiplyScalar(3000); s.scale.setScalar(2600); return s; }
 
   light() {
-    this.sun = new THREE.DirectionalLight(new THREE.Color(1, 0.72, 0.43), 5.2); this.sun.castShadow = true;
+    this.sun = new THREE.DirectionalLight(); this.sun.castShadow = true;
     // The sun only has to look at the path, where everything that moves is: seen from it, that is this box around the point it aims at
     const right = (this._r = new THREE.Vector3(0, 1, 0).cross(SUN).normalize()), up = (this._u = SUN.clone().cross(right)), corner = new THREE.Vector3(), box = { left: 0, right: 0, top: 0, bottom: 0, near: 1, far: 70 };
     for (const x of [-2.9, 2.9]) for (const y of [0, 4.6]) for (const z of [8, -21]) {
@@ -170,8 +184,9 @@ export class World {
       box.left = Math.min(box.left, a); box.right = Math.max(box.right, a); box.bottom = Math.min(box.bottom, b); box.top = Math.max(box.top, b);
     }
     Object.assign(this.sun.shadow.camera, box); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03; this.sun.shadow.radius = 3;
-    this.bounce = new THREE.DirectionalLight(new THREE.Color(1, 0.86, 0.70), 1.15);
-    this.scene.add(this.sun, this.sun.target, this.bounce, this.bounce.target, new THREE.HemisphereLight(new THREE.Color(0.62, 0.74, 1), new THREE.Color(0.36, 0.27, 0.15), 1.25));
+    this.bounce = new THREE.DirectionalLight(); // their colours: weather()
+    this.dome = new THREE.HemisphereLight(new THREE.Color(0.62, 0.74, 1), new THREE.Color(), 1.25);
+    this.scene.add(this.sun, this.sun.target, this.bounce, this.bounce.target, this.dome);
     const blob = new THREE.PlaneGeometry(1, 1); blob.rotateX(-Math.PI / 2);
     const m = new THREE.MeshBasicMaterial({ map: this.soft([[0, 0.75], [0.5, 0.35], [1, 0]]), color: 0x000000, transparent: true, depthWrite: false, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
     this.blobs = [new THREE.Mesh(blob, m), new THREE.Mesh(blob, m.clone())]; this.blobs[0].scale.set(0.95, 1, 1.9); this.blobs[1].scale.set(0.85, 1, 0.85); this.scene.add(...this.blobs);
@@ -187,7 +202,7 @@ export class World {
   leash() {
     const N = 20, g = new THREE.BufferGeometry(), idx = []; this.leashPos = new Float32Array(N * 4 * 3);
     for (let i = 0; i < N - 1; i++) for (let k = 0; k < 4; k++) { const a = i * 4 + k, b = i * 4 + ((k + 1) % 4); idx.push(a, b, a + 4, b, b + 4, a + 4); }
-    g.setAttribute('position', new THREE.BufferAttribute(this.leashPos, 3)); g.setIndex(idx); this.leashMesh = new THREE.Mesh(g, this.mat.leash); this.leashMesh.castShadow = true; this.leashMesh.frustumCulled = false; this.scene.add(toActors(this.leashMesh));
+    g.setAttribute('position', new THREE.BufferAttribute(this.leashPos, 3)); g.setIndex(idx); this.leashMesh = new THREE.Mesh(g, this.mat.leash); this.leashMesh.castShadow = true; this.leashMesh.customDepthMaterial = SHADOW.still; this.leashMesh.frustumCulled = false; this.scene.add(toActors(this.leashMesh));
   }
   drawLeash(a, b, sag, t) {
     const N = 20, P = this.leashPos, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
@@ -293,11 +308,10 @@ export class World {
   reset() { for (const g of this.rows.values()) this.scene.remove(g); this.rows.clear(); for (const p of this.puffs) { p.life = 0; p.s.visible = false; } this.confetti.userData.age = 9; this.confetti.visible = false; }
 
   scenery(dist) {
-    const { rich } = this;
-    this.trees.place(dist, { behind: 9, detailed: rich ? 41 : 21, reach: this.reach });
-    const { detailed, reach } = this.lawn;
-    this.grass.place(dist, { behind: 4, detailed, reach });
-    this.lush.place(dist, { behind: 4, detailed, reach: rich ? reach : -99 });
+    const snowy = (m) => landscapeAt(m) === 'snow';
+    this.weather(dist);
+    this.trees.place(dist, { behind: 9, reach: this.reach, shown: (m) => !snowy(m) });
+    this.pines.place(dist, { behind: 9, reach: this.reach, shown: snowy });
     this.ground.position.z = -Math.floor(dist / 20) * 20;
   }
 
@@ -323,9 +337,6 @@ export class World {
     this.floor[0].material = rich ? this.mat.tiles : this.mat.path;
     this.reach = [84, 84, 108, 126, 146][level];
     for (const m of this.small) m.count = 180 * [2, 2, 2, 3, 5][level]; // whole 20 m stretches, nearest first
-    const drawn = [0.45, 0.55, 0.75, 1, 1][level], total = this.blades[0].index.count / 9; this.lawn = rich ? { detailed: 14, reach: 104 } : { detailed: 8, reach: 80 };
-    this.blades.forEach((g, far) => { g.setDrawRange(0, Math.floor(total * drawn * (far ? FAR_SHARE : 1)) * (far ? 3 : 9)); });
-    this.mat.lawn.value.set(fullUntil(this.lawn.detailed), this.lawn.reach, drawn, [1.8, 1.7, 1.45, 1.35, 1.2][level]); // fewer blades, each one wider
     const { shadow } = this.sun, c = shadow.camera; this.texel = 26 / [1024, 1024, 1024, 1280, 2560][level];
     const wide = Math.ceil((c.right - c.left) / this.texel), high = Math.ceil((c.top - c.bottom) / this.texel);
     if (shadow.mapSize.x !== wide) { shadow.mapSize.set(wide, high); c.right = c.left + wide * this.texel; c.top = c.bottom + high * this.texel; c.updateProjectionMatrix(); shadow.map?.dispose(); shadow.map = null; }
