@@ -2,7 +2,7 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
-**Ahora:** etapa 3. La base visual ya se renovó (rama `perf/visual-base`); falta aprobarla y medirla en el celular. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
+**Ahora:** etapa 3. La base visual ya se renovó (rama `perf/visual-base`) y Media llega a 55 fps en el Redmi; falta el último tramo hasta 60 y aprobar cómo se ve. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
 
 ## Etapas
 
@@ -12,7 +12,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 
 | Etapa | Qué trae | Estado |
 |---|---|---|
-| 3. Rendimiento en el celular | Media a 60 fps en el Redmi, y la decisión del motor | Falta medir en el celular |
+| 3. Rendimiento en el celular | Media a 60 fps en el Redmi, y la decisión del motor | 55 de 60 fps en Media |
 | 4. Calidad: el primer paisaje realista | Un paisaje con la calidad final y el paso desde el parque | Pendiente |
 
 ### Lo sencillo: mucho resultado con poco trabajo
@@ -44,10 +44,24 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 
 ## Para retomar
 
-1. **Medir en el celular.** Abrir `tests/phone.html` en el Redmi Note 17. La meta es calidad Media a 60 fps.
-2. **Confirmar las propuestas** marcadas en este plan.
-3. **Seguir la etapa 3** con lo que falta optimizar.
-4. **Antes de la etapa 12**, elegir dónde guardar las puntuaciones.
+1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
+2. **Bajar el costo del camino.** Es la parte más cara en el Redmi: 2,8 ms, y sin relieve se ahorran 2,2. Después sigue el pasto lejano como imagen, con 1,2 ms.
+3. **Corregir la elección automática de calidad** en `cost()`, de `src/main.js`. Espera a la gráfica en cada dibujo, y en el celular eso alarga el tiempo: puede elegir un nivel más bajo del que el equipo soporta.
+4. **Volver a medir en el celular** con `tests/parts.html`. La meta es Media a 60 fps, y después 10 minutos seguidos.
+5. **Aprobar cómo se ve** Media en el celular y unir la rama a `main`, que publica el juego.
+6. **Confirmar las propuestas** marcadas en este plan.
+7. **Antes de la etapa 12**, elegir dónde guardar las puntuaciones.
+
+### Continuar en otra computadora
+
+1. Descargar la rama: `git clone -b perf/visual-base https://github.com/Dav416/NohaGame.git`
+2. Abrir el juego: `cd NohaGame/prototipo`, `node tools/serve.mjs` y visitar http://localhost:8123.
+3. Comprobar que todo funciona: `npm test`. No hace falta instalar nada.
+4. Solo para volver a generar modelos o imágenes: `npm install` y Blender 4.5.
+
+Para medir en el celular, el juego se tiene que servir a la red local; `serve.mjs` solo responde en la misma computadora. Con XAMPP, la carpeta va dentro de `htdocs` y el celular abre `http://<IP de la computadora>/NohaGame/prototipo/tests/parts.html`. El resultado también queda en el registro de Apache (`access.log`), en la línea con `?result=`.
+
+El detalle de cada paso está en `odd/tasks/visual-base.md`.
 
 Para ajustar los huesos, los valores están en `prototipo/src/rules.js`:
 
@@ -88,7 +102,10 @@ Lo marcado como **propuesta** todavía no está aprobado.
 
 ### 3. Rendimiento en el celular
 
-- [ ] Medir en el Redmi Note 17 con `tests/phone.html`: Media a 60 fps, y después 10 minutos seguidos.
+- [x] Medir en el Redmi Note 17 qué cuesta cada parte, con `tests/parts.html`.
+- [x] Personajes y obstáculos sin reflejos en Media y Baja: de 35 a 55 fps.
+- [ ] Media a 60 fps en el Redmi, y después 10 minutos seguidos.
+- [ ] Que la elección automática de calidad acierte en celulares.
 - [ ] Aprobar la base visual y unirla a `main`.
 - [ ] Aplicar lo que falta: hojas ajustadas a su silueta, camino más barato y filtrado de texturas. La lista está en [OPTIMIZACION.md](OPTIMIZACION.md#qué-falta-optimizar).
 - [ ] Con esos números, confirmar three.js o probar un motor nativo, **antes** de crear más contenido. Las condiciones están en [OPTIMIZACION.md](OPTIMIZACION.md#motor).

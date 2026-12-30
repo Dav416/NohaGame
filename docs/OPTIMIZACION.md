@@ -22,7 +22,29 @@ La meta es el Redmi Note 17: Snapdragon 6s 4G Gen 2 con gráfica Adreno 610, de 
 | Intel integrada, 1262x624, Media | 50 fps | 68 fps |
 | Intel integrada, 1902x984, Media | 32 fps | 43 fps |
 | Sin tarjeta gráfica, 900x500, Media | unos 160 ms por cuadro | 88 ms por cuadro |
-| Redmi Note 17 | Baja a 60 fps | **Sin medir** |
+| Redmi Note 17, Media | 35 fps, 27 ms por cuadro | 55 fps, 16,2 ms por cuadro |
+
+### Qué cuesta cada parte en el Redmi (medido)
+
+Media, paisaje al 60 %, 30 de diciembre de 2026. Margen de error: 0,9 ms.
+
+| Parte | Cuesta |
+|---|---|
+| Camino, suelo y cordón | 2,8 ms |
+| Obstáculos | 1,9 ms |
+| Árboles | 1,9 ms |
+| Pasto cercano | 1,5 ms |
+| Noha | 1,5 ms |
+| Pasto lejano | 1,2 ms |
+| Enano | 0,8 ms |
+| Cielo, valle y ciudad | cerca de 0,6 ms (una sola vuelta válida) |
+| Sombras en movimiento | 0,5 ms |
+| Faroles, flores y hojas | cerca de 0,4 ms (una sola vuelta válida) |
+
+- **Lo que más pesaba eran los reflejos** de personajes y obstáculos: 10,6 ms por cuadro. Ahora solo están en Alta.
+- **Obstáculos lejanos como imagen:** no conviene, el ahorro queda dentro del margen de error.
+- **El procesador** usa 7,9 ms por cuadro, con picos de 31. La mayor parte (6,2) es pedir los dibujos.
+- **Medir siempre en el celular:** en una Intel integrada los reflejos costaban 1,6 ms. Y no se debe esperar a la gráfica en cada dibujo: en el Redmi eso daba 66 ms en vez de 28.
 
 ## Realismo que un celular puede mostrar
 
@@ -109,13 +131,13 @@ Subway Surfers City también carga su mundo por tramos y los reutiliza [6].
 | Consejo | En Noha | Qué falta |
 |---|---|---|
 | Superficies opacas siempre que se pueda [7]; los recortes por transparencia pueden anular el descarte de lo tapado en Adreno [8] | El pasto es geometría; las hojas usan recorte | Ajustar la malla a la silueta de las hojas: un autor midió cerca de 30 % menos píxeles con 5 vértices [9] |
-| Pasar trabajo del píxel al vértice [7] | Hecho en plantas y suelo: el mayor ahorro | Camino, cordón y corteza |
+| Pasar trabajo del píxel al vértice [7] | Hecho en plantas y suelo | Camino, cordón y corteza |
 | Texturas comprimidas ASTC o ETC2 [2] [8] | No | Hacerlo con el primer paisaje nuevo |
 | Filtrado anisotrópico de 2x como máximo [2] | Color a 4x, relieve a 1x | Bajar el color a 2x en equipos modestos |
 | Poco relieve en gama baja [2] | A la mitad de tamaño en equipos modestos | Probar sin relieve en Baja |
 | Media precisión en los cálculos [8] | No | Probar en los materiales propios |
 | Pocas pasadas de dibujo [8] | Paisaje, personajes y sombras | Medir el paso final en el Redmi |
-| Entre 100 y 200 llamadas de dibujo en gama baja [10] | 75 en Media (medido) | — |
+| Entre 100 y 200 llamadas de dibujo en gama baja [10] | 105 en Media (medido) | Juntar las de los obstáculos |
 
 **Texturas comprimidas:** se descartaron en la renovación visual porque su lector suma unos 0,6 MB. Con varios paisajes cambia la cuenta: ocupan cerca de un cuarto de la memoria (cálculo: 1 byte por píxel contra 4).
 
@@ -170,7 +192,7 @@ Un tramo de 160 m del bosque de pinos, con la calidad final:
 
 ## Lo que no sabemos
 
-- La fluidez actual en el Redmi y si se mantiene con el calor.
+- Si la fluidez del Redmi se mantiene con el calor.
 - La diferencia entre Chrome y una app: no hay datos confiables.
 - Si los límites de cada paisaje son realistas.
 
