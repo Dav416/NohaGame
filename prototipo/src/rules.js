@@ -11,12 +11,12 @@ export const MAX_HP = 6; // three hearts, two halves each
  * chain: chance that a group has more than one. longest: most obstacles in a group.
  * warn: seconds to hold her once she pulls. escape: seconds left to dodge if you could not.
  * hard: chance that a solid obstacle closes two lanes.
- * bones: metres before the first piece of a bone. Without it there are none.
+ * bones: metres before the first piece of a bone. guard: obstacles in a row before the last piece.
  * Competitive uses half the pace and gear of free, so it gets hard twice as fast, and its limits are higher.
  */
 export const ENDLESS = {
-  free: { pace: 1600, gear: 600, base: 9.5, top: 20, react: [1.5, 0.85], link: [1.05, 0.76], chain: [0.2, 0.65], longest: 3, warn: [1, 0.7], escape: [1.05, 0.8], hard: 0.4 },
-  competitive: { pace: 800, gear: 300, base: 12.5, top: 29.5, react: [0.74, 0.36], link: [0.76, 0.5], chain: [0.6, 0.97], longest: 5, warn: [0.68, 0.42], escape: [0.74, 0.56], hard: 0.75, bones: 1000 },
+  free: { pace: 1600, gear: 600, base: 9.5, top: 20, react: [1.5, 0.85], link: [1.05, 0.76], chain: [0.2, 0.65], longest: 3, warn: [1, 0.7], escape: [1.05, 0.8], hard: 0.4, bones: 1000, guard: 4 },
+  competitive: { pace: 800, gear: 300, base: 12.5, top: 29.5, react: [0.74, 0.36], link: [0.76, 0.5], chain: [0.6, 0.97], longest: 5, warn: [0.68, 0.42], escape: [0.74, 0.56], hard: 0.75, bones: 1000, guard: 6 },
 };
 
 export const TUNING = {
@@ -44,7 +44,6 @@ export const TUNING = {
   boneEvery: 200, // metres from one piece to the next, caught or not
   boneWait: 800, // metres without pieces after the first bone
   boneLonger: 200, // and how many more after each one that follows
-  boneRow: 6, // obstacles in a row that guard the last piece
   boneReach: [0.65, 0.8], // seconds from the obstacle before a piece to the piece: the first ones, and the last
   boneTrap: 0.6, // seconds from one of the first pieces to the obstacle that closes its lane
   yankEvery: [2, 1], // least groups between pulls, at the start and at the end
@@ -62,7 +61,7 @@ export function createGame({ mode = 'free', seed = 1 } = {}) {
     mode, spec: ENDLESS[mode], rng: (seed * 7919 + 104729) % 2147483647 || 1,
     phase: 'walk', t: 0, dist: 0, speed: TUNING.walkSpeed, hp: MAX_HP,
     lane: 1, x: LANES[1], y: 0, vy: 0, duck: 0, safe: 0,
-    rows: [], nextRowAt: 0, sinceYank: 0, free: 1, wantJump: 0, stumble: 0, wantSide: 0, surge: 0, surgeEnd: 0, gear: 0, yank: null, nextBone: ENDLESS[mode].bones ?? Infinity, boneFrom: ENDLESS[mode].bones ?? Infinity, pieces: 0, bones: 0, events: [], nextId: 1,
+    rows: [], nextRowAt: 0, sinceYank: 0, free: 1, wantJump: 0, stumble: 0, wantSide: 0, surge: 0, surgeEnd: 0, gear: 0, yank: null, nextBone: ENDLESS[mode].bones, boneFrom: ENDLESS[mode].bones, pieces: 0, bones: 0, events: [], nextId: 1,
   };
   g.nextRowAt = TUNING.walkSpeed * TUNING.walkTime + 22;
   return g;
@@ -133,7 +132,7 @@ function addTrial(g) {
   if (nextRandom(g) < 0.5) {
     const depth = metres(g, z, TUNING.pile) / 2;
     z += depth; put(g, z, { type: 'low', lanes: [0, 1, 2], look: 'pile', depth }); z += depth; last = 'jump';
-  } else for (let i = 0; i < TUNING.boneRow; i++) {
+  } else for (let i = 0; i < g.spec.guard; i++) {
     const move = pickMove(g, last ?? g.lastMove);
     if (i) z += metres(g, z, Math.max(along(g, g.spec.link, z), jumps(last) && jumps(move) ? TUNING.jumpLink : 0) * (1 + 0.12 * nextRandom(g)));
     addGate(g, z, move, { near: i > 0 }); last = move;

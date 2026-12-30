@@ -27,12 +27,12 @@ Para ajustar los huesos, los valores están en `prototipo/src/rules.js`:
 
 | Valor | Qué cambia | Hoy |
 |---|---|---|
-| `ENDLESS.competitive.bones` | Metros antes del primer trozo | 1000 |
+| `bones`, en cada modo de `ENDLESS` | Metros antes del primer trozo | 1000 |
+| `guard`, en cada modo de `ENDLESS` | Obstáculos seguidos que protegen el último trozo | 4 en libre, 6 en competitivo |
 | `TUNING.boneEvery` | Metros entre un trozo y el siguiente | 200 |
 | `TUNING.boneWait` | Metros sin trozos después del primer hueso | 800 |
 | `TUNING.boneLonger` | Metros que se suman a esa espera con cada hueso | 200 |
 | `TUNING.boneTrap` | Segundos hasta que se cierra el carril de los dos primeros trozos | 0,6 |
-| `TUNING.boneRow` | Obstáculos seguidos que protegen el último trozo | 6 |
 | `TUNING.pile` | Segundos que dura el cruce de la pila de troncos | 0,24 |
 
 Después de cambiarlos, `npm test` y `node tools/difficulty.mjs` muestran si el juego sigue siendo justo y hasta dónde llega cada tipo de jugador.
@@ -50,7 +50,7 @@ Después de cambiarlos, `npm test` y `node tools/difficulty.mjs` muestran si el 
 
 ### 2. Huesos
 
-- [x] Solo en competitivo.
+- [x] En los dos modos; en libre, el último trozo está menos protegido.
 - [x] Tres trozos completan un hueso, que recupera medio corazón. Un indicador arriba a la derecha se llena con ellos.
 - [x] Aparecen desde los 1000 m, solo cuando falta vida, cada 200 m más o menos.
 - [x] Los dos primeros tientan a un carril que se cierra; el último está detrás de un súper obstáculo o de varios seguidos.
