@@ -3,9 +3,9 @@ import * as THREE from 'three';
 export const SUN = new THREE.Vector3(-0.42, 0.40, -0.81).normalize();
 /** The park repeats every this many metres, so all of it is built, and its shadows worked out, before the run. */
 export const LOOP = 160;
-const WIDE = 32; // metres of ground, across, that keep park shadows
+export const WIDE = 32; // metres of ground, across, that keep park shadows
 /** Follows the sun from a point down to the height of the path: everything on one ray of light ends at the same place. */
-const FALL = `vec2(${(-SUN.x / SUN.y).toFixed(5)},${(-SUN.z / SUN.y).toFixed(5)})`;
+export const FALL = `vec2(${(-SUN.x / SUN.y).toFixed(5)},${(-SUN.z / SUN.y).toFixed(5)})`;
 const wrap = THREE.MathUtils.euclideanModulo;
 
 /** Things repeated along the park, cut in stretches of `size` metres. Each stretch has a near and a far version. */

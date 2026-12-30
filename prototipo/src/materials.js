@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SUN, shade } from './park.js';
 import { GROW, TURF } from './grass.js';
+import { quickPlant, quickSoil } from './quick.js';
 
 const NOISE = `
 uniform sampler3D noiseMap;
@@ -73,9 +74,17 @@ export function makeMaterials(assets, renderer) {
   const noiseMap = { value: noiseTexture() }, sunView = SUN.clone(), time = { value: 0 };
   const sway = 'transformed.x+=sin(time*1.7+position.x*2.+position.z*1.3+instanceMatrix[3].z)*.05*max(position.y,0.)*max(position.y,0.);';
   const { tex } = assets;
-  const leafMaps = { map: tex.leaf, alphaTest: 0.5 };
+  const leafMaps = { map: tex.leaf, alphaTest: 0.5 }, moved = { time };
+  /** The same plants and soil with their light worked out per corner: what low and medium use. */
+  const quick = {
+    leaves: quickPlant({ through: 1.5, map: tex.leaf, park }),
+    grass: quickPlant({ through: 1.1, shaded: true, vertex: sway + GROW, attributes: 'attribute vec3 blade;uniform vec4 lawn;', uniforms: { ...moved, lawn }, park }),
+    petals: quickPlant({ through: 0.9, shaded: true, vertex: sway, uniforms: moved, park }),
+    drift: quickPlant({ through: 1.4, shaded: true, map: tex.leaf, colors: false, park }),
+    ground: quickSoil({ map: tex.ground.map, park }),
+  };
   return {
-    park, lawn,
+    park, lawn, quick,
     /** Cheaper version of a material: matte, in plain colours or with the colour texture alone. */
     light(material) {
       if (!lights.has(material)) { const [color, o] = recipes.get(material); lights.set(material, pbr(color, { ...o, maps: o.maps && { map: o.maps.map }, normal: 0, glsl: '', matte: true, live: false, fill: 0.3 })); }

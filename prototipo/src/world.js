@@ -310,10 +310,16 @@ export class World {
     const flat = covers(Math.atan2(ahead.x, -ahead.z), half); this.view.far.value = flat; for (const m of this.valley) m.visible = !flat;
   }
 
+  /** Plants and soil with every pixel lit on its own (rich), or the quick ones. */
+  dress(rich) {
+    const { mat } = this, use = (list, name) => { for (const m of list) if (m.material === mat[name] || m.material === mat.quick[name]) m.material = rich ? mat[name] : mat.quick[name]; };
+    use(this.trees.all.flat(), 'leaves'); use([...this.grass.all, ...this.lush.all].flat(), 'grass'); use(this.floor, 'ground'); use([this.small[0], this.drift], 'drift'); use([this.small[1]], 'petals');
+  }
+
   quality(level, rich = false) { // 0 lowest, 4 highest
-    this.rich = rich; this.floor[0].material = rich ? this.mat.tiles : this.mat.path;
+    this.rich = rich; this.dress(rich); this.floor[0].material = rich ? this.mat.tiles : this.mat.path;
     this.reach = [84, 84, 108, 126, 146][level];
-    for (const m of this.small) m.count = 180 * [2, 2, 4, 7, 7][level]; // whole 20 m stretches, nearest first
+    for (const m of this.small) m.count = 180 * [2, 2, 2, 3, 5][level]; // whole 20 m stretches, nearest first
     const drawn = [0.45, 0.55, 0.75, 1, 1][level], total = this.blades[0].index.count / 9; this.lawn = rich ? { detailed: 32, reach: 104 } : { detailed: 8, reach: 80 };
     this.blades.forEach((g, far) => { g.setDrawRange(0, Math.floor(total * drawn * (far ? FAR_SHARE : 1)) * (far ? 3 : 9)); });
     this.mat.lawn.value.set(fullUntil(this.lawn.detailed), this.lawn.reach, drawn, [1.8, 1.7, 1.45, 1.35, 1.2][level]); // fewer blades, each one wider
