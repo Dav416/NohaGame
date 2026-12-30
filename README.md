@@ -73,9 +73,9 @@ Se elige en **Configuración**. La primera vez, el juego mide el equipo y propon
 
 | Nivel | Para qué equipos | Cómo se ve |
 |---|---|---|
-| Baja | Celulares modestos | Paisaje a menor resolución y con menos pasto, sin sombras de personajes ni obstáculos y con sombras fijas del parque. Durante la carrera, los personajes usan modelos y texturas más simples |
+| Baja | Celulares modestos | Paisaje a menor resolución, sin sombras de personajes ni obstáculos y con sombras fijas del parque. Durante la carrera, los personajes usan modelos y texturas más simples |
 | Media | La mayoría | Personajes con todas sus texturas y todas las sombras; la resolución del paisaje se ajusta al equipo |
-| Alta | Computadoras con tarjeta gráfica dedicada | Además, personajes y casi todos los obstáculos que reflejan el cielo, rayos de sol, resplandor de atardecer, baldosas que reflejan la luz, el doble de pasto, bordes suaves y sombras más finas |
+| Alta | Computadoras con tarjeta gráfica dedicada | Además, personajes y casi todos los obstáculos que reflejan el cielo, rayos de sol, resplandor de atardecer, baldosas que reflejan la luz, bordes suaves y sombras más finas |
 
 Mediciones anteriores al paisaje en imágenes, que varían entre partidas:
 
@@ -110,7 +110,7 @@ Si va lento y tu computadora tiene dos tarjetas gráficas, elige **Alto rendimie
 
 ## Cómo está hecho
 
-Para que sea fluido, casi todo queda listo durante la carga: el parque completo, sus sombras y la calidad que el equipo puede sostener. En la partida solo se calculan las sombras de lo que se mueve, los árboles lejanos, el valle y la ciudad son imágenes, y no se dibuja lo que queda fuera de la cámara. La calidad solo baja en plena partida si el juego va realmente lento.
+Para que sea fluido, casi todo queda listo durante la carga: el parque completo, sus sombras y la calidad que el equipo puede sostener. En la partida solo se calculan las sombras de lo que se mueve, los árboles, el valle y la ciudad son imágenes, y no se dibuja lo que queda fuera de la cámara. La calidad solo baja en plena partida si el juego va realmente lento.
 
 Los modelos están separados por paquetes (`park`, `props`, `noha` y `gnome`), para agregar otros paisajes o personajes sin cargar todo. Con `https` o en `localhost`, el navegador guarda el juego: la siguiente vez abre sin volver a descargar los modelos y funciona sin conexión.
 
@@ -127,10 +127,10 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `src/ending.js` | El final del paseo: cuánto lo arrastra Noha, dónde frenan para no quedar sobre un obstáculo y cuándo sale el aviso |
 | `src/noha.js`, `src/gnome.js` | Movimiento de los personajes |
 | `src/world.js`, `src/materials.js` | Paisaje, luz y superficies |
-| `src/grass.js`, `src/quick.js` | Pasto, y la luz económica de las plantas y el suelo |
-| `src/pictures.js` | El valle y los árboles lejanos dibujados como imágenes |
+| `src/quick.js` | La luz económica de las plantas, el camino, los obstáculos y el suelo cubierto de hojas |
+| `src/pictures.js` | El cielo, con el valle o las montañas nevadas delante |
 | `src/landscapes.js` | Qué paisaje toca en cada metro: uno nuevo cada 600 m |
-| `src/pines.js` | El bosque nevado: pinos, copos y rayos de luz |
+| `src/forest.js` | Los árboles de cada paisaje, que son imágenes, y los copos y rayos de luz de la nieve |
 | `src/park.js` | Arma el parque en tramos que se repiten cada 160 m y calcula sus sombras una sola vez, al cargar |
 | `src/stage.js` | Dibuja el paisaje a su propia resolución, los personajes a la de la pantalla y los efectos de luz de la calidad alta |
 | `src/framing.js` | Calcula dónde poner la cámara para que Noha se vea completa en el inicio de cualquier celular |
@@ -141,7 +141,8 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `tools/pack.mjs` | Separa los modelos en paquetes y los reduce; `bake.mjs` lo usa al terminar |
 | `tools/stamp.mjs` | Marca cada archivo de `assets/` según su contenido, para que los dispositivos sepan cuál cambió |
 | `tools/valley.py` | Dibuja el valle y la ciudad en Blender 4.5; con `winter`, las montañas nevadas |
-| `tools/pines.py` | Hace crecer los pinos nevados en Blender 4.5 y los fotografía |
+| `tools/autumn.py`, `tools/pines.py` | Hacen crecer los árboles de otoño y los pinos nevados en Blender 4.5, hoja por hoja, y los fotografían. El primero también hace el suelo de hojas |
+| `tools/studio.py` | Lo que comparten: luz, cámara y colores finales |
 | `tools/obstacles.py` | Modela el tronco, la banca y la rama en Blender 4.5 y pinta su luz en la textura |
 | `tools/noha.py` | Hace crecer el pelaje de Noha en Blender 4.5 y lo pasa al modelo liviano |
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
@@ -166,6 +167,7 @@ Para rehacer el valle (tarda alrededor de un minuto y medio):
 blender -b --factory-startup --python tools/valley.py
 blender -b --factory-startup --python tools/valley.py -- 2048 40 winter
 blender -b --factory-startup --python tools/pines.py
+blender -b --factory-startup --python tools/autumn.py
 node tools/stamp.mjs
 ```
 

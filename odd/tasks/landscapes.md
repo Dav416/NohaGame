@@ -10,13 +10,16 @@ Branch `feat/landscapes`. One merge at the end, after the user approves; push is
 - S4. Obstacles change their look, not their size nor the way to dodge them: `src/rules.js` does not change.
 - S5. First only the snowy forest, whole, with its way in from the park. The others follow the same recipe after the user approves it. Meanwhile the route is autumn, snow, autumn.
 - S6. docs/PLAN.md and docs/OPTIMIZACION.md tell the agreed route.
+- S7. Autumn: "podemos cambiar el pasto por puras hojas regadas del otoño y que sean de los colores del otoño y los árboles se ven mucho mejor en el mundo de nieve": no grass, the ground covered with leaves in autumn colours, and trees made like those of the snow.
 
 ## Tasks
 
 - [x] T1 (S1, S6) The plan in the documents. Inline.
 - [x] T2 (S2) Pictures: pines and winter backdrop, with their Blender scripts. Inline.
 - [x] T3 (S1-S5) The forest in the game and the change of landscape. Inline.
-- [ ] T4 (S2-S4) Checks, pictures for the user, measures. The Redmi is measured by the user.
+- [x] T4 (S2-S4) Checks, pictures for the user, measures. The Redmi was measured by the user. Commits 9f61102, 0273918, 83759c8.
+- [x] T5 (S2, S7) Autumn made again with pictures. Inline.
+- [ ] T6 (S7) The user approves the new autumn and measures it on the Redmi.
 
 ## Log
 
@@ -26,3 +29,5 @@ Branch `feat/landscapes`. One merge at the end, after the user approves; push is
 - L4, built. Snow costs less than the park: 57k triangles against 233k; 0.43 ms a frame against 0.54 (GTX 1650), 1.95 against 2.91 (Intel UHD). A first reading said 82 % and then 125 %: noise, so the page now alternates nine rounds.
 - L5, found by the new page and also present in main: the first tree on the path prepared a shadow program in the middle of the run (85 ms on the Intel). three.js shares one depth material and rebuilds it depending on draw order. Fixed with SHADOW in src/stage.js: 15 ms.
 - L6, checks: `npm test` 120/120; live, offline, settings, modes, phones, sound, parts and landscapes pages passed. Autumn compared with main: under 0.5 % of points differ by more than 12. Contrast in snow, target 25: log 30-34, bin 29-36, rock 23-32, branch 23-27, tree 23-25, bench 20-26. Next: the user approves the look and measures the Redmi.
+- L7, user, with the Redmi (Medium): park 16.09 ms, snow 11.14, while it changes 18.79; 52-53 fps; nothing prepared: "Quedó espectacular, y teniendo en cuenta ese mapa podemos mejorar el de otoño, podemos cambiar el pasto por puras hojas regadas del otoño y que sean de los colores del otoño y los árboles se ven mucho mejor en el mundo de nieve". The snowy forest is approved.
+- L8, autumn built. Park 231k to 53k triangles; 0.51 to 0.38 ms (GTX 1650), 3.89 to 3.12 (Intel UHD); while it changes 0.48 to 0.37 and 4.14 to 3.07. landscapes.html now keeps the quietest round, since the median moved with the noise of the PC. Contrast in autumn 25-42. The snow looks as approved (mean difference 1.8 of 255). Grass and flowers removed; they are in git before this change if spring needs them.

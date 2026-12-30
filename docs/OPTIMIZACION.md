@@ -90,8 +90,8 @@ Los metros salen de nuestros jugadores simulados y del ritmo del juego, sin cont
 
 | Metros | Paisaje | Luz | Estado |
 |---|---|---|---|
-| 0 | Parque sobre la ciudad, en otoño | Atardecer dorado | Listo |
-| 600 | Bosque de pinos nevado | Niebla fría con rayos de sol | Hecho, por aprobar y medir en el Redmi |
+| 0 | Parque sobre la ciudad, en otoño | Atardecer dorado | Rehecho con imágenes; por aprobar y medir en el Redmi |
+| 600 | Bosque de pinos nevado | Niebla fría con rayos de sol | Aprobado |
 | 1200 | Lago de montaña en primavera, con pinos y flores | Mañana clara, reflejo pintado en el fondo | Pendiente |
 | 1800 | Pueblo de piedra | Hora azul, faroles encendidos | Pendiente |
 | 2400 | Alta montaña: roca, viento y nubes por debajo | Luz fría | Pendiente |
@@ -99,12 +99,22 @@ Los metros salen de nuestros jugadores simulados y del ritmo del juego, sin cont
 
 Mientras falten los demás, después de la nieve vuelve el otoño.
 
-### Cómo está hecho el bosque nevado
+### Cómo están hechos el otoño y el bosque nevado
 
-- **Los pinos son imágenes.** Se modelan en Blender aguja por aguja (`tools/pines.py`) y en el juego cada uno es una lámina de dos triángulos que mira al jugador. El fondo de montañas también es una imagen.
-- **Pesa menos que el parque** (medido en Media): 57 mil triángulos contra 233 mil. Un cuadro toma 0,43 ms contra 0,54 en una GTX 1650, y 1,95 contra 2,91 en una Intel UHD. Falta el Redmi.
-- **El cambio no prepara nada en plena carrera.** Todo se carga al principio (0,5 MB más); en el límite solo cambian números: dónde empieza la nieve, la luz y el aire. `tests/landscapes.html` lo comprueba y también sirve en el celular.
-- **Los obstáculos son los mismos**, más oscuros y con nieve encima para destacar sobre el blanco. Diferencia de color con lo que tienen detrás: tronco 30-34, tacho 29-36, piedra 23-32, rama 23-27, árbol 23-25, banca 20-26. La meta es 25.
+- **Los árboles son imágenes.** Se modelan en Blender hoja por hoja (`tools/autumn.py`, `tools/pines.py`) y en el juego cada uno es una lámina de dos triángulos que mira al jugador. El fondo y el suelo de hojas también son imágenes. Ya no hay pasto ni flores en 3D.
+- **En el Redmi** (30 de diciembre de 2026, Media), con el parque anterior: parque 16,1 ms por cuadro, nieve 11,1 y 18,8 mientras cambia. Falta medir el otoño nuevo.
+- **El otoño nuevo cuesta menos que el parque anterior** (Media, la ronda más limpia):
+
+| | Antes | Ahora |
+|---|---|---|
+| Triángulos del parque | 231 mil | 53 mil |
+| Parque, GTX 1650 | 0,51 ms | 0,38 ms |
+| Parque, Intel UHD | 3,89 ms | 3,12 ms |
+| Mientras cambia, GTX 1650 | 0,48 ms | 0,37 ms |
+| Mientras cambia, Intel UHD | 4,14 ms | 3,07 ms |
+
+- **El cambio no prepara nada en plena carrera.** Todo se carga al principio; en el límite solo cambian números: dónde empieza la nieve, la luz y el aire. `tests/landscapes.html` lo comprueba y también sirve en el celular.
+- **Los obstáculos son los mismos**, más oscuros y con nieve encima para destacar sobre el blanco. Diferencia de color con lo que tienen detrás: en otoño, de 25 a 42; en la nieve, tronco 30-34, tacho 29-36, piedra 23-32, rama 23-27, árbol 23-25, banca 20-26. La meta es 25.
 
 Con más paisajes, cargar todo al principio dejará de alcanzar. Entonces hará falta lo que sigue.
 
@@ -137,7 +147,7 @@ Subway Surfers City también carga su mundo por tramos y los reutiliza [6].
 
 | Consejo | En Noha | Qué falta |
 |---|---|---|
-| Superficies opacas siempre que se pueda [7]; los recortes por transparencia pueden anular el descarte de lo tapado en Adreno [8] | El pasto es geometría; las hojas usan recorte | Ajustar la malla a la silueta de las hojas: un autor midió cerca de 30 % menos píxeles con 5 vértices [9] |
+| Superficies opacas siempre que se pueda [7]; los recortes por transparencia pueden anular el descarte de lo tapado en Adreno [8] | Los árboles y las hojas usan recorte | Ajustar la malla a la silueta de las hojas: un autor midió cerca de 30 % menos píxeles con 5 vértices [9] |
 | Pasar trabajo del píxel al vértice [7] | Hecho en plantas y suelo | Camino, cordón y corteza |
 | Texturas comprimidas ASTC o ETC2 [2] [8] | No | Hacerlo con el primer paisaje nuevo |
 | Filtrado anisotrópico de 2x como máximo [2] | Color a 4x, relieve a 1x | Bajar el color a 2x en equipos modestos |
