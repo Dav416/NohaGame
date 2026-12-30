@@ -2,7 +2,7 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
-**Ahora:** está en marcha la etapa 4. Su primera parte, los obstáculos más visibles (tronco, banca y rama nuevos, hechos en Blender, y un poco de luz en los demás), está lista junto con los árboles nuevos: hojas anchas, corteza de placas y copas verdes, doradas y naranjas. También volvió el final en que Noha mira hacia atrás jadeando, ahora después de arrastrar al enano unos metros, y el enano se agacha más. Está medido en el Redmi: 57 fps en Media y 1,7 ms por cuadro para los obstáculos (antes, 56 y 1,8). La 5 está terminada. La base visual de la etapa 3 está publicada, con Media a 56 fps en el Redmi; el resto del rendimiento quedó en pausa por decisión del autor. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
+**Ahora:** está en marcha la etapa 4. El primer paisaje nuevo, un bosque de pinos nevado que aparece a los 600 m, está hecho en la rama `feat/landscapes` y espera la aprobación del autor y la medida en el Redmi. La primera parte de la etapa, los obstáculos más visibles (tronco, banca y rama nuevos, hechos en Blender, y un poco de luz en los demás), está lista junto con los árboles nuevos: hojas anchas, corteza de placas y copas verdes, doradas y naranjas. También volvió el final en que Noha mira hacia atrás jadeando, ahora después de arrastrar al enano unos metros, y el enano se agacha más. Está medido en el Redmi: 57 fps en Media y 1,7 ms por cuadro para los obstáculos (antes, 56 y 1,8). La 5 está terminada. La base visual de la etapa 3 está publicada, con Media a 56 fps en el Redmi; el resto del rendimiento quedó en pausa por decisión del autor. **Al volver:** sigue los pasos de [Para retomar](#para-retomar).
 
 ## Etapas
 
@@ -13,7 +13,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 | Etapa | Qué trae | Estado |
 |---|---|---|
 | 3. Rendimiento en el celular | Media a 60 fps en el Redmi, y la decisión del motor | En pausa: base visual publicada, 56 de 60 fps en Media |
-| 4. Calidad: el primer paisaje realista | Un paisaje con la calidad final y el paso desde el parque | Pendiente |
+| 4. Calidad: el primer paisaje realista | Un paisaje con la calidad final y el paso desde el parque | En marcha: bosque nevado hecho, por aprobar |
 
 ### Lo sencillo: mucho resultado con poco trabajo
 
@@ -45,7 +45,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. Sigue el paisaje. Hace falta Blender 4.5.
+2. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El bosque nevado espera aprobación y la medida del Redmi con `tests/landscapes.html`; después sigue el lago en primavera. Hace falta Blender 4.5.
 
 Cuando se retome el rendimiento:
 
@@ -118,11 +118,11 @@ Lo marcado como **propuesta** todavía no está aprobado.
 
 ### 4. Calidad: el primer paisaje realista
 
-- [ ] Un paisaje nuevo con la calidad final: luz calculada en Blender y materiales tomados de la realidad.
-- [ ] El paso desde el parque, sin tirones.
+- [x] Un paisaje nuevo, el bosque de pinos nevado, con sus árboles y su fondo hechos en Blender como imágenes. Por aprobar.
+- [x] El paso desde el parque, sin preparar nada en plena carrera.
 - [ ] Media fluida en el Redmi, igual que en el parque.
 - [ ] El parque actual, llevado a la misma calidad.
-- [ ] Propuesta: bosque de pinos con niebla. El detalle está en [OPTIMIZACION.md](OPTIMIZACION.md#primer-paso-propuesto-un-paisaje-de-muestra).
+- [ ] Medirlo en el Redmi con `tests/landscapes.html`. El detalle está en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-está-hecho-el-bosque-nevado).
 
 ### 5. Inmunidad visible, camino parejo e instrucciones
 
@@ -205,7 +205,7 @@ Son mediciones sin los peligros de la etapa 6: hay que repetirlas antes de fijar
 
 - [ ] El mundo cambia a medida que se avanza.
 - [ ] Cada paisaje copia la receta de la etapa 4 y respeta su presupuesto.
-- [ ] Propuesta: uno nuevo cada 1000 m. El recorrido está en [OPTIMIZACION.md](OPTIMIZACION.md#paisajes-que-cambian-durante-el-paseo).
+- [x] Uno nuevo cada 600 m (`src/landscapes.js`), en los dos modos. El recorrido, de seis paisajes, está en [OPTIMIZACION.md](OPTIMIZACION.md#paisajes-que-cambian-durante-el-paseo).
 
 ### 11. Más para desbloquear
 

@@ -129,6 +129,8 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `src/world.js`, `src/materials.js` | Paisaje, luz y superficies |
 | `src/grass.js`, `src/quick.js` | Pasto, y la luz económica de las plantas y el suelo |
 | `src/pictures.js` | El valle y los árboles lejanos dibujados como imágenes |
+| `src/landscapes.js` | Qué paisaje toca en cada metro: uno nuevo cada 600 m |
+| `src/pines.js` | El bosque nevado: pinos, copos y rayos de luz |
 | `src/park.js` | Arma el parque en tramos que se repiten cada 160 m y calcula sus sombras una sola vez, al cargar |
 | `src/stage.js` | Dibuja el paisaje a su propia resolución, los personajes a la de la pantalla y los efectos de luz de la calidad alta |
 | `src/framing.js` | Calcula dónde poner la cámara para que Noha se vea completa en el inicio de cualquier celular |
@@ -138,7 +140,8 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `tools/lod.mjs` | Crea las versiones livianas de los personajes; `bake.mjs` lo usa al terminar |
 | `tools/pack.mjs` | Separa los modelos en paquetes y los reduce; `bake.mjs` lo usa al terminar |
 | `tools/stamp.mjs` | Marca cada archivo de `assets/` según su contenido, para que los dispositivos sepan cuál cambió |
-| `tools/valley.py` | Dibuja el valle y la ciudad en Blender 4.5 |
+| `tools/valley.py` | Dibuja el valle y la ciudad en Blender 4.5; con `winter`, las montañas nevadas |
+| `tools/pines.py` | Hace crecer los pinos nevados en Blender 4.5 y los fotografía |
 | `tools/obstacles.py` | Modela el tronco, la banca y la rama en Blender 4.5 y pinta su luz en la textura |
 | `tools/noha.py` | Hace crecer el pelaje de Noha en Blender 4.5 y lo pasa al modelo liviano |
 | `tools/difficulty.mjs` | Estima la dificultad con jugadores simulados |
@@ -161,6 +164,8 @@ Para rehacer el valle (tarda alrededor de un minuto y medio):
 
 ```bash
 blender -b --factory-startup --python tools/valley.py
+blender -b --factory-startup --python tools/valley.py -- 2048 40 winter
+blender -b --factory-startup --python tools/pines.py
 node tools/stamp.mjs
 ```
 
@@ -173,6 +178,6 @@ node tools/stamp.mjs
 
 Ejecuta `node tools/stamp.mjs` siempre que cambies algo en `assets/`; si falta, `npm test` avisa.
 
-Con el servidor abierto, `tests/live.html` juega la página real, `tests/quality.html` prueba los tres niveles de calidad, `tests/sound.html` mide el sonido, `tests/settings.html` usa la configuración, `tests/modes.html` prueba los modos y los récords, `tests/phones.html` muestra el juego en varios tamaños de celular y comprueba que nada se corte ni se encime (con `?show=pause`, `end` o `play` muestra otras pantallas) `tests/offline.html` comprueba que todo quede guardado en el dispositivo, `tests/phone.html` mide la fluidez en un celular y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.
+Con el servidor abierto, `tests/live.html` juega la página real, `tests/landscapes.html` pasa por los cambios de paisaje y compara cuánto cuesta cada uno (también en un celular), `tests/quality.html` prueba los tres niveles de calidad, `tests/sound.html` mide el sonido, `tests/settings.html` usa la configuración, `tests/modes.html` prueba los modos y los récords, `tests/phones.html` muestra el juego en varios tamaños de celular y comprueba que nada se corte ni se encime (con `?show=pause`, `end` o `play` muestra otras pantallas) `tests/offline.html` comprueba que todo quede guardado en el dispositivo, `tests/phone.html` mide la fluidez en un celular y `tests/perf.html` mide el costo de cada parte. Los resultados salen en la consola del navegador.
 
 Para medir sin que la calidad cambie, agrega `?fixed=1` a la dirección: el paisaje queda al 100 % y **Configuración** no muestra los niveles de calidad. Para jugar, usa la dirección sin eso.

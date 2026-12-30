@@ -9,7 +9,7 @@ El juego online y las tiendas están en [ONLINE.md](ONLINE.md); las etapas, en [
 ## Recomendación
 
 1. **Calcular la belleza antes de jugar.** Luz, sombras suaves y fondos se preparan en Blender; el celular solo los muestra. Es lo que permite acercarse al realismo sin una tarjeta gráfica.
-2. **Un paisaje nuevo cada 1000 m**, con una entrada natural (un túnel de árboles, un puente) que disimula el cambio.
+2. **Un paisaje nuevo cada 600 m**, con la luz y el aire que cambian poco a poco en el límite.
 3. **Hacer primero un solo paisaje, con la calidad final**, y medirlo en el Redmi. Los demás copian la receta.
 4. **Seguir con three.js mientras el Redmi sostenga Media a 60 fps.** Si no llega, pasar a un motor nativo.
 
@@ -81,25 +81,32 @@ Los metros salen de nuestros jugadores simulados y del ritmo del juego, sin cont
 | 2500 | unos 3:00 | unos 1:50 | Uno de cada diez normales |
 | 10 000 | 9:25 | 6:04 | La mitad de los expertos |
 
-**Propuesta (criterio):**
+**Decidido: un paisaje nuevo cada 600 m**, en los dos modos. Con 1000 m, el jugador normal típico (1441 m en libre) solo conocería dos. Con 600 llega al tercero, y el cambio coincide con los saltos de velocidad: cada 600 m en libre y cada 300 en competitivo.
 
-- **A los 500 m cambia la luz**, dentro del mismo paisaje: hasta un principiante nota que el mundo avanza.
-- **Cada 1000 m cambia el paisaje.**
-- Después del último, se repiten con otra hora del día.
-- **Al llegar a un paisaje se desbloquea** para empezar ahí un paseo libre. Así es parte del recorrido y también una recompensa.
+- Después del último vuelve el primero.
+- **Al llegar a un paisaje se desbloquea** para empezar ahí un paseo libre (propuesta). Así es parte del recorrido y también una recompensa.
 
-### Ideas de recorrido
+### El recorrido
 
-| Metros | Paisaje | Luz | Entrada |
+| Metros | Paisaje | Luz | Estado |
 |---|---|---|---|
-| 0 | Parque sobre la ciudad (actual) | Atardecer dorado | — |
-| 1000 | Bosque de pinos | Niebla con rayos entre los árboles | Los árboles se cierran sobre el camino |
-| 2000 | Lago de montaña | Mañana clara, reflejo pintado en el fondo | Puente de madera |
-| 3000 | Pueblo de piedra | Hora azul, faroles encendidos | Arco de piedra |
-| 4000 | Alta montaña con nieve | Luz fría y viento | Túnel en la roca |
-| 5000 | Parque de noche | Luna y ciudad iluminada | Curva entre árboles |
+| 0 | Parque sobre la ciudad, en otoño | Atardecer dorado | Listo |
+| 600 | Bosque de pinos nevado | Niebla fría con rayos de sol | Hecho, por aprobar y medir en el Redmi |
+| 1200 | Lago de montaña en primavera, con pinos y flores | Mañana clara, reflejo pintado en el fondo | Pendiente |
+| 1800 | Pueblo de piedra | Hora azul, faroles encendidos | Pendiente |
+| 2400 | Alta montaña: roca, viento y nubes por debajo | Luz fría | Pendiente |
+| 3000 | Parque de noche | Luna y ciudad iluminada | Pendiente |
 
-Es una lista para elegir. El orden alterna cerrado y abierto, y cálido y frío, para que cada cambio se sienta.
+Mientras falten los demás, después de la nieve vuelve el otoño.
+
+### Cómo está hecho el bosque nevado
+
+- **Los pinos son imágenes.** Se modelan en Blender aguja por aguja (`tools/pines.py`) y en el juego cada uno es una lámina de dos triángulos que mira al jugador. El fondo de montañas también es una imagen.
+- **Pesa menos que el parque** (medido en Media): 57 mil triángulos contra 233 mil. Un cuadro toma 0,43 ms contra 0,54 en una GTX 1650, y 1,95 contra 2,91 en una Intel UHD. Falta el Redmi.
+- **El cambio no prepara nada en plena carrera.** Todo se carga al principio (0,5 MB más); en el límite solo cambian números: dónde empieza la nieve, la luz y el aire. `tests/landscapes.html` lo comprueba y también sirve en el celular.
+- **Los obstáculos son los mismos**, más oscuros y con nieve encima para destacar sobre el blanco. Diferencia de color con lo que tienen detrás: tronco 30-34, tacho 29-36, piedra 23-32, rama 23-27, árbol 23-25, banca 20-26. La meta es 25.
+
+Con más paisajes, cargar todo al principio dejará de alcanzar. Entonces hará falta lo que sigue.
 
 ### Cómo cambiar sin tirones
 
