@@ -30,6 +30,7 @@ Abre <http://localhost:8123/>. Con doble clic en `index.html` no funciona.
 - En el inicio suena la música. Casi todos los navegadores esperan al primer toque o tecla para dejarla sonar. El altavoz de arriba a la derecha la apaga ahí, no en el paseo, y se recuerda.
 - En el celular puedes encadenar movimientos sin levantar el dedo y usar los dos pulgares.
 - Tienes 3 corazones y cada golpe quita medio. El paseo termina cuando se acaban. Después de un golpe, el enano brilla durante un segundo y nada le hace daño.
+- Al terminar, Noha arrastra al enano unos metros, frena y se da vuelta a mirarlo, jadeando. Después sale el aviso con los metros y el récord.
 - Cuando Noha jale hacia un lado, mueve la correa hacia el contrario para frenarla. Si no lo haces, te lanza de costado y pierdes el control por un instante.
 
 ### Modos
@@ -123,6 +124,7 @@ Usa [three.js](https://threejs.org) (incluido en `vendor/`, licencia MIT), sin p
 | `src/mixer.js`, `src/settings.js` | Volumen de cada sonido, silencio y valores por defecto; se recuerdan en el navegador |
 | `src/pant.js` | Medidas del jadeo de un perro real, tomadas de "Dog Panting" de onehugeeye (freesound.org/s/511319, CC0) |
 | `src/sound.js` | Pasos, jadeo, ladridos, viento, jalones, choques y música, hechos con código, sin archivos de audio |
+| `src/ending.js` | El final del paseo: cuánto lo arrastra Noha, dónde frenan para no quedar sobre un obstáculo y cuándo sale el aviso |
 | `src/noha.js`, `src/gnome.js` | Movimiento de los personajes |
 | `src/world.js`, `src/materials.js` | Paisaje, luz y superficies |
 | `src/grass.js`, `src/quick.js` | Pasto, y la luz económica de las plantas y el suelo |

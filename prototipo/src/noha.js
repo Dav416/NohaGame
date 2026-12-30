@@ -55,7 +55,7 @@ export class Noha {
   /** Comes down early, to pass under a branch. */
   drop() { if (this.y > 0) this.vy = Math.min(this.vy, -7); }
 
-  /** s: { speed, x, dx (sideways speed), lookX, tired 0..1 } */
+  /** s: { speed, x, dx (sideways speed), lookX, turned 0..1 (facing back), tired 0..1 } */
   update(dt, s) {
     const b = this.rig.bone, set = (n, x, y = 0, z = 0) => b[n].rotation.set(x, y, z);
     this.t += dt;
@@ -102,7 +102,7 @@ export class Noha {
     set('tail2', 0.15 * flex, wag * 0.3, 0);
 
     this.group.position.set(s.x, this.y, s.z);
-    this.group.rotation.y = -this.lean * 0.9;
+    const turned = s.turned ?? 0; this.group.rotation.y = Math.PI * turned - this.lean * 0.9 * (1 - turned);
     this.group.updateMatrixWorld(true);
     this.bounceEars(dt, s);
     b.head.updateMatrixWorld(true);

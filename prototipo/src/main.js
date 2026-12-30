@@ -9,6 +9,7 @@ import { createSwipes } from './swipes.js';
 import { Records } from './records.js';
 import { standAt } from './framing.js';
 import { blink } from './blink.js';
+import { drag, ending, slide } from './ending.js';
 import { Sound } from './sound.js';
 import { createVolumes, ICON } from './settings.js';
 import { PRESETS, Quality, choose, drawingTime, recommend } from './quality.js';
@@ -33,7 +34,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(56, 1, 0.1, 5000);
 
 let stage, mat, world, noha, gnome, game, mode = 'menu', runs = 0;
-let dogX = 0, dogDX = 0, endT = 0, coast = 0, shake = 0, lastX = 0, clock = 0, stepSide = 0, press = {};
+let dogX = 0, dogDX = 0, endT = 0, fall = null, shake = 0, lastX = 0, clock = 0, stepSide = 0, press = {};
 const jumped = new Set(), camAt = new THREE.Vector3(), camTo = new THREE.Vector3();
 
 // ---------- quality: chosen while loading, see quality.js. The characters use every pixel of the screen until the last steps
@@ -42,8 +43,8 @@ const fixed = query.has('fixed') || query.has('at'); // for tests: the picture n
 let quality = null, sharp = 1;
 function resize() { barWidth = $('bar').clientWidth; stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2) * sharp); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 let preset = PRESETS[query.get('quality')] ? query.get('quality') : null, look = 'normal', measuring = false, versions = [];
-/** The simpler characters are only for the run: in the menu the camera comes close. */
-function dress() { const near = mode === 'menu' && !measuring, version = near ? 'full' : { light: 'light', normal: 'matte', rich: 'run' }[look]; for (const change of versions) change(version); }
+/** The simpler characters are only for the run: in the menu and after a fall the camera comes close. */
+function dress() { const near = (mode === 'menu' || game?.phase === 'lost') && !measuring, version = near ? 'full' : { light: 'light', normal: 'matte', rich: 'run' }[look]; for (const change of versions) change(version); }
 function apply(s) { world.quality(s.detail, s.look === 'rich'); world.scenery(game.dist); look = s.look; stage.look(s.look); dress(); stage.scale = s.scale; if (s.sharp === sharp) stage.setScale(s.scale); else { sharp = s.sharp; resize(); } }
 /** Draws the view of a run for a moment and returns what a frame takes. */
 async function cost(ms) {
@@ -172,14 +173,14 @@ function start() {
   if (quality?.rest() && !fixed) apply(PRESETS[preset][quality.step]);
   game = createGame({ mode: kind, seed: +query.get('seed') || 1 + ((Date.now() + runs++ * 7919) % 100000) });
   record = records.best(kind); beaten = false; world.mark(record); $('bar').hidden = !record;
-  world.reset(); jumped.clear(); dogX = 0; endT = 0; coast = 0; lastX = 0; press = {}; mode = 'play'; gnome.fallen = 0; party = 0;
+  world.reset(); jumped.clear(); dogX = 0; endT = 0; lastX = 0; press = {}; mode = 'play'; gnome.fallen = 0; party = 0;
   $('hud').hidden = false; $('hud').className = $('triumph').className = ''; barWidth = $('bar').clientWidth; panel(null); hearts(); dress(); snap = true;
 }
 let snap = true;
 /** From the pause back to the start. The pause has already kept the record. */
 $('leave').onclick = () => {
   mode = 'menu'; finish('Noha', about(), 'Salir a pasear');
-  game = createGame({ seed: 5 }); world.reset(); world.mark(0); jumped.clear(); dogX = dogDX = lastX = endT = coast = 0; press = {}; gnome.fallen = 0;
+  game = createGame({ seed: 5 }); world.reset(); world.mark(0); jumped.clear(); dogX = dogDX = lastX = endT = 0; press = {}; gnome.fallen = 0;
   $('hud').hidden = true; for (const id of ['call', 'tug', 'triumph']) $(id).className = ''; dress(); snap = true; listen();
 };
 $('go').onclick = () => { sound.start(); if (mode === 'pause') { mode = 'play'; panel(null); return; } start(); };
@@ -211,13 +212,14 @@ function react(events) {
     else if (e === 'piece') { sound.treat(game.pieces); bone(); swell('bone'); navigator.vibrate?.(25); crumbs(6); }
     else if (e === 'bone') { hearts(); sound.treat(); call('¡Medio corazón!'); swell('hearts'); navigator.vibrate?.(40); crumbs(12); }
     else if (e === 'boneLost') { call('¡Perdiste un trozo!'); $('bone').querySelectorAll('.piece')[game.pieces].animate([{ opacity: 1, transform: 'none' }, { opacity: 1, transform: 'translate(-3px,-7px) rotate(-6deg)', offset: 0.25 }, { opacity: 0, transform: 'translate(-9px,46px) rotate(-40deg)' }], { duration: 750, easing: 'ease-in' }); }
+    else if (e === 'duck') { for (let i = 0; i < 4; i++) world.puff(game.x + (i - 1.5) * 0.16, 0.05, -game.dist, 0.26, 0.9); }
     else if (e === 'land') { for (let i = 0; i < 6; i++) world.puff(game.x, 0.05, -game.dist, 0.3, 1.1); }
     else if ((e === 'pull' || e === 'feint') && game.yank) { sound.pull(game.yank.dir); if (e === 'feint') { shake = 0.3; call('¡Te engañó!'); } const d = game.yank.dir; $('tug').className = d > 0 ? 'on' : 'on left'; $('tug').style.setProperty('--d', `${d * 16}px`); }
     else if (e === 'feint') $('tug').className = '';
     else if (e === 'surge') { shake = 0.7; sound.bark(dogX * 0.3, 2); call('¡Acelera!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
     else if (e === 'gear') { kick = 1; shake = Math.max(shake, 0.5); sound.bark(dogX * 0.3); call('¡Más rápido!'); for (let i = 0; i < 12; i++) world.puff(dogX, 0.1, -game.dist - LEAD + 0.5, 0.42, 1.8); }
     else if (e === 'yank' || e === 'held') { $('tug').className = ''; if (e === 'yank') { const d = Math.sign(LANES[game.lane] - game.x) || 1; shake = 1; sound.tug(d); jolt = pullDir = d; dogDX += d * 6; gnome.tear(d); call('¡Tirón!'); navigator.vibrate?.(90); for (let i = 0; i < 14; i++) world.puff(game.x + (Math.random() - 0.5) * 0.5, 0.06, -game.dist, 0.4, 1.7); } else call('¡La frenaste!'); }
-    else if (e === 'lost') { $('call').className = ''; $('tug').className = ''; dress(); endT = 0; coast = game.speed; }
+    else if (e === 'lost') { $('call').className = ''; $('tug').className = ''; dress(); keep(); endT = 0; fall = slide(game.speed, drag(game.speed, game.dist, game.rows)); }
   }
 }
 function dogPlan(dt) {
@@ -243,24 +245,25 @@ function tick(dt) {
     step(game, dt, demo && !handsOff ? autopilot(game) : press); press = {};
     react(game.events); overtake();
   }
-  const over = game.phase === 'lost', tired = mode === 'menu' ? 0.45 : 0;
+  const over = game.phase === 'lost', end = over ? ending(endT + dt - fall.stops) : null, tired = mode === 'menu' ? 0.45 : end?.tired ?? 0;
   let speed = mode === 'menu' ? 0 : game.speed;
-  if (over) { endT += dt; coast = Math.max(0, coast - 12 * dt); speed = coast; extra += coast * dt; } else extra = 0;
+  if (over) { endT += dt; speed = fall.speedAt(endT); extra += speed * dt; } else extra = 0;
   if (!over && mode !== 'menu') dogPlan(dt); else dogDX = damp(dogDX, 0, 6, dt);
   const dist = game.dist + extra, dx = dt ? (game.x - lastX) / dt : 0; lastX = game.x;
 
   burst = damp(burst, game.phase === 'chase' && game.surge > 0 ? 1 : 0, 6, dt); kick = Math.max(0, kick - dt / 1.6);
-  const lead = LEAD + 0.45 * burst; // she stretches the leash when she bolts
-  noha.update(dt, { speed, x: dogX, z: -dist - lead, dx: dogDX, tired, lookX: over ? 0 : THREE.MathUtils.clamp((squirrelX - dogX) * 0.3, -0.5, 0.5) });
+  const turned = end?.turned ?? 0, turning = turned > 0.02 && turned < 0.98;
+  const lead = LEAD + 0.45 * burst - 0.5 * turned; // she stretches the leash when she bolts
+  noha.update(dt, { speed: turning ? 1.1 : speed, x: dogX, z: -dist - lead, dx: dogDX, turned, tired, lookX: over ? 0 : THREE.MathUtils.clamp((squirrelX - dogX) * 0.3, -0.5, 0.5) });
   gnome.update(dt, { speed, x: game.x, z: -dist, y: game.y, dx, ducking: game.duck > 0, pull: game.yank ? game.yank.dir : 0, dogX, lost: over });
   world.update(dt, { dist, rows: game.rows }, [{ x: dogX, y: noha.y, z: -dist - lead }, { x: gnome.group.position.x, y: game.y, z: -dist }]);
   prey(dt, dist, over);
-  tuneIn(); sound.frame({ speed, tired: 0, gnome, dog: noha }); // in the menu only the music plays
-  world.drawLeash(gnome.hand, noha.ring, over || mode === 'menu' ? 0.26 : game.phase === 'walk' ? 0.16 : 0.015, clock);
+  tuneIn(); sound.frame({ speed, tired: over ? tired * (mode === 'end' ? 0.5 : 1) : 0, gnome, dog: noha }); // in the menu only the music plays
+  world.drawLeash(gnome.hand, noha.ring, (over && speed < 1) || mode === 'menu' ? 0.26 : game.phase === 'walk' ? 0.16 : 0.015, clock);
 
   if (speed > 5 && (stepSide += dt * speed) > 2.6) { stepSide = 0; world.puff(dogX, 0.05, -dist - lead + 0.4, 0.26); if (game.y === 0) world.puff(game.x, 0.05, -dist, 0.24); }
   shake = Math.max(0, shake - dt * 2.4);
-  view(dt, dist, speed);
+  view(dt, dist, speed, !!end?.close);
   mat.frame(camera, clock); mat.safe.value = blink(over ? 0 : game.safe, calm);
   if (mode !== 'menu') {
     const k = record ? Math.min(1, game.dist / record) : 0;
@@ -269,8 +272,8 @@ function tick(dt) {
     bone();
     const m = Math.floor(game.dist); if (m !== shown) $('metres').textContent = `${shown = m} m`;
   }
-  if (mode === 'play' && over && endT > 1.7) {
-    mode = 'end'; keep();
+  if (mode === 'play' && end?.done) {
+    mode = 'end';
     if (broke() && !beaten) sound.cheer(); // the first one, which had no flag to pass
     finish('¡Al suelo!', `Noha te arrastró ${Math.floor(game.dist)} m. Tu récord: ${record} m.`, 'Intentar otra vez');
   }
@@ -286,29 +289,36 @@ function prey(dt, dist, over) {
   const z = dist + LEAD + 6.5 + 2 * burst; for (const r of game.rows) if (r.type === 'low' && Math.abs(r.z - z) < 1.6) hop += 0.75 * (1 - Math.abs(r.z - z) / 1.6);
   s.position.set(squirrelX, hop, -z); s.rotation.set(Math.cos(clock * 11) * 0.25, 0, 0);
 }
-/** In the menu of a phone: all of her head and chest in the room that is left, above the title or, on its side, next to it. */
+/** On a phone, in the menu and under the panel of the end: all of her head and chest in the room that is left, above the title or, on its side, next to it. */
 const ASIDE = new THREE.Vector3(1.35, -0.1, 2.6).normalize(), SIDEWAYS = new THREE.Vector3().crossVectors(ASIDE, new THREE.Vector3(0, 1, 0)).normalize(), UPWARDS = new THREE.Vector3().crossVectors(SIDEWAYS, ASIDE);
 const AXES = { ahead: ASIDE.toArray(), right: SIDEWAYS.toArray(), up: UPWARDS.toArray() };
-function portrait(dist, fov) {
+/** x, z: where she stands. way: 1 when she looks ahead, -1 when she looks back. */
+function portrait(x, z, way, fov) {
   const panel = $('panel').getBoundingClientRect(), title = $('panel').querySelector($('panel').className === 'record' ? 'svg' : 'h1').getBoundingClientRect().top;
   const room = panel.left > 0 ? { left: -0.95, right: (2 * panel.left) / innerWidth - 0.95, bottom: -0.9, top: 0.9 } : { left: -0.9, right: 0.9, bottom: 1 - (2 * (title - 8)) / innerHeight, top: 0.9 };
-  const z = -dist - LEAD, points = [-0.16, 0.16].flatMap((x) => [0.45, 1.28].flatMap((y) => [z - 1.02, z + 0.2].map((far) => [x, y, far])));
+  const points = [-0.16, 0.16].flatMap((x) => [0.45, 1.28].flatMap((y) => [-1.02, 0.2].map((far) => [x, y, far])));
   camAt.fromArray(standAt(points, AXES, room, fov, camera.aspect));
   camTo.copy(camAt).addScaledVector(ASIDE, 3);
+  for (const v of [camAt, camTo]) v.set(x + way * v.x, v.y, z + way * v.z);
 }
-function view(dt, dist, speed) {
+const face = new THREE.Vector3();
+/** `close`: after a fall, in front of her face. */
+function view(dt, dist, speed, close) {
   const tall = camera.aspect < 1, fast = Math.min(1.6, Math.max(0, (speed - 4) / 16)), rush = Math.max(burst, Math.sin(kick * Math.PI) * 0.8);
-  if (mode === 'menu' && (tall || innerHeight <= 480)) portrait(dist, camera.fov);
+  const phone = tall || innerHeight <= 480;
+  if (mode === 'menu' && phone) portrait(0, -dist - LEAD, 1, camera.fov);
+  else if (mode === 'end' && phone) portrait(dogX, noha.group.position.z, -1, camera.fov);
   else if (mode === 'menu') { camAt.set(-1.9, 1.15, -dist - LEAD - 2.3); camTo.set(-0.05, 1.02, -dist - LEAD + 0.3); }
+  else if (close) { noha.rig.bone.head.getWorldPosition(face); camAt.set(face.x + 0.32, face.y + 0.02, face.z + (tall ? 2.5 : 1.75)); camTo.set(face.x + 0.05, face.y - 0.13, face.z); }
   else { camAt.set(game.x * 0.62 + 0.2, 2.15 - 0.25 * fast + (tall ? 0.5 : 0), -dist + 3.0 + (tall ? 1.1 : 0)); camTo.set(game.x * 0.72 + dogX * 0.2, 0.85, -dist - 3.4); }
-  const k = 1 - Math.exp(-9 * dt);
-  if (snap) { cam.copy(camAt); aim.copy(camTo); snap = false; } else { cam.x += (camAt.x - cam.x) * k; cam.y += (camAt.y - cam.y) * k; cam.z += (camAt.z - cam.z) * (mode === 'menu' ? k : 1); aim.x += (camTo.x - aim.x) * k; aim.y += (camTo.y - aim.y) * k; aim.z += (camTo.z - aim.z) * (mode === 'menu' ? k : 1); }
+  const free = mode === 'menu' || close, k = 1 - Math.exp(-(close ? 2.6 : 9) * dt);
+  if (snap) { cam.copy(camAt); aim.copy(camTo); snap = false; } else { cam.x += (camAt.x - cam.x) * k; cam.y += (camAt.y - cam.y) * k; cam.z += (camAt.z - cam.z) * (free ? k : 1); aim.x += (camTo.x - aim.x) * k; aim.y += (camTo.y - aim.y) * k; aim.z += (camTo.z - aim.z) * (free ? k : 1); }
   camera.position.copy(cam); if (!calm && shake > 0) { camera.position.x += Math.sin(clock * 71) * 0.07 * shake; camera.position.y += Math.sin(clock * 93) * 0.06 * shake; }
   if (!calm) camera.position.y += Math.sin(noha.phase * Math.PI * 2) * 0.018 * fast; // the pull of every stride
   stage.speed = calm ? 0 : 0.030 * fast + 0.05 * rush;
   camera.lookAt(aim);
   jolt = damp(jolt, 0, 6, dt); if (!calm) camera.rotateZ(-0.13 * jolt); // the horizon tips with the pull
-  const fov = mode === 'menu' ? 40 : 50 + (calm ? 0 : 15 * fast + 13 * rush); const want = tall ? Math.min(82, fov * 1.32) : fov;
+  const fov = free ? 40 : 50 + (calm ? 0 : 15 * fast + 13 * rush); const want = tall ? Math.min(82, fov * 1.32) : fov;
   if (Math.abs(camera.fov - want) > 0.05) { camera.fov = damp(camera.fov, want, 5, dt); camera.updateProjectionMatrix(); }
   camera.updateMatrixWorld();
 }

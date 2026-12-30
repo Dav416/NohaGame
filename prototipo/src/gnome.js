@@ -46,10 +46,10 @@ export class Gnome {
       const v = Math.cos(f + off), k = side === 'R' ? 1 : -1;
       let hip = 0.18 * run + 0.85 * Math.sin(f + off) * stride, knee = -1.25 * pos(v) * stride - 0.1;
       hip = lerp(hip, 0.95 + k * 0.25, up); knee = lerp(knee, -1.35, up); // knees up
-      hip = lerp(hip, 1.15 + k * 0.35, lo); knee = lerp(knee, -1.5 + k * 0.3, lo); // slide
+      hip = lerp(hip, 1.75 + 0.25 * Math.sin(f + off), lo); knee = lerp(knee, -2.25, lo); // squatting, with quick little steps
       hip = lerp(hip, -0.15 + Math.sin(this.t * 9 + k) * 0.12, down); knee = lerp(knee, -0.5 - 0.3 * k, down);
       hip = lerp(hip, 0.5 + 0.9 * Math.sin(this.t * 26 + k * 1.6), fling); knee = lerp(knee, -0.9 + 0.6 * Math.cos(this.t * 26 + k), fling); // feet scrambling for the ground
-      set(`leg1${side}`, hip, 0, k * (0.06 + 0.22 * up + 0.35 * this.trip));
+      set(`leg1${side}`, hip, 0, k * (0.06 + 0.22 * up + 0.35 * this.trip + 0.42 * lo));
       set(`leg2${side}`, knee);
       // Arms are locked on the leash and get yanked by it.
       const jerk = Math.sin(f * 2 + 0.6) * 0.10 * run;
@@ -60,12 +60,14 @@ export class Gnome {
     }
     // Leaning back against the pull; bent forward while ducking.
     const brace = 0.20 * run * (1 - lo);
-    b.pelvis.position.y = b.pelvis.userData.rest.y + 0.030 * Math.abs(Math.sin(f)) * stride - 0.16 * lo;
+    b.pelvis.position.y = b.pelvis.userData.rest.y + 0.030 * Math.abs(Math.sin(f)) * stride - 0.27 * lo;
     set('pelvis', -0.12 * lo, 0.12 * Math.sin(f) * stride, 0.06 * Math.sin(f) * stride);
-    set('spine', -0.95 * lo + wob * 0.12, -this.aim, wob * 0.25);
-    set('ghead', 0.55 * lo - 0.10 * run + 0.15 * up + 0.7 * down, -this.aim * 0.5, wob * 0.35);
+    set('spine', -1.15 * lo + wob * 0.12, -this.aim, wob * 0.25);
+    set('ghead', 0.75 * lo - 0.10 * run + 0.15 * up + 0.7 * down, -this.aim * 0.5, wob * 0.35);
     this.body.rotation.set(lerp(brace, -1.48, down) + 0.25 * this.trip * (1 - down), 0, -this.side + wob * 0.10 - thrown * 0.85 + this.strain * 0.22);
-    this.group.position.set(s.x, s.y + 0.13 * down + 0.2 * fling * (1 - down), s.z);
+    const drag = s.lost ? down * Math.min(1, s.speed / 6) : 0; // dragged along the path, he bounces on every tile
+    this.body.rotation.z += 0.16 * Math.sin(this.t * 11) * drag;
+    this.group.position.set(s.x, s.y + 0.13 * down + 0.2 * fling * (1 - down) + 0.10 * Math.abs(Math.sin(this.t * 13)) * drag, s.z);
     this.group.rotation.y = (s.turn || 0) + this.side * -0.35 - thrown * 0.7;
     this.group.updateMatrixWorld(true);
 
@@ -73,7 +75,7 @@ export class Gnome {
     const y = b.ghead.matrixWorld.elements[13], v = dt > 0 ? (y - this.lastY) / dt : 0, acc = this.warm && dt > 0 ? THREE.MathUtils.clamp((v - this.lastV) / dt, -40, 40) : 0;
     this.warm = true; this.lastY = y; this.lastV = v;
     for (let i = 0; i < 4; i++) { this.hatV += (-120 * (this.hat - 0.16 * run) - 9 * this.hatV - acc * 3.2) * (dt / 4); this.hat = THREE.MathUtils.clamp(this.hat + this.hatV * (dt / 4), -0.5, 0.9); }
-    set('hat1', this.hat * -0.45, 0, this.side * 0.4); set('hat2', this.hat * -0.9, 0, this.side * 0.8 + 0.08 * Math.sin(this.t * 13) * run);
+    set('hat1', this.hat * -0.45 + 0.55 * lo, 0, this.side * 0.4); set('hat2', this.hat * -0.9 + 0.75 * lo, 0, this.side * 0.8 + 0.08 * Math.sin(this.t * 13) * run);
     b.ghead.updateMatrixWorld(true);
     const r = this.rig.rest;
     this.hand.set(-0.02 - r.arm2R.x, 0.735 - r.arm2R.y, -0.345 - r.arm2R.z).applyMatrix4(b.arm2R.matrixWorld);
