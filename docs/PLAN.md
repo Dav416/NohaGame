@@ -45,9 +45,9 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Bajar el costo del camino.** Es la parte más cara en el Redmi: 2,8 ms, y sin relieve se ahorran 2,2. Después sigue el pasto lejano como imagen, con 1,2 ms.
-3. **Corregir la elección automática de calidad** en `cost()`, de `src/main.js`. Espera a la gráfica en cada dibujo, y en el celular eso alarga el tiempo: puede elegir un nivel más bajo del que el equipo soporta.
-4. **Volver a medir en el celular** con `tests/parts.html`. La meta es Media a 60 fps, y después 10 minutos seguidos.
+2. **Volver a medir en el celular** con `tests/parts.html`. El camino tiene una luz nueva (`quickPath`, en `src/quick.js`) y la lista muestra qué ahorraría quitarle el relieve, las sombras en movimiento o parte del filtro de su textura. El ahorro de 2,2 ms «sin relieve» que figuraba aquí no era válido: en esa prueba el camino no se dibujaba. La meta es Media a 60 fps, y después 10 minutos seguidos.
+3. **Comprobar en el celular la elección automática de calidad**: en Configuración, restablecer los valores y ver qué nivel elige. Ya no cuenta lo que tarda en responder la gráfica (`drawingTime`, en `src/quality.js`).
+4. **Dibujar el pasto lejano como imagen**, si todavía hace falta: cuesta 1,2 ms en el Redmi.
 5. **Aprobar cómo se ve** Media en el celular y unir la rama a `main`, que publica el juego.
 6. **Confirmar las propuestas** marcadas en este plan.
 7. **Antes de la etapa 12**, elegir dónde guardar las puntuaciones.
