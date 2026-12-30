@@ -342,13 +342,6 @@ function bakeModels() {
   parts.saplingLeaves = cards([[0, 3.2, 0, 0.75], [0.5, 2.9, 0.2, 0.5], [-0.5, 2.95, -0.1, 0.5], [0, 3.8, 0, 0.5]], 34, 0.5, 0.8, 0.12);
   parts.branchTreeLeaves = cards([[-3.3, 5, 0, 1.3], [-2.6, 4.5, 0.4, 0.9], [-4.1, 4.5, -0.3, 0.9]], 34, 0.42, 0.6, 0.1);
 
-  // ======== GRASS PATCH, 4 x 4 m
-  { const g = { position: [], normal: [], color: [], index: [] };
-    for (let i = 0; i < 1500; i++) { const x = RR(-2, 2), z = RR(-2, 2), pa = vn(x * 1.2 + 9, z * 1.2 + 9, 1), h = RR(0.12, 0.30) * (0.6 + 0.9 * pa), w = RR(0.007, 0.013), a = RR(0, 6.28), ca = Math.cos(a), sa = Math.sin(a), bend = RR(0.2, 0.6) * h, b = g.position.length / 3, col = mix3([0.12, 0.20, 0.035], [0.30, 0.29, 0.08], R() ** 2 * 0.9).map((v) => v * RR(0.8, 1.3));
-      for (const [q, t] of [[-1, 0], [1, 0], [-0.75, 0.55], [0.75, 0.55], [0, 1]]) { g.position.push(x + ca * w * q - sa * bend * t * t, h * t, z + sa * w * q + ca * bend * t * t); g.normal.push(-sa * 0.3, 0.9, ca * 0.3); const k = 0.25 + 0.95 * t; g.color.push(col[0] * k, col[1] * k, col[2] * k); }
-      g.index.push(b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4); }
-    parts.grass = g; }
-
   for (const [name, triangles] of Object.entries(BUDGET)) if (!combed[name]) simplify(parts[name], triangles);
   const manifest = { skeletons, headAt: hd, headScale: HS, parts: {} }, chunks = []; let off = 0, tris = 0;
   const T = { index: Uint32Array, skinIndex: Uint8Array, skinWeight: Float32Array };
@@ -383,7 +376,6 @@ async function bakeTextures() {
     c = mix3([0.075, 0.06, 0.042].map((q) => q * (0.6 + 0.9 * m)), c, joint); const moss = ss(0.52, 0.68, big + 0.16 * (1 - joint)); c = mix3(c, [0.07, 0.10, 0.025].map((q) => q * (0.6 + m)), moss * 0.45);
     const wet = ss(0.54, 0.64, pf(u, v, 4, 4, 9)); return { c: c.map((q) => q * (1 - 0.35 * wet)), h: joint * 0.010 + m * 0.004 * (1 - wet * 0.7) + n * 0.005 + (r1 - 0.5) * 0.004 * joint, r: mix(0.92, 0.42, wet * joint) };
   }, { rough: true }));
-  jobs.push(surface('ground', 1024, 4, (u, v) => { const n = pf(u, v, 5, 4, 5), m = pf(u, v, 60, 4, 6), s = pf(u, v, 160, 2, 7, 40); return { c: mix3([0.05, 0.085, 0.018], [0.14, 0.115, 0.05], ss(0.45, 0.65, n)).map((q) => q * (0.45 + 1.1 * m) * (0.7 + 0.6 * s)), h: m * 0.03 }; }));
   // Long plates of bark, like those of the arm of the branch in tools/obstacles.py
   const plate = (x, y, px, py) => { // how deep inside its plate, and a number for each plate
     let first = 9, second = 9, who = 0; const X = Math.floor(x);

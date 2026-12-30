@@ -1,38 +1,45 @@
 import * as THREE from 'three';
 import { SEASON } from './park.js';
 
-/** Metres that each tall picture covers; the small ones, a square of half its width. The same as in tools/pines.py */
-export const WIDE = 5, TALL = 10;
-export const KINDS = { pines: [0, 1, 2], bush: 3, young: 4 }; // where each one is in the picture
+/**
+ * Trees are pictures made in Blender: three tall ones side by side and, in a last column, two small ones, one above the other.
+ * tall, small: pixels across; the tall ones have METRE pixels in a metre. bush: metres that a small one covers. The same as in tools/pines.py and tools/autumn.py.
+ */
+const WIDTH = 2048, HEIGHT = 1024, METRE = 102.4;
+export const PINES = { tall: 512, small: 512, bush: 2.5 }, BROAD = { tall: 600, small: 248, bush: 248 / METRE };
+export const KINDS = { tall: [0, 1, 2], low: 3, high: 4 }; // where each one is: low, a snowy bush or a heap of leaves; high, a young pine or a shrub
 
-/** One flat picture for each tree, always turned to the player. The light is already in it. Each instance wears its kind, and whether it is mirrored, as a colour. */
-export function pineMaterial(map, snow) {
+/** One flat picture for each tree, always turned to the player. The light is already in it. Each instance wears as a colour its kind, whether it is mirrored, and how dark it is.
+ * evening, winter: tint it takes in each light, so that it still belongs when it is seen from the next landscape. */
+export function treeMaterial(map, snow, { tall, small, bush }, evening, winter) {
+  const f = (v) => v.toFixed(5), tint = (c) => `vec3(${c.map(f).join(',')})`;
   return new THREE.ShaderMaterial({
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: map }, snow }, fog: true, toneMapped: false,
-    vertexShader: `varying vec2 vAt;
+    vertexShader: `varying vec2 vAt;varying float vTone;
       #include <fog_pars_vertex>
       void main(){
         vec3 o=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz;float s=length(instanceMatrix[0].xyz),kind=instanceColor.r,tiny=step(2.5,kind);
-        vec2 size=mix(vec2(${WIDE.toFixed(2)},${TALL.toFixed(2)}),vec2(${(WIDE / 2).toFixed(2)}),tiny),c=normalize(cameraPosition.xz-o.xz);
-        float x=(uv.x-.5)*size.x*s,u=mix(uv.x,1.-uv.x,instanceColor.g);
+        vec2 size=mix(vec2(${f(tall / METRE)},${f(HEIGHT / METRE)}),vec2(${f(bush)}),tiny),c=normalize(cameraPosition.xz-o.xz);
+        float x=(uv.x-.5)*size.x*s,u=mix(.004,.996,mix(uv.x,1.-uv.x,instanceColor.g));
         vec4 mvPosition=viewMatrix*vec4(o+vec3(c.y*x,(uv.y-.02)*size.y*s,-c.x*x),1.);gl_Position=projectionMatrix*mvPosition;
-        vAt=vec2((min(kind,3.)+mix(.004,.996,u))*.25,mix(uv.y,(kind-3.+mix(.004,.996,uv.y))*.5,tiny));
+        vAt=mix(vec2((kind+u)*${f(tall / WIDTH)},uv.y),vec2(${f((tall * 3) / WIDTH)}+u*${f(small / WIDTH)},(kind-3.+mix(.004,.996,uv.y))*${f(small / HEIGHT)}),tiny);
+        vTone=1.-instanceColor.b;
         #include <fog_vertex>
       }`,
-    fragmentShader: `uniform sampler2D map;varying vec2 vAt;${SEASON}
+    fragmentShader: `uniform sampler2D map;varying vec2 vAt;varying float vTone;${SEASON}
       #include <fog_pars_fragment>
       void main(){
         vec4 t=texture2D(map,vAt,-.5);if(t.a<.42)discard;
-        gl_FragColor=vec4(t.rgb/t.a*mix(vec3(1.,.84,.72),vec3(1.),snow.z),1.); // seen from the park, they get its evening light
+        gl_FragColor=vec4(t.rgb/t.a*vTone*mix(${tint(evening)},${tint(winter)},snow.z),1.);
         #include <fog_fragment>
       }`,
   });
 }
 
 /** The shape they are drawn on. Its real size is only for knowing whether it is in sight. */
-export function pineShape() { const g = new THREE.PlaneGeometry(WIDE, TALL); g.translate(0, TALL / 2, 0); return g; }
+export function treeShape({ tall }) { const high = HEIGHT / METRE, g = new THREE.PlaneGeometry(tall / METRE, high); g.translate(0, high / 2, 0); return g; }
 
-/** What stands for them when the shadows on the ground are worked out: rings of branches, wide below and pointed above. */
+/** What stands for the pines when the shadows on the ground are worked out: rings of branches, wide below and pointed above. */
 export function pineShadow() {
   const position = [], uv = [], add = (...points) => { for (const p of points) { position.push(...p); uv.push(0, 0); } };
   const RINGS = 9, POINTS = 11, HIGH = 9;

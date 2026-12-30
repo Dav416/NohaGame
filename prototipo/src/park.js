@@ -23,32 +23,28 @@ const wrap = THREE.MathUtils.euclideanModulo;
 export class Strip {
   constructor(parent, size, layers) {
     this.size = size;
-    this.stretches = Array.from({ length: LOOP / size }, () => ({ near: [], far: [] }));
+    this.stretches = Array.from({ length: LOOP / size }, () => []);
     /** Every mesh, by layer */
-    this.all = layers.map(({ near, far, material, farMaterial = material, order, receive, matrices, tints }) => {
+    this.all = layers.map(({ geometry, material, order, receive, matrices, tints }) => {
       const parts = this.stretches.map(() => []), meshes = [];
       matrices.forEach((m, i) => parts[Math.floor(wrap(-m.elements[14], LOOP) / size) % parts.length].push([m, tints?.[i]]));
       parts.forEach((list, k) => {
         if (!list.length) return;
-        for (const [geometry, slot, look] of [[near, 'near', material], [far, 'far', farMaterial]]) {
-          if (!geometry) continue; // another layer stands for it
-          const mesh = new THREE.InstancedMesh(geometry, look, list.length);
-          list.forEach(([m, tint], i) => { mesh.setMatrixAt(i, m); if (tint) mesh.setColorAt(i, tint); });
-          mesh.receiveShadow = receive; mesh.renderOrder = order; mesh.computeBoundingSphere();
-          parent.add(mesh); meshes.push(mesh); this.stretches[k][slot].push(mesh);
-        }
+        const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+        list.forEach(([m, tint], i) => { mesh.setMatrixAt(i, m); if (tint) mesh.setColorAt(i, tint); });
+        mesh.receiveShadow = receive; mesh.renderOrder = order; mesh.computeBoundingSphere();
+        parent.add(mesh); meshes.push(mesh); this.stretches[k].push(mesh);
       });
       return meshes;
     });
   }
 
-  /** Puts each stretch where the walker is about to need it. `behind`: metres kept at the back. `detailed`, `reach`: metres ahead. `shown(metres)`: whether the stretch that starts there belongs to its landscape. */
-  place(dist, { behind, detailed, reach, shown = () => true }) {
+  /** Puts each stretch where the walker is about to need it. `behind`: metres kept at the back. `reach`: metres ahead. `shown(metres)`: whether the stretch that starts there belongs to its landscape. */
+  place(dist, { behind, reach, shown = () => true }) {
     const n = this.stretches.length, first = Math.floor((dist - behind) / this.size);
     for (let i = first; i < first + n; i++) {
-      const k = wrap(i, n), s = this.stretches[k], ahead = i * this.size - dist, near = ahead < detailed, seen = ahead < reach && shown(i * this.size);
-      for (const m of s.near) { m.visible = seen && near; m.position.z = (k - i) * this.size; }
-      for (const m of s.far) { m.visible = seen && !near; m.position.z = (k - i) * this.size; }
+      const k = wrap(i, n), seen = i * this.size - dist < reach && shown(i * this.size);
+      for (const m of this.stretches[k]) { m.visible = seen; m.position.z = (k - i) * this.size; }
     }
   }
 }

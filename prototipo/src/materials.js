@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { SEASON, SUN, shade } from './park.js';
-import { GROW } from './grass.js';
-import { pineMaterial } from './pines.js';
+import { BROAD, PINES, treeMaterial } from './forest.js';
 import { TRODDEN, quickFoot, quickPath, quickPlant, quickProp, quickSoil } from './quick.js';
 
 const NOISE = `
@@ -46,7 +45,6 @@ export function makeMaterials(assets, renderer) {
   const HEAD = `vec3(${assets.headAt.map((v) => v.toFixed(4)).join(',')})`, HSC = assets.headScale.toFixed(3);
 
   const recipes = new Map(), lights = new Map(), mattes = new Map();
-  const lawn = { value: new THREE.Vector4(6, 80, 1, 1) }; // see grass.js
   const park = { value: null, moving: { value: true }, snow: { value: new THREE.Vector4(1e6, 1e6, 0, 0) } }; // shadows of the park, worked out while loading, and the landscape: see park.js
   /** o.glsl may edit diffuseColor, H (relief in metres) and RG (roughness factor). o.rim: warm edge light. o.through: light through thin parts. o.under, o.live: see shade(). o.fill: light from the sky, for matte materials that used to reflect it. o.lift: light from the side of the player, for obstacles, whose visible side never gets the sun. o.safe: it glows while nothing can hurt him. o.gleam: the most sunlight it can mirror, so it shines without burning out. o.white: where snow settles on it: 'top', 'path', or 'all', with some on its sides too. */
   function pbr(color, o = {}) {
@@ -64,7 +62,7 @@ export function makeMaterials(assets, renderer) {
       if (plain) return;
       const lies = o.white === 'top' || o.white === 'all', settled = lies ? 'diffuseColor.rgb=mix(diffuseColor.rgb*(1.-vWhite.y*.74),vec3(.80,.85,.94),vWhite.x);' : o.white ? 'diffuseColor.rgb=snowy(diffuseColor.rgb,trodden(vPark,diffuseColor.rgb));' : '';
       s.uniforms.sunView = { value: m.userData.sunView };
-      s.uniforms.time = m.userData.time; s.uniforms.noiseMap = noiseMap; s.uniforms.lawn = lawn; if (o.safe) s.uniforms.safe = safe;
+      s.uniforms.time = m.userData.time; s.uniforms.noiseMap = noiseMap; if (o.safe) s.uniforms.safe = safe;
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vP;uniform float time;${lies ? SEASON + 'varying vec2 vWhite;' : ''}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\nvP=position;${o.vertex || ''}${lies ? SETTLE + (o.white === 'all' ? 'vWhite.x=mix(vWhite.x,vWhite.y,.55);' : '') : ''}`);
       s.fragmentShader = s.fragmentShader
@@ -90,10 +88,9 @@ ${settled}`)
   }
   const safe = { value: 0 }; // see blink.js
   const noiseMap = { value: noiseTexture() }, sunView = SUN.clone(), time = { value: 0 };
-  const sway = 'transformed.x+=sin(time*1.7+position.x*2.+position.z*1.3+instanceMatrix[3].z)*.05*max(position.y,0.)*max(position.y,0.);';
   const { tex } = assets;
   return {
-    park, lawn, safe,
+    park, safe,
     /** Cheaper version of a material: matte, in plain colours or with the colour texture alone. */
     light(material) {
       if (!lights.has(material)) { const [color, o] = recipes.get(material); lights.set(material, pbr(color, { ...o, maps: o.maps && { map: o.maps.map }, normal: 0, glsl: '', matte: true, live: false, fill: 0.3 })); }
@@ -127,22 +124,18 @@ ${settled}`)
     path: quickPath({ ...tex.path, park }),
     // The same path for the high level: its tiles catch the low sun
     tiles: pbr('#f0dcd2', { rough: 1.15, reflect: 0.2, gleam: '.15,.09,.04', maps: tex.path, under: 'rgb', white: 'path' }),
-    ground: quickSoil({ map: tex.ground.map, park }),
+    ground: quickSoil({ map: tex.fallen, park }),
     bark: pbr('#fff', { rough: 0.95, maps: tex.bark, reflect: 0.3, rim: 0.35, lift: 0.35 }),
-    // Bark far from the path hardly reflects: the matte model is enough
-    treeBark: pbr('#fff', { matte: true, maps: tex.bark, rim: 0.35, fill: 0.1, under: 'g', live: false }),
     stone: pbr('#fff', { rough: 0.9, white: 'top', lift: 0.45, glsl: 'float n=vn(p*7.)*.5+vn(p*18.)*.3+vn(p*50.)*.2;H=n*.02;diffuseColor.rgb=mix(vec3(.13,.12,.105),vec3(.42,.39,.34),n);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.09,.02),smoothstep(.5,.66,vn(p*3.+4.))*.6);' }),
     curb: pbr('#fff', { matte: true, white: 'all', glsl: 'float n=vn(p*18.)*.6+vn(p*50.)*.4;diffuseColor.rgb=mix(vec3(.15,.14,.12),vec3(.40,.37,.32),n);' }),
     bin: pbr('#1c6b48', { rough: 0.45, white: 'top', lift: 0.55, side: THREE.DoubleSide, glsl: 'float n=vn(p*24.);diffuseColor.rgb*=.7+.5*n;', rim: 0.6 }),
     prop: quickProp({ map: tex.props, park }), foot: quickFoot(), below: quickFoot(0.45),
     // Plants and soil have their own cheaper light: see quick.js
-    leaves: quickPlant({ through: 1.5, map: tex.leaf, park }), treeLeaves: quickPlant({ frost: true, through: 1.9, map: tex.leaf, park }),
-    grass: quickPlant({ through: 1.1, shaded: true, vertex: sway + GROW, attributes: 'attribute vec3 blade;uniform vec4 lawn;', uniforms: { time, lawn }, park }),
-    pines: pineMaterial(tex.pines, park.snow), time,
+    treeLeaves: quickPlant({ frost: true, through: 1.9, map: tex.leaf, park }),
+    broad: treeMaterial(tex.autumn, park.snow, BROAD, [1, 1, 1], [0.84, 0.92, 1.06]), pines: treeMaterial(tex.pines, park.snow, PINES, [1, 0.84, 0.72], [1, 1, 1]), time,
     lamp: pbr('#1d2420', { rough: 0.45, rim: 0.8, under: 'g', live: false }),
     leash: pbr('#15161a', { rough: 0.7, side: THREE.DoubleSide }),
     glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.1, 1.0) }),
-    petals: quickPlant({ melts: true, through: 0.9, shaded: true, vertex: sway, uniforms: { time }, park }),
     drift: quickPlant({ melts: true, through: 1.4, shaded: true, map: tex.leaf, colors: false, park }),
   };
 }

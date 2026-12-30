@@ -23,9 +23,9 @@ const tick = () => { const t = performance.now(); for (let i = 0; i < 60; i++) n
 const full = cost();
 console.log(`FULL ${full.toFixed(1)} ms, tick (CPU) ${tick().toFixed(2)} ms, tri ${n.stage.triangles}, calls ${n.stage.calls}`);
 const without = (name, list) => { n.render(shadows); const whole = n.stage.triangles, was = list.map((o) => o.visible), show = (on) => list.forEach((o, i) => { o.visible = on && was[i]; }); let a = 1e9, b = 1e9; for (let k = 0; k < 4; k++) { show(false); b = Math.min(b, best(6)); show(true); a = Math.min(a, best(6)); } show(false); n.render(shadows); const rest = n.stage.triangles; show(true); console.log(`WITHOUT ${name}: ${a.toFixed(1)} -> ${b.toFixed(1)} ms (saves ${(a - b).toFixed(1)} ms, ${whole - rest} triangles)`); };
-const all = scene.children.filter((o) => o.isInstancedMesh), [trunks0, leaves0, trunks1, leaves1] = n.world.trees.all;
-without('lamps, flowers, litter', n.world.ground.children.slice(-4)); without('drift', [n.world.drift]);
-without('grass', n.world.grass.all.flat()); without('tree trunks', [...trunks0, ...trunks1]); without('tree leaves', [...leaves0, ...leaves1]);
+const all = scene.children.filter((o) => o.isInstancedMesh);
+without('lamps, litter', n.world.ground.children.slice(-4)); without('drift', [n.world.drift]);
+without('trees', n.world.trees.all.flat());
 without('dog', [n.dog.group]); without('gnome', [n.gnome.group]);
 const lights = scene.children.filter((o) => o.isLight); without('all actors', scene.children.filter((o) => (o.layers.mask === 2 && o !== n.stage.screen) || o === n.dog.group || o === n.gnome.group)); n.stage.backdrop.forEach((o) => { o.visible = false; }); console.log(`WITHOUT composite ${cost().toFixed(1)} ms`); n.stage.backdrop.forEach((o) => { o.visible = true; });
 const G = n.world.ground.children; without('path', [G[0]]); without('soil', [G[1], G[2]]); without('curb', [G[3]]); without('valley and city', n.world.far.children); without('obstacles', [...n.world.rows.values()]);

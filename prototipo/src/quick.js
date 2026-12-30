@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { FALL, LOOP, SEASON, SKY_LEFT, SUN, WIDE, liveShade } from './park.js';
-import { TURF } from './grass.js';
 
 /**
  * Plants and soil fill most of the screen, and the light hardly changes within a leaf. Here it is worked out once per corner,
@@ -155,7 +154,12 @@ export const quickFoot = (dark = 0.72) => new THREE.ShaderMaterial({
   fragmentShader: `varying vec2 vAt;void main(){vec2 k=1.-smoothstep(vec2(.55,.15),vec2(1.),abs(vAt));gl_FragColor=vec4(.035,.02,.015,${dark}*k.x*k.y);}`,
 });
 
-/** Soil: its light changes slowly, and the lawn covers it, so it keeps its picture and the shade of the trees and loses the fine relief. */
+/** Fallen leaves all over the ground. A second copy, turned, takes turns with the first in large patches, so that nobody sees it repeat; some patches are redder.
+ * The picture fits a whole number of times in 20 m, the length the ground moves at once; the patches stay where they are. */
+const FALLEN = `vec2 g=vPlace.xz;float patches=sin(g.x*.55+1.7*sin(g.y*.21))+sin(g.y*.37+1.3*sin(g.x*.33));
+ diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(map,vMapUv.yx+.37).rgb,smoothstep(-.2,.2,patches))*mix(vec3(.80,.60,.50),vec3(1.),.5+.25*patches);`;
+
+/** Soil: its light changes slowly, and leaves cover it, so it keeps its picture and the shade of the trees and loses the fine relief. */
 export function quickSoil({ map, park }) {
   return new THREE.ShaderMaterial({
     fog: true, toneMapped: false, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: map }, park, snow: park.snow },
@@ -174,8 +178,8 @@ export function quickSoil({ map, park }) {
       #include <tonemapping_pars_fragment>
       ${LIGHT}${SHADE}
       void main(){
-        vec4 diffuseColor=texture2D(map,vMapUv);{${TURF}}
-        float white=snowAt(vPlace.xz);diffuseColor.rgb=mix(diffuseColor.rgb,${SNOW}*(.90+.14*smoothstep(.02,.22,texture2D(map,vMapUv*.31).g)),white);
+        vec4 diffuseColor=texture2D(map,vMapUv);{${FALLEN}}
+        float white=snowAt(vPlace.xz);diffuseColor.rgb=mix(diffuseColor.rgb,${SNOW}*(.90+.14*smoothstep(.02,.22,texture2D(map,vMapUv*.4,2.).g)),white);
         gl_FragColor=vec4(screen(diffuseColor.rgb*(vSun*parkShade(vPlace)+vSky*skyLeft(vPlace.xz+${FALL}*vPlace.y))),1.);
         #include <fog_fragment>
       }`,
