@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { loadAssets } from './assets.js';
 import { makeMaterials } from './materials.js';
 import { World } from './world.js';
-import { Stage, toActors, twoVersions } from './stage.js';
+import { Stage, toActors, versionsOf } from './stage.js';
 import { Noha, damp } from './noha.js';
 import { Gnome } from './gnome.js';
 import { createSwipes } from './swipes.js';
@@ -42,7 +42,7 @@ let quality = null, sharp = 1;
 function resize() { barWidth = $('bar').clientWidth; stage.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2) * sharp); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 let preset = PRESETS[query.get('quality')] ? query.get('quality') : null, light = false, measuring = false, versions = [];
 /** The light characters are only for the run: in the menu the camera comes close. */
-function dress() { const on = light && (measuring || mode !== 'menu'); for (const change of versions) change(on); }
+function dress() { const near = mode === 'menu' && !measuring, version = near || stage.style === 'rich' ? 'full' : light ? 'light' : 'run'; for (const change of versions) change(version); }
 function apply(s) { world.quality(s.detail, s.look === 'rich'); world.scenery(game.dist); light = s.look === 'light'; stage.look(s.look); dress(); stage.scale = s.scale; if (s.sharp === sharp) stage.setScale(s.scale); else { sharp = s.sharp; resize(); } }
 /** Draws the view of a run for a moment and returns what a frame takes, waiting for the graphics card each time. */
 async function cost(ms) {
@@ -256,7 +256,7 @@ function tick(dt) {
   if (speed > 5 && (stepSide += dt * speed) > 2.6) { stepSide = 0; world.puff(dogX, 0.05, -dist - lead + 0.4, 0.26); if (game.y === 0) world.puff(game.x, 0.05, -dist, 0.24); }
   shake = Math.max(0, shake - dt * 2.4);
   view(dt, dist, speed);
-  mat.frame(camera, clock);
+  mat.frame(camera, clock); world.look(camera);
   if (mode !== 'menu') {
     const k = record ? Math.min(1, game.dist / record) : 0;
     // Moving layers is free; repainting them is not
@@ -332,7 +332,7 @@ async function coin() {
     const assets = await loadAssets(renderer, (k) => { $('text').textContent = `Cargando… ${Math.round(k * 100)}%`; });
     mat = makeMaterials(assets, renderer); world = new World(scene, assets, mat, await coin()); noha = new Noha(assets, mat); gnome = new Gnome(assets, mat);
     scene.add(toActors(noha.group), toActors(gnome.group)); stage = new Stage(renderer, scene, world.sun, world.floor, mat.park.moving);
-    versions = [noha.group, gnome.group].map((g) => twoVersions(g, assets, mat));
+    versions = [noha.group, gnome.group].map((g) => versionsOf(g, assets, mat));
     game = createGame({ seed: 5 });
     stage.scale = +query.get('fixed') || 1;
     world.bake(renderer); world.quality(strong || !fixed ? 3 : 1); resize(); tick(0.001);
@@ -345,7 +345,7 @@ async function coin() {
       const at = +query.get('at'); if (at > 0) { start(); if (query.has('dist')) game.dist = +query.get('dist'); }
       for (let t = 0; t < Math.max(at, 0.5); t += 1 / 60) { tick(1 / 60); if (mode === 'end') mode = 'play'; }
       if (query.has('tear')) { handsOff = true; game.rows.length = 0; game.lane = 1; game.x = 0; game.y = 0; game.yank = { dir: 1, t: 0, limit: 0.5, row: {} }; for (let t = 0; t < 0.5; t += 1 / 60) tick(1 / 60); for (let t = 0; t < +query.get('tear'); t += 1 / 60) tick(1 / 60); }
-      if (query.has('cam')) { const c = query.get('cam').split(',').map(Number), d = noha.group.position; camera.position.set(d.x + c[0], c[1], d.z + c[2]); camera.lookAt(d.x + (c[3] || 0), c[4] ?? 0.8, d.z + (c[5] || 0)); camera.fov = c[6] || 40; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); mat.frame(camera, clock); }
+      if (query.has('cam')) { const c = query.get('cam').split(',').map(Number), d = noha.group.position; camera.position.set(d.x + c[0], c[1], d.z + c[2]); camera.lookAt(d.x + (c[3] || 0), c[4] ?? 0.8, d.z + (c[5] || 0)); camera.fov = c[6] || 40; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); mat.frame(camera, clock); world.look(camera); }
       if (!query.has('ui')) { $('panel').hidden = true; } $('fps').textContent = '';
       (function hold() { stage.render(camera); requestAnimationFrame(hold); })();
       console.log(`READY hp ${game.hp} phase ${game.phase} dist ${game.dist.toFixed(1)} calls ${stage.calls} tri ${stage.triangles}`); return;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { LANES } from './rules.js';
 import { LOOP, SUN, Strip, bakeShade } from './park.js';
 import { toActors } from './stage.js';
+import { SKY, TURNS, TreePictures, bakeHorizon, covers } from './pictures.js';
 import { FAR_SHARE, bladeEdges, evenOut, farPatch, fullUntil } from './grass.js';
 
 const HALF = 2.5; // half the width of the path
@@ -21,7 +22,7 @@ export class World {
     this.far.add(this.sky(assets.tex.sky));
     this.far.add(mesh(assets.geometry('valley'), mat.distant, false), mesh(assets.geometry('city'), mat.distant, false));
     for (const o of this.far.children) { o.receiveShadow = false; o.frustumCulled = false; }
-    this.far.add(this.glow());
+    this.valley = this.far.children.slice(1); this.far.add(this.glow());
     scene.fog = new THREE.FogExp2(new THREE.Color(0.80, 0.60, 0.46), 0.0085);
 
     // Ground, shifted in whole texture periods so it never appears to jump
@@ -57,9 +58,9 @@ export class World {
   sky(map) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 1, 3, -1, 1, -1, 3, 1], 3));
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { map: { value: map } }, depthWrite: false, toneMapped: false,
+      uniforms: (this.view = { map: { value: map }, horizon: { value: null }, far: { value: false } }), depthWrite: false, toneMapped: false,
       vertexShader: 'varying vec3 d;void main(){vec4 p=inverse(projectionMatrix)*vec4(position.xy,1.,1.);d=(vec4(p.xyz/p.w,0.)*viewMatrix).xyz;gl_Position=vec4(position.xy,1.,1.);}',
-      fragmentShader: 'uniform sampler2D map;varying vec3 d;void main(){vec3 n=normalize(d);gl_FragColor=vec4(textureLod(map,vec2(atan(n.z,n.x)*.15915494+.5,asin(clamp(n.y,-1.,1.))*.31830989+.5),0.).rgb,1.);\n#include <colorspace_fragment>\n}',
+      fragmentShader: SKY,
     }));
     m.frustumCulled = false; m.renderOrder = 5; return m;
   }
@@ -70,7 +71,7 @@ export class World {
     for (let k = 0; k < places; k++) for (const s of [-1, 1, 2]) {
       const id = k * 3 + s; if (rnd(id, 1) > (s < 0 ? 0.42 : s === 1 ? 0.72 : 0.8)) continue; // the left side stays open to the valley
       const x = s < 0 ? -5 - 2.8 * rnd(id, 2) : s === 1 ? 5.2 + 2.5 * rnd(id, 2) : 11 + 7 * rnd(id, 2);
-      o.position.set(x, slope(x), -(((k * LOOP) / places + 4 * rnd(id, 4)) % LOOP)); o.rotation.set(0, rnd(id, 5) * 6.28, 0); o.scale.setScalar(0.85 + 0.4 * rnd(id, 6)); o.updateMatrix();
+      o.position.set(x, slope(x), -(((k * LOOP) / places + 4 * rnd(id, 4)) % LOOP)); o.rotation.set(0, (Math.floor(rnd(id, 5) * TURNS) / TURNS) * 2 * Math.PI, 0); o.scale.setScalar(0.85 + 0.4 * rnd(id, 6)); o.updateMatrix();
       trees[rnd(id, 3) < 0.5 ? 0 : 1].push(o.matrix.clone());
     }
     o.rotation.order = 'ZYX';
@@ -85,17 +86,20 @@ export class World {
     this.blades = [near, thin];
     this.grass = new Strip(scene, 8, [{ near, far: thin, material: mat.grass, order: 2, receive: true, matrices: tiles }]);
     this.lush = new Strip(scene, 8, [{ near, far: thin, material: mat.grass, order: 2, receive: true, matrices: more }]);
+    this.pictures = new TreePictures([0, 1].map((k) => [{ geometry: G('trunk' + k), material: mat.treeBark, receive: true }, { geometry: G('leaves' + k), material: mat.leaves, receive: false }]));
     this.trees = new Strip(scene, 20, [0, 1].flatMap((k) => [
-      { near: G('trunk' + k), far: G('trunk' + k + 'Far'), material: mat.treeBark, order: 1, receive: true, matrices: trees[k] },
-      { near: G('leaves' + k), far: G('leaves' + k + 'Far'), material: mat.leaves, order: 1, receive: false, matrices: trees[k] },
+      { near: G('trunk' + k), material: mat.treeBark, order: 1, receive: true, matrices: trees[k] },
+      { near: G('leaves' + k), far: this.pictures.shape(k), farMaterial: this.pictures.material, material: mat.leaves, order: 1, receive: false, matrices: trees[k] },
     ]));
     this.casters = [0, 1].flatMap((k) => [{ geometry: G('trunk' + k), matrices: trees[k], channel: 0 }, { geometry: G('leaves' + k), matrices: trees[k], channel: 1, map: assets.tex.leaf }]);
   }
 
-  /** Works out the shadows of the park. Once, while loading. */
+  /** Works out the shadows of the park and the pictures of what is far away. Once, while loading. */
   bake(renderer) {
     const still = (mesh, channel) => ({ geometry: mesh.geometry, channel, matrices: Array.from({ length: mesh.count }, (_, i) => { const m = new THREE.Matrix4(); mesh.getMatrixAt(i, m); return m; }) });
     this.mat.park.value = bakeShade(renderer, [...this.casters, still(this.lamps[0], 0), still(this.curb, 2)]);
+    this.pictures.bake(renderer, this.scene, [0, 1].map((k) => this.casters[k * 2].matrices[0]), (camera) => this.mat.frame(camera, 0));
+    this.view.horizon.value = bakeHorizon(renderer, this.scene, this.far, this.valley);
   }
 
   /** Lamps, fallen leaves, flowers and drifting leaves: near things passing by are what make speed visible. */
@@ -276,7 +280,7 @@ export class World {
 
   scenery(dist) {
     const { rich } = this;
-    this.trees.place(dist, { behind: 13, detailed: rich ? 80 : 40, reach: this.reach });
+    this.trees.place(dist, { behind: 13, detailed: rich ? 60 : 21, reach: this.reach });
     const { detailed, reach } = this.lawn;
     this.grass.place(dist, { behind: 8, detailed, reach });
     this.lush.place(dist, { behind: 8, detailed, reach: rich ? reach : -99 });
@@ -300,13 +304,19 @@ export class World {
     for (const p of this.puffs) { if (p.life <= 0) continue; p.life -= dt; if (p.life <= 0) { p.s.visible = false; continue; } const k = 1 - p.life / p.max; p.s.position.addScaledVector(p.v, dt); p.v.multiplyScalar(1 - 2 * dt); p.s.scale.setScalar(p.size * (0.5 + k * 1.8)); p.s.material.opacity = 0.42 * (1 - k); }
   }
 
+  /** The picture of the valley replaces its model whenever it fills the view: always, except in the menu. */
+  look(camera) {
+    const ahead = camera.getWorldDirection((this._d ??= new THREE.Vector3())), half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
+    const flat = covers(Math.atan2(ahead.x, -ahead.z), half); this.view.far.value = flat; for (const m of this.valley) m.visible = !flat;
+  }
+
   quality(level, rich = false) { // 0 lowest, 4 highest
     this.rich = rich; this.floor[0].material = rich ? this.mat.tiles : this.mat.path;
     this.reach = [84, 84, 108, 126, 146][level];
     for (const m of this.small) m.count = 180 * [2, 2, 4, 7, 7][level]; // whole 20 m stretches, nearest first
-    const drawn = [0.2, 0.35, 0.65, 1, 1][level], total = this.blades[0].index.count / 9; this.lawn = rich ? { detailed: 32, reach: 104 } : { detailed: 8, reach: 80 };
+    const drawn = [0.45, 0.55, 0.75, 1, 1][level], total = this.blades[0].index.count / 9; this.lawn = rich ? { detailed: 32, reach: 104 } : { detailed: 8, reach: 80 };
     this.blades.forEach((g, far) => { g.setDrawRange(0, Math.floor(total * drawn * (far ? FAR_SHARE : 1)) * (far ? 3 : 9)); });
-    this.mat.lawn.value.set(fullUntil(this.lawn.detailed), this.lawn.reach, drawn, [2.2, 1.9, 1.5, 1.35, 1.2][level]); // fewer blades, each one wider
+    this.mat.lawn.value.set(fullUntil(this.lawn.detailed), this.lawn.reach, drawn, [1.8, 1.7, 1.45, 1.35, 1.2][level]); // fewer blades, each one wider
     const { shadow } = this.sun, c = shadow.camera; this.texel = 26 / [1024, 1024, 1280, 1536, 2560][level];
     const wide = Math.ceil((c.right - c.left) / this.texel), high = Math.ceil((c.top - c.bottom) / this.texel);
     if (shadow.mapSize.x !== wide) { shadow.mapSize.set(wide, high); c.right = c.left + wide * this.texel; c.top = c.bottom + high * this.texel; c.updateProjectionMatrix(); shadow.map?.dispose(); shadow.map = null; }

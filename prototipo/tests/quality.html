@@ -21,7 +21,7 @@ try {
   check('low runs with light characters', body() === 'dogBodyLow', body());
   const before = w.noha.game.dist; await wait(600); $('pause').click(); await wait(100); const paused = w.noha.game.dist;
   check('the run moves', paused > before);
-  await pick('medium'); check('changing it in the pause keeps the run', w.noha.mode === 'pause' && w.noha.game.dist === paused && body() === 'dogBody', body());
+  await pick('medium'); check('changing it in the pause keeps the run', w.noha.mode === 'pause' && w.noha.game.dist === paused && body() === 'dogBodyLow', body());
   await pick('low'); check('and back', body() === 'dogBodyLow'); $('go').click(); await until(() => w.noha.game.dist > paused);
   await open(); check('the choice is remembered', chosen() === 'low', chosen());
 } catch (e) { bad++; console.log('FAIL ' + e.stack); }
