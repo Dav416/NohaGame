@@ -82,6 +82,7 @@ func _init(sound: GameSound, store: Store) -> void:
 	_make_guide()
 	_make_settings()
 	_show_volumes()
+	set_sound(_sound.on)
 	accessibility_live = AccessibilityServer.LIVE_POLITE
 
 static func _layer(o: Control, draw: Callable) -> Control:
@@ -217,7 +218,7 @@ func bone(state: String, pieces: int) -> void:
 	_bone.accessibility_name = "Hueso: en espera" if state == "rest" else "Hueso: %d de %d trozos" % [pieces, Rules.BONE_PIECES]
 	_bone.queue_redraw()
 func lose_piece(left_: int) -> void:
-	_pieces = left_
+	bone(_bone_state, left_)
 	_mark("piece")
 func swell(what: String) -> void: _mark("swell " + what)
 func hurt() -> void: _mark("hurt")

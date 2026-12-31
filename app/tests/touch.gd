@@ -6,14 +6,17 @@ extends SceneTree
 var _main: Node3D
 var _ui: Screens
 var _bad := 0
-var _kept := ""
+const KEPT := Store.FILE + ".kept"
 
 func _init() -> void: _run()
 
 func _run() -> void:
 	await process_frame
-	_kept = FileAccess.get_file_as_string(Store.FILE) if FileAccess.file_exists(Store.FILE) else ""
+	# On the disk, so that nothing is lost if this is stopped halfway: the next time it is still there
+	if FileAccess.file_exists(Store.FILE) and not FileAccess.file_exists(KEPT): DirAccess.rename_absolute(Store.FILE, KEPT)
 	DirAccess.remove_absolute(Store.FILE)
+	var run := "--part=run" in OS.get_cmdline_user_args()
+	if not run: Store.new().write("noha-muted", "1")
 	root.size = Vector2i(393, 800)
 	_main = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(_main)
@@ -23,16 +26,19 @@ func _run() -> void:
 		if _main.is_processing() and _main.mode == "menu" and _main.ui._ready_now: break
 	_ui = _main.ui
 	await _wait(0.2)
-	if "--part=run" in OS.get_cmdline_user_args(): await _play()
+	if not _ui._ready_now: _is("the game loads", false)
+	elif run: await _play()
 	else: await _menu()
 	_main.queue_free()
-	if _kept: FileAccess.open(Store.FILE, FileAccess.WRITE).store_string(_kept)
-	elif FileAccess.file_exists(Store.FILE): DirAccess.remove_absolute(Store.FILE)
+	DirAccess.remove_absolute(Store.FILE)
+	if FileAccess.file_exists(KEPT): DirAccess.rename_absolute(KEPT, Store.FILE)
 	print("PASS" if _bad == 0 else "FAIL %d" % _bad)
 	quit(_bad)
 
 func _menu() -> void:
 	_is("starts in the menu", _main.mode == "menu" and _ui._panel.visible)
+	_is("silence is remembered, and its volumes look off", not _main.sound.on and not _ui._switch.on and _ui._volumes.modulate.a < 0.5)
+	_ui.set_sound(true)
 	await _tap(_ui._modes, Vector2(0.75, 0.5))
 	_is("the other mode is chosen and remembered", _main.kind == "competitive" and _main.store.read("noha-mode") == "competitive")
 	_is("the panel tells about it", _ui._text.text.contains("Se acelera"))

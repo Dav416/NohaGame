@@ -197,7 +197,9 @@ func _freeze() -> void:
 			_tick(1 / 60.0)
 			ui.tug(-1)
 		"triumph":
-			while not _beaten: _tick(1 / 60.0, true)
+			for i in 6000: # needs --record and to be playing
+				if _beaten: break
+				_tick(1 / 60.0, true)
 			for i in 30: _tick(1 / 60.0, true)
 	if args.has("ui"): await get_tree().create_timer(0.6).timeout # what moves by itself
 	print("READY hp %d phase %s dist %.1f" % [game.hp, game.phase, game.dist])
