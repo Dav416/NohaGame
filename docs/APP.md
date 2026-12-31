@@ -121,11 +121,11 @@ godot --headless --path app -s res://setup/build_assets.gd -- dangers
 
 **En el Redmi (0.6.0, 31/12/2026, unos 17 minutos en Media, escala 60 %):** 43 a 44 cuadros por segundo sin peligros a la vista y 41 a 47 con ellos, sin bajar con los minutos de cada paseo y sin tirones. Se calienta algo después de un buen rato. Media ya está ahí en su último paso.
 
-**Medidor de las versiones de prueba:** la 0.8.1 no lo lleva. Con `custom_features="trial"` en `export_presets.cfg`, al pausar o terminar aparece un recuadro con los cuadros por segundo de ese celular, con y sin peligros a la vista, y minuto a minuto (`src/meter.gd`). Esa versión guarda aparte, en una copia de los datos (`noha-prueba.cfg`), y cada vez que se abre empieza sin récord, para superarlo fácil; el récord real no se toca. **Hay que quitar `trial` antes de publicar.** En la computadora se activa con `--meter`.
+**Medidor de las versiones de prueba:** la 0.8.1 no lo lleva. Con `custom_features="trial"` en `export_presets.cfg`, al pausar o terminar aparece un recuadro con los cuadros por segundo de ese celular, con y sin peligros a la vista, minuto a minuto y cuadro por cuadro al arrancar: tres del panel, entre paréntesis el del toque, y nueve del paseo (`src/meter.gd`). Esa versión guarda aparte, en una copia de los datos (`noha-prueba.cfg`), y cada vez que se abre empieza sin récord, para superarlo fácil; el récord real no se toca. **Hay que quitar `trial` antes de publicar.** En la computadora se activa con `--meter`.
 
 ## Qué falta comprobar
 
-- **La 0.8.1 en el Redmi:** que el primer metro de cada paseo ya no dé un salto (con el medidor: `noha-0.8.1-prueba2.apk`), que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
+- **La 0.8.1 en el Redmi:** que el primer metro de cada paseo ya no dé un salto (con el medidor: `noha-0.8.1-prueba3.apk`), que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
 - **Letra:** la app usa la del celular, como el navegador. Se comparó con la de Windows.
 
 Antes de publicar hay que confirmar el nombre del paquete (`com.nohagame.paseo`), que después no se puede cambiar, y firmar con una llave propia.
