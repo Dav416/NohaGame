@@ -22,7 +22,7 @@ var shadows: Texture2D ## the map of what moves: see Stage
 
 var coat: ShaderMaterial; var liver: ShaderMaterial; var ear: ShaderMaterial; var nose: ShaderMaterial; var eye: ShaderMaterial; var mouth: ShaderMaterial; var tongue: ShaderMaterial; var strap: ShaderMaterial; var vest: ShaderMaterial
 var coat_cloth: ShaderMaterial; var hat: ShaderMaterial; var pants: ShaderMaterial; var leather: ShaderMaterial; var boots: ShaderMaterial; var skin: ShaderMaterial; var hair: ShaderMaterial
-var fur: ShaderMaterial; var bark: ShaderMaterial; var stone: ShaderMaterial; var curb: ShaderMaterial; var bin: ShaderMaterial; var lamp: ShaderMaterial; var leash: ShaderMaterial; var ivory: ShaderMaterial; var tiles: ShaderMaterial
+var fur: ShaderMaterial; var animal: ShaderMaterial; var bark: ShaderMaterial; var stone: ShaderMaterial; var curb: ShaderMaterial; var bin: ShaderMaterial; var lamp: ShaderMaterial; var leash: ShaderMaterial; var ivory: ShaderMaterial; var tiles: ShaderMaterial
 var path: ShaderMaterial; var ground: ShaderMaterial; var prop: ShaderMaterial; var foot: ShaderMaterial; var below: ShaderMaterial; var tree_leaves: ShaderMaterial; var drift: ShaderMaterial; var glow: ShaderMaterial
 ## Pictures of each landscape, all loaded beforehand: what is far and what covers the ground. See Landscapes.LOOKS
 var far := {}
@@ -69,6 +69,7 @@ func _init(p_shadows: Texture2D) -> void:
 	skin = _pbr("#c98a68", { "rough": 0.55, "glsl": "float n = vn(p * 42.); H = n * .003; dc *= .75 + .45 * n;", "rim": 0.7, "safe": true })
 	hair = _pbr("#ddd6cb", { "rough": 0.55, "double": true, "through": 0.35, "safe": true })
 	fur = _pbr("#fff", { "rough": 0.8, "colors": true, "rim": 1.4, "still": true })
+	animal = _pbr("#fff", { "rough": 0.7, "colors": true, "rim": 0.8, "lift": 0.5, "still": true })
 	# The path of the high level: its tiles catch the low sun
 	tiles = _pbr("#f0dcd2", { "rough": 1.15, "reflect": 0.2, "gleam": "vec3(.15, .09, .04)", "maps": "path", "roughs": true, "under": "rgb", "white": "path", "still": true })
 	bark = _pbr("#fff", { "rough": 0.95, "maps": "bark", "reflect": 0.3, "rim": 0.35, "lift": 0.35, "still": true })

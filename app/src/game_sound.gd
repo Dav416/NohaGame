@@ -222,6 +222,9 @@ func crash() -> void:
 ## Barks once or twice. `pan`: -1 left, 1 right.
 func bark(pan := 0.0, times := 1) -> void:
 	if live(): _play("barks", "bark_%d_%d_%d" % [times, roundi(clampf(pan, -0.6, 0.6) / 0.2) + 3, randi() % 3])
+## What falls, slips or crosses: "creak", "thud", "slide", "splash", or the animal by its name.
+func danger(what: String) -> void:
+	if live(): _play("barks" if Creature.KINDS.has(what) else "crashes", "danger_" + what, 1.0, 0.94 + 0.12 * randf())
 ## A new record: a short fanfare of horns, up to a long chord. It belongs to the music.
 func cheer() -> void:
 	if not live(): return

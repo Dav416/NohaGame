@@ -27,7 +27,7 @@ func _init() -> void:
 			for k in range(maxi(0, i - 3), i):
 				if rows[k].type == "yank" and r.z - rows[k].z < 12.5 * 0.7: pulled += 1
 			if i + 1 < rows.size() and rows[i + 1].z - r.z < r.speed * (0.7 if r.type == "fall" else Rules.STUMBLE + 0.36): tight += 1
-	_is("each landscape has its own danger and its own animal", seen.keys().size() == 6 and ["autumn tree", "autumn duck", "snow ice", "snow fox", "spring puddle", "spring frog"].all(func(k: String) -> bool: return seen.get(k, 0) > 20))
+	_is("each landscape has its own danger and its own animal", seen.keys().size() == 6 and ["autumn falling", "autumn duck", "snow ice", "snow fox", "spring puddle", "spring frog"].all(func(k: String) -> bool: return seen.get(k, 0) > 20))
 	print("       ", seen)
 	_is("none before %d m" % Rules.DANGER_FROM, early == 0)
 	_is("none right after a pull (%d)" % pulled, pulled == 0)

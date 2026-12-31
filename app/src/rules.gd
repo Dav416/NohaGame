@@ -41,7 +41,7 @@ const YANK_EVERY := [2.0, 1.0] # least groups between pulls, at the start and at
 const YANK_CHANCE := [0.55, 0.7]
 ## The dangers of each landscape, one of its own and an animal, as [type, look]. "fall": closes lanes and takes life. "slip" and "cross" take his balance; they can be jumped.
 const DANGERS := {
-	"autumn": [["fall", "tree"], ["cross", "duck"]],
+	"autumn": [["fall", "falling"], ["cross", "duck"]],
 	"snow": [["slip", "ice"], ["cross", "fox"]],
 	"spring": [["slip", "puddle"], ["cross", "frog"]],
 }

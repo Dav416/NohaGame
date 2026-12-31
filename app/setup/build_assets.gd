@@ -11,6 +11,14 @@ func _init() -> void:
 	var models := here + "../prototipo/assets/"
 	var bake := here + "build/bake/"
 	var rigs := {}
+	if "dangers" in OS.get_cmdline_user_args(): # made by tools/dangers.mjs
+		var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(here + "build/dangers/dangers.json"))
+		var raw := FileAccess.get_file_as_bytes(here + "build/dangers/dangers.bin")
+		for part: String in all.parts: _mesh(part, all.parts[part], raw)
+		_autumn_leaves()
+		print("BUILT")
+		quit()
+		return
 	var only := "noha" in OS.get_cmdline_user_args()
 	if only: rigs = JSON.parse_string(FileAccess.get_file_as_string("res://assets/rigs.json"))
 	if not FileAccess.file_exists(here + "build/noha/noha.json"):
@@ -57,6 +65,41 @@ func _init() -> void:
 			DirAccess.copy_absolute(bake + file, here + "assets/ui/" + file.trim_prefix("ui_"))
 	print("BUILT")
 	quit()
+
+## The leaves of the tree that falls: those of the sapling, in the colours of autumn, and again further down, so that it cannot be taken for a log to jump.
+func _autumn_leaves() -> void:
+	var a := (load(OUT + "saplingLeaves.res") as ArrayMesh).surface_get_arrays(0)
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var color := PackedFloat32Array()
+	var index := PackedInt32Array()
+	var box := AABB(a[Mesh.ARRAY_VERTEX][0], Vector3.ZERO)
+	for p: Vector3 in a[Mesh.ARRAY_VERTEX]: box = box.expand(p)
+	var middle := box.get_center()
+	for lump: Array in [[middle, 1.0, 0.0], [Vector3(0.05, 2.15, 0.05), 0.82, 2.0], [Vector3(-0.05, 1.35, 0), 0.66, 4.1]]:
+		var turn := Basis(Vector3.UP, lump[2]) * Basis.from_scale(Vector3.ONE * lump[1])
+		var base := v.size()
+		for i in a[Mesh.ARRAY_VERTEX].size():
+			var p: Vector3 = a[Mesh.ARRAY_VERTEX][i]
+			v.append(lump[0] + turn * (p - middle))
+			n.append((turn * a[Mesh.ARRAY_NORMAL][i]).normalized())
+			uv.append(a[Mesh.ARRAY_TEX_UV][i])
+			var s := sin(floorf(i / 4.0) * 12.9 + lump[2]) * 43758.5
+			var c := Color(0.95, 0.10, 0.012).lerp(Color(1.05, 0.34, 0.03), s - floorf(s))
+			color.append_array([c.r, c.g, c.b])
+		for i: int in a[Mesh.ARRAY_INDEX]: index.append(base + i)
+	out[Mesh.ARRAY_VERTEX] = v
+	out[Mesh.ARRAY_NORMAL] = n
+	out[Mesh.ARRAY_TEX_UV] = uv
+	out[Mesh.ARRAY_CUSTOM1] = color
+	out[Mesh.ARRAY_INDEX] = index
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	m.resource_name = "fallLeaves"
+	ResourceSaver.save(m, OUT + "fallLeaves.res", ResourceSaver.FLAG_COMPRESS)
 
 func _rigs(rigs: Dictionary) -> void:
 	var f := FileAccess.open("res://assets/rigs.json", FileAccess.WRITE)

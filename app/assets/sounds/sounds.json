@@ -124,6 +124,13 @@
   "breath_in_9": 0.48678,
   "hiss": 1.0204,
   "breeze": 0.03289,
-  "song": 0.29916
+  "song": 0.29916,
+  "danger_creak": 0.42,
+  "danger_thud": 0.75,
+  "danger_splash": 0.5,
+  "danger_slide": 0.42,
+  "danger_duck": 0.42,
+  "danger_fox": 0.36,
+  "danger_frog": 0.42
  }
 }

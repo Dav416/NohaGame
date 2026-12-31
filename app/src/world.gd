@@ -430,7 +430,8 @@ func draw_leash(a: Vector3, b: Vector3, sag: float, t: float) -> void:
 
 func _make_row(row: Rules.Row) -> Node3D:
 	var g := Node3D.new()
-	if row.look == "log":
+	if row.type in ["fall", "slip", "cross"]: _make_danger(g, row)
+	elif row.look == "log":
 		_solid(g, "log", mat.prop)
 		_foot(g, 5.7, 1.1)
 	elif row.look == "pile": # logs side by side for as long as the jump has to be
@@ -467,6 +468,48 @@ func _make_row(row: Rules.Row) -> Node3D:
 	add_child(g)
 	_finish(g)
 	return g
+
+## A tree beside the path that falls over some lanes, something slippery on them, or an animal.
+func _make_danger(g: Node3D, row: Rules.Row) -> void:
+	if row.type == "cross":
+		g.add_child(Creature.new(row.look, _solid, mat.animal))
+		_foot(g, 0.95, 0.75, mat.below)
+	elif row.type == "slip":
+		var from: float = Rules.LANES[row.lanes.min()] - 0.88
+		var to: float = Rules.LANES[row.lanes.max()] + 0.88
+		var size := Vector2(minf(to, HALF) - maxf(from, -HALF), row.depth * 2 + 0.5)
+		var ice := row.look == "ice"
+		var o := _add(g, _sole, Materials.scenery("slick", { "size": size, "ice": 1.0 if ice else 0.0, "which": rnd(row.id, 3) * 9, "heaven": Vector3(0.55, 0.76, 1) if ice else Vector3(0.36, 0.60, 0.98) }), Stage.ACTORS)
+		o.scale = Vector3(size.x, 1, size.y)
+		o.position = Vector3((maxf(from, -HALF) + minf(to, HALF)) / 2, 0.02, 0)
+	else:
+		var tree := Node3D.new()
+		tree.position = Vector3(row.dir * 3.55, 0, 0)
+		tree.scale = Vector3.ONE * (0.76 if row.lanes.size() == 1 else 1.12)
+		_solid(tree, "sapling", mat.bark)
+		_solid(tree, "fallLeaves", mat.tree_leaves)
+		g.add_child(tree)
+		_foot(g, 1, 1.9, mat.below)
+
+## Where a danger is by now.
+func _move_danger(g: Node3D, row: Rules.Row, dist: float, dt: float) -> void:
+	if row.type == "slip": return
+	var k := row.come(dist)
+	var shade: Node3D = g.get_child(1)
+	if row.type == "cross":
+		var animal: Creature = g.get_child(0)
+		animal.update(dt, time, row.dir, Rules.LANES[row.lanes[0]], k, row.hit)
+		shade.position.x = animal.position.x
+		return
+	# It creaks and leans a little, and then goes faster and faster. The dark grows on the lanes it is going to close
+	var fall := maxf(0, (k - 0.35) / 0.65)
+	var after := (dist - row.set_at) * 0.35
+	var bounce := 0.07 * absf(sin(after * 2.4)) * exp(-after) if k >= 1 else 0.0
+	g.get_child(0).rotation.z = row.dir * (0.10 * smoothstep(0.0, 0.35, k) + 1.40 * pow(fall, 2.3) - bounce) + (0.012 * sin(time * 38) if k > 0 and k < 0.5 else 0.0)
+	var inner: float = Rules.LANES[row.lanes.min() if row.dir > 0 else row.lanes.max()] - row.dir * 0.8
+	var wide := absf(row.dir * 2.6 - inner)
+	shade.scale.x = maxf(0.01, wide * smoothstep(0.0, 0.7, k))
+	shade.position.x = row.dir * (2.6 - shade.scale.x / 2)
 
 ## Soft dark on the ground under an obstacle, `wide` by `deep` metres.
 func _foot(parent: Node3D, wide: float, deep: float, material := mat.foot) -> void:
@@ -583,11 +626,12 @@ func update(dt: float, dist: float, rows: Array[Rules.Row], actors: Array[Vector
 	scenery(dist)
 	var live := {}
 	for row in rows:
-		if row.type == "yank" or row.gone or row.z < dist - 1.4 or row.z > dist + ROWS: continue
+		if row.type == "yank" or row.gone or row.z + (row.depth if row.type == "slip" else 0.0) < dist - 1.4 or row.z > dist + ROWS: continue
 		live[row.id] = true
 		if not _rows.has(row.id): _rows[row.id] = _make_row(row)
 		var grown := clampf((dist + ROWS - row.z) / 12, 0.02, 1)
 		_rows[row.id].scale = Vector3(-grown if row.look == "branch" and row.id % 2 else grown, grown, grown)
+		if row.type in ["fall", "slip", "cross"]: _move_danger(_rows[row.id], row, dist, dt)
 		if row.look == "bone":
 			var b: Node3D = _rows[row.id].get_child(0)
 			b.position.y = 1.2 + 0.09 * sin(time * 4)
@@ -644,13 +688,17 @@ func quality(level: int, p_rich := false) -> void:
 
 ## One of everything in front of the camera, so that nothing has to be prepared in the middle of a run.
 ## Returns what goes on with it: "next" shows one more thing, true and false put on and take off the reflections, and null puts it all back.
-const THINGS := 15 # that warm_up shows
+const THINGS := 21 # that warm_up shows
 func warm_up(at: Vector3) -> Callable:
 	var all: Array[Node3D] = []
 	var looks: Array[String] = ["log", "branch", "bench", "rock", "bin", "tree", "pile", "bone"]
 	for i in looks.size():
 		var row := Rules.Row.new()
 		row.id = -1 - i; row.look = looks[i]; row.lanes = [1]; row.depth = 1
+		all.append(_make_row(row))
+	for one: Array in [["fall", "falling"], ["slip", "ice"], ["slip", "puddle"], ["cross", "duck"], ["cross", "fox"], ["cross", "frog"]]:
+		var row := Rules.Row.new()
+		row.id = -20 - all.size(); row.type = one[0]; row.look = one[1]; row.lanes = [1]; row.depth = 1
 		all.append(_make_row(row))
 	for o: Node3D in all + ([squirrel, _flag, _puffs[0].node] as Array[Node3D]): o.position = at
 	var shown: Array[Node3D] = [_flakes, _rays, _drift, squirrel, _flag, _puffs[0].node, _confetti]
