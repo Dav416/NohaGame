@@ -11,6 +11,7 @@ Tests: `node app/tools/parity.mjs` plays the same runs with the rules of both ve
 - S4. The tools (Godot 4.8, templates, JDK 17, Android SDK) live in standard places of the user, outside the repo, so that other projects can use them. The licence of the Android SDK was accepted with the permission of the user.
 
 - S5. After trying it (changes S2 on purpose): "En calidad baja se difuminan o se ven bastante borrosos los arboles"; "hay efectos que tardan en aparecer por ejemplo hojas en el piso, arboles más pulidos"; "compilando los shaders la primera vez que se inicia el juego"; hearts "que se vean como estos [...] preferible como la imagen 1".
+- S6. Her face (changes S2 on purpose): "mejorar el diseño de la cara de noha, se parece más a la silueta que tiene la moneda", after four photos from the front; "Ella tiene las orejas totalmente cafés , no le pongas blanco".
 
 ## Tasks
 
@@ -23,6 +24,8 @@ Tests: `node app/tools/parity.mjs` plays the same runs with the rules of both ve
 - [ ] T7 (S1, S2) Try it on the Redmi: speed, real sound, vibration, edges of the screen. Waits for the user.
 
 - [x] T8 (S5) Distances, sharper low level, quality that climbs again, first launch with its progress, glass hearts. Inline. app/tests/steps.gd seen failing first (20), now passes; touch test 29 of 29.
+
+- [x] T9 (S6) Wide skull, eyes that look ahead, square muzzle, big liver nose, broad brown ears. Inline. Only in the app: app/tools/noha takes the tools of the prototype and changes the head. Checked with pictures from the front, the side and behind, still and running, in the three levels.
 
 ## Log
 
@@ -39,3 +42,5 @@ Tests: `node app/tools/parity.mjs` plays the same runs with the rules of both ve
 - L8, evidence: with an empty cache every shader was already compiled during the load and none in the first 200 m, so what came late was the drawing distance: leaves from 8 m in the light steps of medium, whole stretches of trees from 84 m. The measure of the load could also leave the quality low for good. A later launch measures nothing. The hearts are drawn by us, not taken from the pictures of the user. Not seen on the phone yet.
 - L9 (2026-12-30), user: "también noté que al pasar los banderines del record y salga la celebración de nuevo record, el juego se traba". Cause: the blurred shadows of the big golden letters were made in that very frame. Here that frame took 134 ms against 37 of an ordinary one; made during the load, 40 ms. The other calls stopped it a little too, the first time. The touch test checks that no letter is made during a run: 29 of 29.
 - L10 (2026-12-30), user, on the first glass hearts: "no me gusta la forma de los corazones, me gusta el color y el brillo que tiene pero no la forma, toma de ejemplo este [Image #3]", "o este [Image #4]". Now the outline has round lobes, curved sides and a blunt tip, and it is blown up like a balloon; same colour and shine.
+- L11 (2026-12-30), user: "también quiero mejorar el diseño de la cara de noha, se parece más a la silueta que tiene la moneda, te paso imagenes de como se ve realmente de frente", with four photos. They are private and stay out of the repository. Later: "Ella tiene las orejas totalmente cafés , no le pongas blanco". No white was painted there: the gleam of the sun on the hair read as white, so the ears lost it.
+- L12, learned: the prototype's bake.mjs stops at `models` because the budget still names the valley, no longer a model; sculpt.py skips it. An ear wider than the old one must hang whole from its bones, or it breaks along the inner edge when it flies.

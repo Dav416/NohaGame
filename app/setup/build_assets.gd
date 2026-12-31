@@ -1,5 +1,6 @@
 extends SceneTree
 ## Turns the models of the prototype, and what app/tools/bake.html took from it, into resources of Godot. After changing any of them:
+## Noha has a face of her own in the app: tools/noha/noha.sh makes it, and `-- noha` takes only her.
 ##   node app/tools/studio.mjs app/tools/bake.html app/build/bake && godot --headless --path app -s res://setup/build_assets.gd
 
 const OUT := "res://assets/meshes/"
@@ -10,18 +11,25 @@ func _init() -> void:
 	var models := here + "../prototipo/assets/"
 	var bake := here + "build/bake/"
 	var rigs := {}
-	for pack in ["park", "props", "noha", "gnome"]:
-		var about: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(models + pack + ".json"))
-		var bin := FileAccess.get_file_as_bytes(models + pack + ".bin")
-		rigs.merge(about.get("skeletons", {}))
+	var only := "noha" in OS.get_cmdline_user_args()
+	if only: rigs = JSON.parse_string(FileAccess.get_file_as_string("res://assets/rigs.json"))
+	for pack: String in ["noha"] if only else ["park", "props", "noha", "gnome"]:
+		var from := here + "build/noha/" if pack == "noha" else models
+		var about: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(from + pack + ".json"))
+		var bin := FileAccess.get_file_as_bytes(from + pack + ".bin")
+		rigs.merge(about.get("skeletons", {}), true)
 		if about.has("headAt"): rigs.head_at = about.headAt; rigs.head_scale = about.headScale
 		for part: String in about.parts:
 			if not part.begins_with("trunk") and part not in ["leaves0", "leaves1"]: _mesh(part, about.parts[part], bin) # those only cast shadows, already worked out
+	if only:
+		_rigs(rigs)
+		print("BUILT")
+		quit()
+		return
 	var made: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(bake + "made.json"))
 	var shapes := FileAccess.get_file_as_bytes(bake + "made.bin")
 	for part: String in made.parts: _mesh(part, made.parts[part], shapes)
-	var f := FileAccess.open("res://assets/rigs.json", FileAccess.WRITE)
-	f.store_string(JSON.stringify(rigs)); f.close()
+	_rigs(rigs)
 
 	# Shadows of the park: four pictures in one, so it has to be kept without losses. The first row is the start of the loop
 	var shade := Image.create_from_data(made.shade[0], made.shade[1], false, Image.FORMAT_RGBA8, _unzip(bake + "shade.bin"))
@@ -41,9 +49,14 @@ func _init() -> void:
 	ResourceSaver.save(Image.create_from_data(N, N * N, false, Image.FORMAT_RH, data), "res://assets/noise.res", ResourceSaver.FLAG_COMPRESS) # its floors, one after the other
 
 	for file in DirAccess.get_files_at(bake):
-		if file.ends_with(".png"): DirAccess.copy_absolute(bake + file, here + "assets/ui/" + file.trim_prefix("ui_"))
+		if file.ends_with(".png") and not file.begins_with("ui_heart"): # the hearts are made by build_hearts.gd
+			DirAccess.copy_absolute(bake + file, here + "assets/ui/" + file.trim_prefix("ui_"))
 	print("BUILT")
 	quit()
+
+func _rigs(rigs: Dictionary) -> void:
+	var f := FileAccess.open("res://assets/rigs.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(rigs)); f.close()
 
 func _unzip(path: String) -> PackedByteArray: return FileAccess.get_file_as_bytes(path).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
 

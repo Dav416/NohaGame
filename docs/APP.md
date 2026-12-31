@@ -48,7 +48,16 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 - **La calidad vuelve a subir:** si la medición inicial sale mal, cada partida fluida recupera un paso.
 - **Primera vez:** prepara los shaders y mide el celular con el avance a la vista. Después lo recuerda, hasta que cambie la versión del juego o del controlador gráfico.
 - **Sin tirón al pasar el récord:** las letras de los avisos y de la celebración se preparan durante la carga.
+- **La cara de Noha:** se esculpió según fotos suyas de frente y la silueta de la moneda. El prototipo conserva la anterior.
 - **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
+
+Para rehacer a Noha después de cambiar `app/tools/noha/sculpt.py` (necesita Blender 4.5 y tarda unos tres minutos):
+
+```bash
+bash app/tools/noha/noha.sh ~/noha-face
+godot --headless --path app -s res://setup/build_assets.gd -- noha
+godot --headless --path app -s res://setup/build_colors.gd -- noha_color
+```
 
 `godot --headless --path app -s res://tests/steps.gd` comprueba las distancias y los pasos de calidad.
 

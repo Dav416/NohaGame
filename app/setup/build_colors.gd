@@ -1,21 +1,22 @@
 extends SceneTree
 ## The pictures with colours, with their smaller copies averaged as light, the way the prototype sees them. Those Godot makes on its own come out darker.
-##   godot --headless --path app -s res://setup/build_colors.gd
+##   godot --headless --path app -s res://setup/build_colors.gd                  all, or those named after `--`
 
 const NAMES: Array[String] = ["path_color", "bark_color", "noha_color", "fallen", "leaf", "props"]
 
 func _init() -> void:
 	var from := ProjectSettings.globalize_path("res://") + "../prototipo/assets/"
 	PortableCompressedTexture2D.set_keep_all_compressed_buffers(true) # or they are saved empty
+	var names := OS.get_cmdline_user_args() if OS.get_cmdline_user_args() else PackedStringArray(NAMES)
 	var jobs: Array[Thread] = []
-	for name in NAMES:
+	for name in names:
 		var t := Thread.new()
-		t.start(_smaller.bind(Image.load_from_file(from + name + ".webp")))
+		t.start(_smaller.bind(Image.load_from_file((ProjectSettings.globalize_path("res://build/noha/") if name == "noha_color" else from) + name + ".webp")))
 		jobs.append(t)
-	for i in NAMES.size():
+	for i in names.size():
 		var texture := PortableCompressedTexture2D.new()
 		texture.create_from_image(jobs[i].wait_to_finish(), PortableCompressedTexture2D.COMPRESSION_MODE_LOSSLESS)
-		if ResourceSaver.save(texture, "res://assets/%s.res" % NAMES[i]) != OK: push_error(NAMES[i])
+		if ResourceSaver.save(texture, "res://assets/%s.res" % names[i]) != OK: push_error(names[i])
 	print("BUILT")
 	quit()
 
