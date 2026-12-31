@@ -4,6 +4,7 @@ Usage:
     blender -b --factory-startup --python tools/valley.py [-- width samples]
     blender -b --factory-startup --python tools/valley.py -- 2048 40 winter
     blender -b --factory-startup --python tools/valley.py -- 3072 40 spring      (or dusk, peaks, night)
+    blender -b --factory-startup --python tools/valley.py -- 3072 40 night again (only the lights of the city, over the last night that was made)
 
 Afterwards: node tools/stamp.mjs
 
@@ -85,9 +86,10 @@ def height(x, y):
     if SPRING:
         return shores(x, y, d)
     if PEAKS:
+        x, y = 0.978 * x + 0.208 * y, 0.978 * y - 0.208 * x  # turned, to have the highest peak almost ahead
         warp = 260 * (fbm(x * 0.0009 + 7, y * 0.0009 + 3, 3) - 0.5)
-        near = smooth(700, 2600, d + warp) * (40 + 900 * ridges((x + warp) * 0.00062, y * 0.00062, 9))
-        back = smooth(3000, 7600, d + warp) * (60 + 1900 * ridges(x * 0.00021 + 4, (y + warp) * 0.00021 + 9, 10))
+        near = smooth(700, 2600, d + warp) * (40 + 1050 * ridges((x + warp) * 0.00062, y * 0.00062, 9))
+        back = smooth(3000, 7600, d + warp) * (60 + 2500 * ridges(x * 0.00021 + 4, (y + warp) * 0.00021 + 9, 10))
         return -470 + 455 * smooth(420, 40, d + 0.4 * warp) + 22 * (fbm(x * 0.02, y * 0.02, 5) - 0.5) + near + back
     floor = -100 + 14 * fbm(x * 0.004, y * 0.004, 4)
     warp = 260 * (fbm(x * 0.0009 + 7, y * 0.0009 + 3, 3) - 0.5)
@@ -157,7 +159,7 @@ def make(tree, kind, inputs):
     return n
 
 
-FAR = pick(8200.0, 2600.0, 21000.0, peaks=16000.0, night=12000.0)  # metres after which the air has taken most of the colour
+FAR = pick(8200.0, 2600.0, 21000.0, peaks=30000.0, night=12000.0)  # metres after which the air has taken most of the colour
 
 
 def through_air(tree, new, shader):
@@ -209,7 +211,7 @@ fields = new("ShaderNodeTexNoise", Scale=0.0031, Detail=9.0)
 t.links.new(geo.outputs["Position"], fields.inputs["Vector"])
 patch = new("ShaderNodeValToRGB")
 patch.color_ramp.elements[0].position, patch.color_ramp.elements[1].position = 0.50, 0.60
-patch.color_ramp.elements[0].color, patch.color_ramp.elements[1].color = pick(((0.018, 0.042, 0.014, 1), (0.13, 0.17, 0.045, 1)), ((0.10, 0.15, 0.17, 1), (0.80, 0.84, 0.92, 1)), ((0.035, 0.085, 0.022, 1), (0.13, 0.24, 0.050, 1)), peaks=((0.115, 0.120, 0.075, 1), (0.20, 0.185, 0.115, 1)))
+patch.color_ramp.elements[0].color, patch.color_ramp.elements[1].color = pick(((0.018, 0.042, 0.014, 1), (0.13, 0.17, 0.045, 1)), ((0.10, 0.15, 0.17, 1), (0.80, 0.84, 0.92, 1)), ((0.035, 0.085, 0.022, 1), (0.13, 0.24, 0.050, 1)), peaks=((0.130, 0.150, 0.050, 1), (0.34, 0.275, 0.120, 1)))
 t.links.new(fields.outputs["Fac"], patch.inputs[0])
 tone = new("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
 tone.inputs["Factor"].default_value = pick(0.75, 0.75, 0.30, peaks=0.35)
@@ -221,10 +223,10 @@ t.links.new(bright.outputs[0], tone.inputs["B"])
 steep = new("ShaderNodeSeparateXYZ")
 t.links.new(geo.outputs["Normal"], steep.inputs[0])
 rock = new("ShaderNodeMapRange")
-rock.inputs["From Min"].default_value, rock.inputs["From Max"].default_value = 0.60, 0.42
+rock.inputs["From Min"].default_value, rock.inputs["From Max"].default_value = (0.80, 0.60) if PEAKS else (0.60, 0.42)
 t.links.new(steep.outputs["Z"], rock.inputs["Value"])
 colour = new("ShaderNodeMix", data_type="RGBA")
-colour.inputs["B"].default_value = pick((0.16, 0.125, 0.095, 1), (0.20, 0.21, 0.25, 1), (0.21, 0.20, 0.19, 1), peaks=(0.230, 0.205, 0.185, 1))
+colour.inputs["B"].default_value = pick((0.16, 0.125, 0.095, 1), (0.20, 0.21, 0.25, 1), (0.21, 0.20, 0.19, 1), peaks=(0.36, 0.265, 0.185, 1))
 t.links.new(rock.outputs[0], colour.inputs["Factor"])
 t.links.new(tone.outputs["Result"], colour.inputs["A"])
 bump = new("ShaderNodeBump", Strength=pick(0.8, 0.8, 0.15, peaks=0.5), Distance=3.5)
@@ -257,10 +259,10 @@ through_air(t, new, matte.outputs[0])
 mesh("land", verts, faces, land)
 
 if PEAKS:  # a sea of clouds, from just under the path to the horizon: only the peaks come out of it
-    puffs = -150 + 150 * fbm(X * 0.0022 + 3, Y * 0.0022 + 8, 7, 0.52) - 30 * np.abs(fbm(X * 0.011, Y * 0.011, 5) - 0.5)
+    puffs = -150 + 150 * fbm(X * 0.0022 + 3, Y * 0.0022 + 8, 7, 0.52) - 70 * np.abs(fbm(X * 0.011, Y * 0.011, 5) - 0.5)
     cloud, t, new = material("cloud")
     soft = new("ShaderNodeBsdfDiffuse")
-    soft.inputs["Color"].default_value = (0.90, 0.91, 0.94, 1)
+    soft.inputs["Color"].default_value = (0.66, 0.68, 0.73, 1)
     through_air(t, new, soft.outputs[0])
     mesh("sea", np.stack([X, Y, puffs], -1).reshape(-1, 3), faces, cloud)
 
@@ -372,7 +374,7 @@ t.links.new(maths("FLOOR", maths("DIVIDE", along, 3.6)), pane.inputs[1])
 t.links.new(maths("FLOOR", maths("DIVIDE", parts.outputs["X"], 23.0)), pane.inputs[2])
 dice = new("ShaderNodeTexWhiteNoise")
 t.links.new(pane.outputs[0], dice.inputs["Vector"])
-lamp = maths("MULTIPLY", glass, maths("GREATER_THAN", dice.outputs["Value"], pick(0.86, 0.86, 0.86, dusk=0.62, night=0.50)))
+lamp = maths("MULTIPLY", glass, maths("GREATER_THAN", dice.outputs["Value"], pick(0.86, 0.86, 0.86, dusk=0.62, night=0.90)))
 face = new("ShaderNodeMix", data_type="RGBA")
 face.inputs["B"].default_value = (0.045, 0.050, 0.060, 1)
 t.links.new(glass, face.inputs["Factor"])
@@ -380,19 +382,20 @@ t.links.new(shade.outputs["Color"], face.inputs["A"])
 body = new("ShaderNodeBsdfPrincipled", Roughness=0.6)
 t.links.new(face.outputs["Result"], body.inputs["Base Color"])
 body.inputs["Emission Color"].default_value = (1.0, 0.55, 0.20, 1)
-t.links.new(maths("MULTIPLY", lamp, pick(1.6, 1.6, 1.6, dusk=2.4, night=2.6)), body.inputs["Emission Strength"])
+glows = maths("MULTIPLY", lamp, pick(1.6, 1.6, 1.6, dusk=2.4, night=2.2))
+t.links.new(maths("ADD", glows, 0.022) if LOOK == "night" else glows, body.inputs["Emission Strength"])  # at night the streets light the walls a little, and city.py puts their lamps
 through_air(t, new, body.outputs[0])
 if len(x):
     city = mesh("city", V, F, town)
     layer = city.data.attributes.new("tint", "FLOAT_COLOR", "POINT")
     layer.data.foreach_set("color", np.repeat(np.concatenate([tint, np.ones((len(x), 1))], 1), 8, axis=0).astype(np.float32).ravel())
 
-# ---------- light: the low sun of the game and the sky around it
+# ---------- light: the low sun of the game and the sky around it. Over the peaks it comes from the side, or all that is seen of them is in the shade
 sun = bpy.data.lights.new("sun", "SUN")
-sun.energy, sun.color, sun.angle = *pick((5.2, (1, 0.66, 0.38)), (3.4, (1, 0.84, 0.70)), (5.0, (1, 0.90, 0.74)), dusk=(0.55, (1, 0.56, 0.44)), peaks=(4.6, (1, 0.90, 0.78)), night=(0.55, (0.62, 0.76, 1))), math.radians(1.2)
+sun.energy, sun.color, sun.angle = *pick((5.2, (1, 0.66, 0.38)), (3.4, (1, 0.84, 0.70)), (5.0, (1, 0.90, 0.74)), dusk=(0.55, (1, 0.56, 0.44)), peaks=(5.8, (1, 0.80, 0.58)), night=(0.55, (0.62, 0.76, 1))), math.radians(1.2)
 o = bpy.data.objects.new("sun", sun)
 from mathutils import Vector  # noqa: E402  (only exists inside Blender)
-o.rotation_euler = Vector(SUN).to_track_quat("Z", "Y").to_euler()
+o.rotation_euler = Vector((-0.86, -0.10, 0.50) if PEAKS else SUN).to_track_quat("Z", "Y").to_euler()
 scene.collection.objects.link(o)
 world = bpy.data.worlds.new("sky")
 world.use_nodes = True
@@ -440,7 +443,9 @@ cam.sensor_fit = "HORIZONTAL"
 cam.angle_x = 2 * math.atan(half)
 cam.shift_y = ((HIGH + LOW) / 2) / (2 * half)
 strip = np.zeros((HIGH_PX, WIDE, 4), np.float32)
-for i in range(SLICES):
+LAST = os.path.join(tempfile.gettempdir(), f"noha-night-{WIDE}.npy")  # the night without its lights
+AGAIN = LOOK == "night" and "again" in args
+for i in range(0 if AGAIN else SLICES):
     eye.rotation_euler = (math.pi / 2, 0, -((i + 0.5) / SLICES - 0.5) * ARC)
     scene.render.filepath = os.path.join(tempfile.gettempdir(), "noha-valley-slice.exr")
     bpy.ops.render.render(write_still=True)
@@ -450,7 +455,17 @@ for i in range(SLICES):
     image.pixels.foreach_get(px)
     strip[:, i * w_px:(i + 1) * w_px] = px.reshape(HIGH_PX, w_px, 4)
     bpy.data.images.remove(image)
-os.remove(scene.render.filepath)
+if not AGAIN:
+    os.remove(scene.render.filepath)
+if LOOK == "night":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from city import lights  # noqa: E402  (Blender does not look for modules here by itself)
+    if AGAIN:
+        strip = np.load(LAST)
+    else:
+        np.save(LAST, strip)
+    strip = lights(strip, EYE, (ARC, LOW, HIGH), (angle, radius, Z), np.stack([x, y, h], -1), height, fbm, smooth)
 
 # ---------- the same final colours as the screen of the game: ACES, as three.js does it. Alpha stays multiplied in.
 alpha = strip[..., 3:4]
