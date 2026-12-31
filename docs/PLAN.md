@@ -15,7 +15,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 | Etapa | Qué trae | Estado |
 |---|---|---|
 | 3. Rendimiento en el celular | Media a 60 fps en el Redmi, y la decisión del motor | En pausa: 59 de 60 fps en Media; falta probarlo 10 minutos seguidos |
-| 4. Calidad: el primer paisaje realista | Un paisaje con la calidad final y el paso desde el parque | En marcha: otoño nuevo y bosque nevado, aprobados |
+| 4. Calidad: el primer paisaje realista | Un paisaje con la calidad final y el paso desde el parque | En marcha: otoño nuevo, bosque nevado y lago en primavera, aprobados |
 
 ### Lo sencillo: mucho resultado con poco trabajo
 
@@ -23,8 +23,8 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 |---|---|---|
 | 5. Inmunidad visible, camino parejo e instrucciones | El enano brilla al estar inmune, un camino que no depende de la vida y una ventana que enseña a jugar | Terminada |
 | 6. Peligros nuevos | Árboles que caen y conejos que se atraviesan, en competitivo | Pendiente |
-| 7. Croquetas | Se ganan al terminar cada paseo, según los metros, y se acumulan | Hecha en la app, por aprobar |
-| 8. Medallas, trofeos y salón | Metas por metros y la vista para verlas | Hecha en la app, por aprobar |
+| 7. Croquetas | Se ganan al terminar cada paseo, según los metros, y se acumulan | Hecha en la app, aprobada por ahora |
+| 8. Medallas, trofeos y salón | Metas por metros y la vista para verlas | Hecha en la app; el salón está aprobado, y las metas, por confirmar |
 
 ### Lo que sigue: se apoya en lo anterior
 
@@ -47,8 +47,8 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Probar la app 0.2.0 en el Redmi.** Instalar `app/build/noha.apk` y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar), sobre todo la fluidez en Media. El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
-3. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo y el bosque nevado también. Sigue el **lago en primavera**, a los 1200 m, con pinos y flores, con la misma receta: árboles, fondo y suelo como imágenes hechas en Blender 4.5. Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
+2. **Probar la app 0.4.0 en el Redmi, 10 minutos seguidos.** Instalar `app/build/noha-0.4.0.apk` y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar), sobre todo la fluidez en Media. El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
+3. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo, el bosque nevado y el lago en primavera también. Sigue **llevar el lago al prototipo** y **revisar el pueblo, la alta montaña y el parque de noche**, que están hechos en la app pero sin conectar. Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
 
 Cuando se retome el rendimiento:
 
@@ -139,7 +139,7 @@ Lo marcado como **propuesta** todavía no está aprobado.
   - El hueso del camino tiene la misma forma, colores y contorno que el marcador que se llena (`src/bone.js`).
   - Quien pierde un trozo puede esperar más: al último hay que llegar con los otros dos. En la simulación, un jugador hábil completa menos huesos (3,8 en vez de 5,1 en libre y 3,1 en vez de 4,7 en competitivo) y llega cerca de un 16 % menos lejos.
 - [x] **Instrucciones:** la ventana **Cómo jugar** se abre sola la primera vez y queda en el inicio y en la pausa. Muestra teclas o gestos según el equipo.
-  - En la app la reemplaza un **tutorial jugable**, por aprobar: el primer paseo pide cada movimiento y sigue cuando el jugador lo hace. Sus metros no cuentan. Se repite desde **Cómo jugar**.
+  - En la app la reemplaza un **tutorial jugable**, aprobado: el primer paseo pide cada movimiento y sigue cuando el jugador lo hace. Sus metros no cuentan. Se repite desde **Cómo jugar**.
 - [x] Probada y aprobada jugando.
 
 ### 6. Peligros nuevos

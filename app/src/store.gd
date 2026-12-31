@@ -12,13 +12,15 @@ func write(key: String, value: String) -> void:
 func forget(key: String) -> void:
 	if _file.has_section_key("noha", key): _file.erase_section_key("noha", key)
 	_save()
-## For versions to try: the first time that `version` opens on a device that already had records, they are put apart and the game starts from nothing, tutorial included.
-func start_over(version: String) -> void:
-	if read("noha-trial") == version: return
-	if read("noha-records"):
-		write("noha-records-before", read("noha-records"))
-		for key: String in ["noha-records", "noha-rewards", "noha-guide"]: forget(key)
-	write("noha-trial", version)
+## The versions 0.3.0 to 0.3.3, made to be tried, put the old records apart to start from nothing. They come back, and the best of each mode stays.
+func give_back() -> void:
+	if read("noha-records-before"):
+		var now := Records.new(read("noha-records"))
+		var before := Records.new(read("noha-records-before"))
+		for mode: String in before.all: now.beat(mode, before.best(mode))
+		write("noha-records", now.save())
+		forget("noha-records-before")
+	if read("noha-trial"): forget("noha-trial")
 ## Apart, and then in its place: if the phone closes the game halfway, the records are still in the old one.
 func _save() -> void:
 	var failed := _file.save(FILE + ".new")

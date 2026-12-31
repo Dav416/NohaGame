@@ -21,7 +21,7 @@ Branch `feat/landscapes`. One merge at the end, after the user approves; push is
 - [x] T4 (S2-S4) Checks, pictures for the user, measures. The Redmi was measured by the user. Commits 9f61102, 0273918, 83759c8.
 - [x] T5 (S2, S7) Autumn made again with pictures. Inline.
 - [x] T6 (S7) The user approves the new autumn and measures it on the Redmi. Commits 45c578d, 4a3cf0b, 18b89f8.
-- [ ] T7 (S1-S4) Mountain lake in spring, in the app: pictures, light and change of landscape. Branch `feat/spring-lake`. Inline. In progress. Pictures: prototipo/tools/spring.py and `valley.py -- 3072 64 spring`; look of each landscape: LOOKS in app/src/landscapes.gd.
+- [x] T7 (S1-S4) Mountain lake in spring, in the app: pictures, light and change of landscape. Inline. Approved by the user on the Redmi, see L21. Commits e523646, 55bf278. Pictures: prototipo/tools/spring.py and `valley.py -- 3072 64 spring`; look of each landscape: LOOKS in app/src/landscapes.gd.
 - [ ] T8 (S1-S4) The same lake in the prototype, after the user approves its look. Inline.
 - [x] T9 (S8) Stone village, prepared and not connected. Inline. See L17.
 - [x] T10 (S8) High mountain, prepared and not connected. Inline. See L17.
