@@ -9,7 +9,7 @@ uniform sampler2D here : filter_linear, repeat_disable;
 uniform sampler2D there : filter_linear, repeat_disable;
 uniform int here_sky = 0; // 0: the evening as it was painted. 1: white mist. 2: a clear sky, with the colours below
 uniform int there_sky = 0;
-uniform mat4 here_air; // columns: colour near the horizon, colour above, glow of the sun and how narrow it is, colour of the clouds and how many
+uniform mat4 here_air; // columns: colour near the horizon, colour above, glow of the sun and how narrow it is, colour of the clouds and how many. The fourth number of the first one: how many stars
 uniform mat4 there_air;
 uniform float veil = 0.; // mist over the land while one gives way to the other, so that a city never shows through the water
 varying vec3 vWay;
@@ -25,6 +25,12 @@ vec3 heaven(int kind, mat4 air, vec3 n, vec4 h) {
 	}
 	vec3 c = mix(air[0].rgb, air[1].rgb, smoothstep(-.02, .62, n.y));
 	c = mix(c, air[3].rgb, air[3].a * smoothstep(.36, .80, painted(n, .36).r) * smoothstep(.14, .28, n.y)); // turned, so that the sun painted in it is never in sight
+	if (air[0].a > 0. && n.y > .02) { // stars: one here and there in a net over the sky
+		vec2 net = vec2(atan(n.x, -n.z) * 46., asin(n.y) * 46.), cell = floor(net), at = fract(net) - .5;
+		vec3 dice = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 43758.5453);
+		float far = length((at - (dice.xy - .5) * .7) * vec2(cos(asin(n.y)), 1.));
+		c += vec3(.85, .92, 1.) * step(1. - air[0].a, dice.z) * (.25 + .75 * dice.x) * (1. - smoothstep(.02, .075, far)) * smoothstep(.02, .20, n.y);
+	}
 	return h.rgb + (c + air[2].rgb * pow(sun, air[2].a)) * (1. - h.a);
 }
 void vertex() {

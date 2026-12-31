@@ -175,10 +175,16 @@ func _grove(material: ShaderMaterial, wide: float, base: int, rows: Array, small
 ## The trees of every landscape. All stand on the same metres, one after the other.
 func _plant() -> void:
 	# On the left they leave gaps for the valley and the city
-	groves.autumn = _grove(mat.broad, 600, 300, [[5.6, 1.6, 9, 14], [9.8, 3.2, 9, 16], [14.0, 4.0, 0, 16]], 22, 0.55, 0.74, 0.34, 0.16)
-	groves.pines = _grove(mat.pines, 512, 900, [[5.4, 1.6, 17, 17], [8.2, 2.4, 20, 20], [12.4, 3.4, 20, 20]], 26, 0.6, 0.72, 0.42, 0)
-	# The green pines stand where the trees of autumn do: they share the shade on the ground and the gaps, which let the lake be seen
-	groves.spring = _grove(mat.firs, 512, 300, [[5.6, 1.6, 9, 14], [9.8, 3.2, 0, 16], [14.0, 4.0, 0, 16]], 34, 0.72, 0.74, 0.34, 0.12, 0.72)
+	var grow := {
+		"autumn": func() -> Array: return _grove(mat.trees.autumn, 600, 300, [[5.6, 1.6, 9, 14], [9.8, 3.2, 9, 16], [14.0, 4.0, 0, 16]], 22, 0.55, 0.74, 0.34, 0.16),
+		"pines": func() -> Array: return _grove(mat.trees.pines, 512, 900, [[5.4, 1.6, 17, 17], [8.2, 2.4, 20, 20], [12.4, 3.4, 20, 20]], 26, 0.6, 0.72, 0.42, 0),
+		# The green pines stand where the trees of autumn do: they share the shade on the ground and the gaps, which let the lake be seen
+		"spring": func() -> Array: return _grove(mat.trees.spring, 512, 300, [[5.6, 1.6, 9, 14], [9.8, 3.2, 0, 16], [14.0, 4.0, 0, 16]], 34, 0.72, 0.74, 0.34, 0.12, 0.72),
+		"rocks": func() -> Array: return _grove(mat.trees.rocks, 512, 1500, [[6.0, 1.4, 5, 10], [9.8, 3.2, 0, 12], [14.0, 4.0, 0, 12]], 30, 0.62, 0.62, 0.50, 0.14, 0.50),
+	}
+	for name in Landscapes.ROUTE:
+		var kind: String = Landscapes.LOOKS[name].trees
+		if not groves.has(kind): groves[kind] = grow[kind].call()
 	var still := func(n: int) -> Array[Transform3D]:
 		var out: Array[Transform3D] = []
 		for i in n: out.append(Transform3D.IDENTITY)
@@ -256,10 +262,12 @@ func _weather(dist: float) -> void:
 	_light_now = [b.at, b.light]
 	RenderingServer.global_shader_parameter_set("border", Vector4(b.at, b.light, here.snow, there.snow))
 	for key: String in ["sun", "bounce", "ground", "sky"]: RenderingServer.global_shader_parameter_set(key + "_light", here[key].lerp(there[key], b.light))
+	RenderingServer.global_shader_parameter_set("dim", here.get("dim", Vector3.ONE).lerp(there.get("dim", Vector3.ONE), b.light))
+	RenderingServer.global_shader_parameter_set("lamps", lerpf(here.get("lamps", 0.0), there.get("lamps", 0.0), b.light))
 	RenderingServer.global_shader_parameter_set("fog_air", here.fog.lerp(there.fog, b.light))
 	_halo.set_shader_parameter("color", here.glow.lerp(there.glow, b.light))
 	for d in _puffs: d.look.set_shader_parameter("color", here.dust.lerp(there.dust, b.light))
-	for name: String in mat.tints: mat.trees[name].set_shader_parameter("tint", mat.tints[name][b.here].lerp(mat.tints[name][b.there], b.light))
+	for name: String in mat.trees: mat.trees[name].set_shader_parameter("tint", mat.tint(name, b.here).lerp(mat.tint(name, b.there), b.light))
 	var white: float = lerpf(here.snow, there.snow, b.light)
 	_flakes.visible = white > 0
 	_rays.visible = white > 0

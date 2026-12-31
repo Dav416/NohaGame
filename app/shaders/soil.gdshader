@@ -33,5 +33,5 @@ void fragment() {
 	vec2 f = g + FALL * vPlace.y;
 	vec4 t = season(textureLod(park, parkAt(f), 1.), f);
 	float lit = mix(t.r * t.g * t.b, 1., smoothstep(14., 16., abs(f.x)));
-	ALBEDO = (misty(screen(c * (vSun * lit + vSky * skyLeft(park, f))), vPlace.w));
+	ALBEDO = (misty(screen(c * (vSun * lit + vSky * skyLeft(park, f) + lamplight(g))), vPlace.w));
 }

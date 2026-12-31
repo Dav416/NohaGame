@@ -19,7 +19,7 @@ func _run() -> void:
 		var leaves: float = world._small[0].visible_instance_count / 180.0 * 20 - 12 - 20
 		var grown: Variant = mat.drift.get_shader_parameter("reach")
 		_is("level %d: leaves are there before they are seen (%d m)" % [level, leaves], grown != null and leaves >= grown and grown >= 25)
-		var out: Variant = mat.broad.get_shader_parameter("reach")
+		var out: Variant = mat.trees.autumn.get_shader_parameter("reach")
 		var holes := 0
 		for dist in range(20, 2500):
 			world.scenery(dist)

@@ -30,9 +30,10 @@ void vertex() {
 	vec3 color = mix(mix(CUSTOM1.rgb, vec3(.34, .68, .14) * (.75 + .5 * fract(dot(floor(VERTEX * 5.), vec3(.37, .71, .53)))), bloom), mix(vec3(.16, .30, .22), vec3(2.1, 2.25, 2.5), smoothstep(-.1, .75, abs(n.y) + .35 * sin(VERTEX.x * 9. + VERTEX.y * 7. + VERTEX.z * 8.))), cold);
 	vec3 across = vec3(1.25, 1., .45) * 1.52 * (.25 + back) * (1. - .85 * cold);
 #endif
-	vec3 tone = color * REF;
-	vFront = screen(tone * ((sunlight(n) * lit + skylight(n) * open) * RPI + across)) / .6;
-	vBack = screen(tone * ((sunlight(-n) * lit + skylight(-n) * open) * RPI + across)) / .6;
+	vec3 tone = color * REF, shine = lamplight(at.xz);
+	across *= dim;
+	vFront = screen(tone * ((sunlight(n) * lit + skylight(n) * open) * RPI + across + shine)) / .6;
+	vBack = screen(tone * ((sunlight(-n) * lit + skylight(-n) * open) * RPI + across + shine)) / .6;
 	vec4 mv = VIEW_MATRIX * vec4(at, 1.);
 	vAtDepth = vec3(UV, -mv.z); POSITION = PROJECTION_MATRIX * mv;
 #ifdef DRIFT

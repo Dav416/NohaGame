@@ -186,8 +186,8 @@ def through_air(tree, new, shader):
     warm.inputs["From Min"].default_value, warm.inputs["From Max"].default_value = -0.1, 0.95
     link(toward.outputs["Value"], warm.inputs["Value"])
     ramp = new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = pick((0.175, 0.170, 0.250, 1), (0.40, 0.46, 0.60, 1), (0.30, 0.44, 0.68, 1), dusk=(0.050, 0.080, 0.190, 1), peaks=(0.34, 0.45, 0.66, 1), night=(0.006, 0.010, 0.028, 1))
-    ramp.color_ramp.elements[1].color = pick((0.60, 0.350, 0.215, 1), (0.86, 0.72, 0.60, 1), (0.56, 0.68, 0.84, 1), dusk=(0.300, 0.190, 0.240, 1), peaks=(0.66, 0.72, 0.82, 1), night=(0.022, 0.030, 0.060, 1))
+    ramp.color_ramp.elements[0].color = pick((0.175, 0.170, 0.250, 1), (0.40, 0.46, 0.60, 1), (0.30, 0.44, 0.68, 1), dusk=(0.050, 0.080, 0.190, 1), peaks=(0.34, 0.45, 0.66, 1), night=(0.016, 0.026, 0.066, 1))
+    ramp.color_ramp.elements[1].color = pick((0.60, 0.350, 0.215, 1), (0.86, 0.72, 0.60, 1), (0.56, 0.68, 0.84, 1), dusk=(0.300, 0.190, 0.240, 1), peaks=(0.66, 0.72, 0.82, 1), night=(0.050, 0.060, 0.115, 1))
     link(warm.outputs[0], ramp.inputs[0])
     air = new("ShaderNodeEmission")
     link(ramp.outputs[0], air.inputs["Color"])
@@ -389,14 +389,14 @@ if len(x):
 
 # ---------- light: the low sun of the game and the sky around it
 sun = bpy.data.lights.new("sun", "SUN")
-sun.energy, sun.color, sun.angle = *pick((5.2, (1, 0.66, 0.38)), (3.4, (1, 0.84, 0.70)), (5.0, (1, 0.90, 0.74)), dusk=(0.55, (1, 0.56, 0.44)), peaks=(4.6, (1, 0.90, 0.78)), night=(0.20, (0.62, 0.76, 1))), math.radians(1.2)
+sun.energy, sun.color, sun.angle = *pick((5.2, (1, 0.66, 0.38)), (3.4, (1, 0.84, 0.70)), (5.0, (1, 0.90, 0.74)), dusk=(0.55, (1, 0.56, 0.44)), peaks=(4.6, (1, 0.90, 0.78)), night=(0.55, (0.62, 0.76, 1))), math.radians(1.2)
 o = bpy.data.objects.new("sun", sun)
 from mathutils import Vector  # noqa: E402  (only exists inside Blender)
 o.rotation_euler = Vector(SUN).to_track_quat("Z", "Y").to_euler()
 scene.collection.objects.link(o)
 world = bpy.data.worlds.new("sky")
 world.use_nodes = True
-world.node_tree.nodes["Background"].inputs[0].default_value = pick((0.50, 0.52, 0.72, 1), (0.62, 0.72, 0.92, 1), (0.48, 0.66, 0.95, 1), dusk=(0.17, 0.26, 0.56, 1), peaks=(0.46, 0.60, 0.92, 1), night=(0.020, 0.032, 0.085, 1))
+world.node_tree.nodes["Background"].inputs[0].default_value = pick((0.50, 0.52, 0.72, 1), (0.62, 0.72, 0.92, 1), (0.48, 0.66, 0.95, 1), dusk=(0.17, 0.26, 0.56, 1), peaks=(0.46, 0.60, 0.92, 1), night=(0.050, 0.080, 0.190, 1))
 world.node_tree.nodes["Background"].inputs[1].default_value = pick(0.75, 0.75, 1.15, peaks=1.0)
 scene.world = world
 

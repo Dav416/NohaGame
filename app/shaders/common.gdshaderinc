@@ -9,6 +9,8 @@ global uniform vec3 sun_light; // the light in this very moment
 global uniform vec3 bounce_light;
 global uniform vec3 ground_light;
 global uniform vec3 sky_light;
+global uniform vec3 dim; // what is left of the lights that are painted or always on: 1 by day
+global uniform float lamps; // how much the lamps of the path light
 global uniform float seconds;
 global uniform vec4 fog_air; // colour and thickness
 global uniform float moving; // 1 while what moves casts shadows
@@ -46,6 +48,14 @@ vec3 sunlight(vec3 n) { return sun_light * max(dot(n, TO_SUN), 0.); }
 vec3 bounce(vec3 n) { return bounce_light * max(dot(n, TO_BOUNCE), 0.); }
 vec3 hemisphere(vec3 n) { return mix(ground_light, sky_light, n.y * .5 + .5) * 1.25; }
 vec3 skylight(vec3 n) { return bounce(n) + hemisphere(n); }
+
+// Pools of warm light under the lamps, which stand every 20 m on each side, one side halfway between those of the other. See World._roadside().
+vec3 lamplight(vec2 p) {
+	if (lamps <= 0.) return vec3(0.);
+	vec2 near = mod(vec2(p.y + 10., p.y), 20.) - 10., d = vec2(p.x - 3.05, p.x + 3.05);
+	vec2 far = d * d + near * near;
+	return vec3(1.15, .66, .27) * lamps * dot(1. / (1. + far * .13 + far * far * .010), vec2(1.));
+}
 
 vec2 up(vec2 u) { return vec2(u.x, 1. - u.y); }
 vec3 to_linear(vec3 c) { return mix(pow(c * .9478672986 + .0521327014, vec3(2.4)), c * .0773993808, vec3(lessThanEqual(c, vec3(.04045)))); }

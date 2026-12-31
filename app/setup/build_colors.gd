@@ -2,7 +2,7 @@ extends SceneTree
 ## The pictures with colours, with their smaller copies averaged as light, the way the prototype sees them. Those Godot makes on its own come out darker.
 ##   godot --headless --path app -s res://setup/build_colors.gd                  all, or those named after `--`
 
-const NAMES: Array[String] = ["path_color", "bark_color", "noha_color", "fallen", "meadow", "leaf", "props"]
+const NAMES: Array[String] = ["path_color", "bark_color", "noha_color", "fallen", "meadow", "scree", "leaf", "props"]
 
 func _init() -> void:
 	var from := ProjectSettings.globalize_path("res://") + "../prototipo/assets/"

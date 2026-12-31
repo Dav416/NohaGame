@@ -2,12 +2,13 @@ class_name Landscapes
 ## Which landscape each metre of the run belongs to, and how each one looks. Nothing here touches the rules: the path is the same whatever it looks like.
 
 const EVERY := 600.0 # metres of each landscape: a whole number of stretches of trees (see Strip)
-const ROUTE: Array[String] = ["autumn", "snow", "spring"] # and then again from the first one
+static var ROUTE: Array[String] = ["autumn", "snow", "spring"] # and then again from the first one. Tests may ask for another one with --route
 const WAY_IN := [60.0, 40.0] # metres before and after the border in which the light and the air change
 
 ## land, soil: pictures of what is far and of what covers the ground. worn: tone of the patches of the ground. trees: their grove, see World._plant().
 ## sun, bounce, ground, sky: the light that comes from each. fog: colour and thickness of the air. glow: around the sun. dust: what the feet raise.
 ## drop: how much more the ground falls on the left. snow: whether it lies there. shade: whose trees darken the ground, "autumn", "pines" or "none". fresh: whether leaves are green, and petals fall instead of leaves.
+## dim: what is left of the lights that are painted or always on. lamps: how much those of the path light.
 ## heaven: see sky.gdshader. air: colours of a clear sky, for heaven 2.
 const LOOKS := {
 	"autumn": {
@@ -25,6 +26,19 @@ const LOOKS := {
 		"sun": Vector3(5.0, 4.35, 3.35), "bounce": Vector3(1.05, 1.06, 1.02), "ground": Vector3(0.34, 0.42, 0.22), "sky": Vector3(0.62, 0.76, 1),
 		"fog": Vector4(0.52, 0.68, 0.88, 0.0042), "glow": Vector3(0.34, 0.28, 0.19), "dust": Vector3(0.80, 0.72, 0.58),
 		"air": [Color(0.74, 0.87, 0.97, 0), Color(0.16, 0.44, 0.82, 0), Color(0.25, 0.20, 0.10, 14), Color(0.98, 0.98, 1, 0.92)],
+	},
+	# Ready, but out of the route until the user sees them
+	"mountain": {
+		"land": "clouds", "soil": "scree", "worn": Vector3(0.82, 0.78, 0.74), "drop": 0.62, "trees": "rocks", "shade": "none", "snow": 0.0, "fresh": 0.0, "heaven": 2,
+		"sun": Vector3(4.7, 4.15, 3.45), "bounce": Vector3(1.0, 1.05, 1.12), "ground": Vector3(0.40, 0.38, 0.36), "sky": Vector3(0.62, 0.77, 1),
+		"fog": Vector4(0.62, 0.72, 0.88, 0.0060), "glow": Vector3(0.36, 0.32, 0.26), "dust": Vector3(0.78, 0.74, 0.68),
+		"air": [Color(0.70, 0.82, 0.95, 0), Color(0.13, 0.34, 0.70, 0), Color(0.24, 0.20, 0.13, 16), Color(0.95, 0.97, 1, 0.75)],
+	},
+	"night": {
+		"land": "city", "soil": "fallen", "worn": Vector3(0.80, 0.60, 0.50), "trees": "autumn", "shade": "autumn", "snow": 0.0, "fresh": 0.0, "heaven": 2,
+		"sun": Vector3(0.50, 0.68, 1.05), "bounce": Vector3(0.24, 0.30, 0.46), "ground": Vector3(0.06, 0.07, 0.12), "sky": Vector3(0.14, 0.20, 0.40), "dim": Vector3(0.20, 0.27, 0.46), "lamps": 1.0,
+		"fog": Vector4(0.030, 0.045, 0.100, 0.0075), "glow": Vector3(0.10, 0.14, 0.24), "dust": Vector3(0.20, 0.20, 0.26),
+		"air": [Color(0.17, 0.21, 0.36, 0.16), Color(0.025, 0.045, 0.13, 0), Color(0.20, 0.24, 0.34, 60), Color(0.20, 0.23, 0.34, 0.55)],
 	},
 }
 
