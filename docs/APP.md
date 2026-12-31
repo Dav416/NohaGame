@@ -98,9 +98,28 @@ godot --path app -- --route=mountain,night
 
 La medida varía cerca de 20 % de una vez a otra, así que todos cuestan lo mismo. Las imágenes ocupaban 217 MB de memoria con dos paisajes; ocupan 244 con tres y 299 con los seis. **Falta medirlo en el Redmi.**
 
+## Peligros por paisaje
+
+Cuáles son está en `DANGERS`, en `src/rules.gd`; los animales se mueven en `src/creature.gd`, y sus modelos y sonidos se hacen con:
+
+```bash
+node app/tools/dangers.mjs
+godot --headless --path app -s res://setup/build_assets.gd -- dangers
+```
+
+| Prueba | Qué comprueba |
+|---|---|
+| `tests/dangers.gd` | Reglas: ninguno es imposible y nada cambia en el modo libre |
+| `tests/fair.gd` | Hasta dónde llegan jugadores simulados, con y sin peligros |
+| `tests/danger_sight.gd` | Que se distingan a tiempo, comparados con los obstáculos ya aprobados |
+| `tests/danger_sound.gd` | Que cada uno suene cuando le toca, por encima del viento y la música, y sin saturar |
+| `tests/danger_cost.gd` | Cuánto suma cada uno al dibujo |
+
+**Medidor de las versiones de prueba:** con `custom_features="trial"` en `export_presets.cfg`, al pausar o terminar aparece un recuadro con los cuadros por segundo de ese celular, con y sin peligros a la vista, y minuto a minuto (`src/meter.gd`). **Hay que quitar `trial` antes de publicar.** En la computadora se activa con `--meter`.
+
 ## Qué falta comprobar
 
-- **La 0.5.2 en el Redmi, 10 minutos seguidos:** el celular se pone algo lento con el juego y falta saber por qué. Los seis paisajes y sus cambios ya se probaron ahí, sin tirones. Falta también que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
+- **La 0.6.0 en el Redmi, 10 minutos seguidos:** el celular se pone algo lento con el juego y falta saber por qué. Los seis paisajes y sus cambios ya se probaron ahí, sin tirones. Falta también que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
 - **Letra:** la app usa la del celular, como el navegador. Se comparó con la de Windows.
 
 Antes de publicar hay que confirmar el nombre del paquete (`com.nohagame.paseo`), que después no se puede cambiar, y firmar con una llave propia.

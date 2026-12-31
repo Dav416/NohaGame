@@ -4,8 +4,8 @@ class_name Creature extends Node3D
 ## body: how big. limbs: [mesh, place, how much it swings, when in the stride], once for each side. tail: [mesh, place]. pace: strides for each metre. hops: whether it goes in leaps.
 const KINDS := {
 	"fox": { "size": 1.12, "limbs": [["foxFore", Vector3(0.068, 0.42, -0.205), 0.75, 0.0], ["foxHind", Vector3(0.066, 0.435, 0.235), 0.75, 0.5]], "tail": ["foxTail", Vector3(0, 0.49, 0.345)], "pace": 0.95, "hops": 0.05 },
-	"duck": { "size": 1.45, "limbs": [["duckFoot", Vector3(0.052, 0.143, 0.03), 0.8, 0.0]], "wing": ["duckWing", Vector3(0.112, 0.285, -0.06)], "pace": 2.2, "hops": 0.0 },
-	"frog": { "size": 1.35, "limbs": [["frogHind", Vector3(0.105, 0.115, 0.145), 0.0, 0.0], ["frogFore", Vector3(0.100, 0.135, -0.125), 0.0, 0.0]], "pace": 0.62, "hops": 0.42 },
+	"duck": { "size": 1.75, "limbs": [["duckFoot", Vector3(0.052, 0.143, 0.03), 0.8, 0.0]], "wing": ["duckWing", Vector3(0.112, 0.285, -0.06)], "pace": 2.2, "hops": 0.0 },
+	"frog": { "size": 1.95, "limbs": [["frogHind", Vector3(0.105, 0.115, 0.145), 0.0, 0.0], ["frogFore", Vector3(0.100, 0.135, -0.125), 0.0, 0.0]], "pace": 0.62, "hops": 0.42 },
 }
 
 var kind: String
@@ -40,7 +40,7 @@ func _piece(mesh: String, at: Vector3, side: int, solid: Callable, material: Sha
 ## come: from 0, out of the path on the side `from`, to 1, still in the lane at `x`. hit: he ran into it, and it leaps away, unharmed.
 func update(dt: float, t: float, from: int, x: float, come: float, hit: bool) -> void:
 	if hit: _fled += dt
-	var go := 1 - pow(1 - come, 1.6) # it slows down as it arrives
+	var go := 1 - pow(1 - come, 1.1) # at an even pace: once in the lane, he hides it from who plays
 	var at := lerpf(from * 3.7, x, go) - from * 7.0 * _fled
 	var step: float = absf(at - _last) if _last < INF else 0.0
 	_last = at

@@ -10,6 +10,7 @@ func _init() -> void:
 	var pulled := 0
 	var tight := 0
 	var shut := 0
+	var dry := 0
 	var different := 0
 	for s in range(1, 41):
 		var a := _walk(s, true, true) # one plays well, the other bumps into everything
@@ -24,6 +25,7 @@ func _init() -> void:
 			seen[land + " " + r.look] = seen.get(land + " " + r.look, 0) + 1
 			if r.z < Rules.DANGER_FROM: early += 1
 			if r.lanes.size() > 2 and r.type != "slip": shut += 1
+			if r.look == "puddle" and r.lanes != [0, 1, 2]: dry += 1
 			for k in range(maxi(0, i - 3), i):
 				if rows[k].type == "yank" and r.z - rows[k].z < 12.5 * 0.7: pulled += 1
 			if i + 1 < rows.size() and rows[i + 1].z - r.z < r.speed * (0.7 if r.type == "fall" else Rules.STUMBLE + 0.36): tight += 1
@@ -33,6 +35,7 @@ func _init() -> void:
 	_is("none right after a pull (%d)" % pulled, pulled == 0)
 	_is("there is always room afterwards (%d without it)" % tight, tight == 0)
 	_is("what cannot be jumped leaves a lane open", shut == 0)
+	_is("puddles go from side to side", dry == 0)
 	_is("the path is the same for whoever plays (%d different)" % different, different == 0)
 	_is("there are none in the free mode", _none(Rules.new("free", 3)))
 	_is("nor in the lesson", not Lesson.new().dangers)

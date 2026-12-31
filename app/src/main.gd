@@ -68,6 +68,7 @@ var _last := 0
 var _owed := 0.0
 var _pace := 16.7
 var _hidden := false
+var _meter: Meter # none in the builds that are published
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -106,6 +107,9 @@ func _ready() -> void:
 	ui.records = records
 	if args.has("touch"): ui.coach.touch = true
 	add_child(ui)
+	if Meter.wanted(args):
+		_meter = Meter.new()
+		ui.add_child(_meter)
 	_connect()
 	stage = Stage.new()
 	add_child(stage)
@@ -365,6 +369,13 @@ func _warm_up(first: bool) -> void:
 	_dress()
 	await ui.prepare(RECORD)
 
+## How the run is going on this phone, for trial builds.
+func _measured(ms: float) -> void:
+	if mode == "play" and not _hidden and not stage.kept: _meter.frame(ms, game, game.t)
+	var show := mode in ["pause", "end"]
+	if show and not _meter.visible: _meter.text = _meter.report("%s %s, escala %d %%, %d m" % [ProjectSettings.get_setting("application/config/version", ""), preset, roundi(stage.scale * 100), floori(game.dist)])
+	_meter.visible = show
+
 func _tune(ms: float) -> void:
 	if quality == null or mode != "play" or _hidden or stage.kept: return # a picture says nothing about the run
 	var before := quality.seconds
@@ -462,6 +473,7 @@ func _set_out(lesson: bool) -> void:
 	world.mark(_record)
 	world.reset()
 	_clear()
+	if _meter: _meter.clear()
 	mode = "play"
 	_party = 0
 	ui.play(_record > 0, lesson)
@@ -831,3 +843,4 @@ func _process(_dt: float) -> void:
 	var dt := _smooth(ms)
 	if mode != "pause": _tick(dt / 1000)
 	if ms < 400: _tune(ms)
+	if _meter: _measured(ms)

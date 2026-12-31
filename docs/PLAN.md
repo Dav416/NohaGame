@@ -22,7 +22,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 | Etapa | Qué trae | Estado |
 |---|---|---|
 | 5. Inmunidad visible, camino parejo e instrucciones | El enano brilla al estar inmune, un camino que no depende de la vida y una ventana que enseña a jugar | Terminada |
-| 6. Peligros nuevos | Árboles que caen y conejos que se atraviesan, en competitivo | Pendiente |
+| 6. Peligros nuevos | Lo que cae, resbala o se atraviesa según el paisaje, en competitivo | Otoño, nieve y lago listos para probar (0.6.0); faltan pueblo, montaña y noche |
 | 7. Croquetas | Se ganan al terminar cada paseo, según los metros, y se acumulan | Hecha en la app, aprobada por ahora |
 | 8. Medallas, trofeos y salón | Metas por metros y la vista para verlas | Hecha en la app; el salón está aprobado, y las metas, por confirmar |
 
@@ -47,7 +47,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Probar la app 0.5.2 en el Redmi, 10 minutos seguidos.** Instalar `app/build/noha-0.5.2.apk` y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar), sobre todo si se pone lento con los minutos. Los paisajes y sus cambios ya se probaron, sin tirones. El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
+2. **Probar la app 0.6.0 en el Redmi, 10 minutos seguidos.** Instalar `app/build/noha-0.6.0.apk`, jugar en competitivo, mandar una foto del recuadro «PRUEBA» que sale al terminar y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar), sobre todo si se pone lento con los minutos. Los paisajes y sus cambios ya se probaron, sin tirones. El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
 3. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo, el bosque nevado y el lago en primavera también. El pueblo, la alta montaña y el parque de noche también: los seis paisajes están conectados y aprobados en la 0.5.1, que en el Redmi corre sin tirones. La versión web se queda con dos paisajes: actualizarla quedó para mucho después (decidido el 31/12/2026). Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
 
 Cuando se retome el rendimiento:
@@ -144,11 +144,22 @@ Lo marcado como **propuesta** todavía no está aprobado.
 
 ### 6. Peligros nuevos
 
-- [ ] Solo en competitivo.
-- [ ] **Árboles que caen.** Propuesta: crujen, se inclinan y su sombra marca los carriles antes de caer. Una vez en el suelo, se esquivan como cualquier obstáculo.
-- [ ] **Conejos que se atraviesan**, hacen tropezar y quitan el control por unos instantes. Propuesta: antes se mueve el arbusto del que salen, y no quitan vida.
-- [ ] Propuesta: ninguno aparece durante un jalón de Noha.
-- [ ] `node tools/difficulty.mjs` confirma que el competitivo sigue siendo justo.
+Solo en la app y en competitivo, con la misma dificultad para todos. Lo que cae quita medio corazón; lo que resbala y los animales hacen perder el equilibrio, sin quitar vida.
+
+| Paisaje | Peligro | Animal | Estado |
+|---|---|---|---|
+| Otoño | Árbol que cae | Pato | Para probar (0.6.0) |
+| Nieve | Hielo | Zorro | Para probar (0.6.0) |
+| Lago | Charco | Rana | Para probar (0.6.0) |
+| Pueblo | Barril que rueda | Gallina | Pendiente |
+| Alta montaña | Rocas que ruedan | Cabra | Pendiente |
+| Parque de noche | Farol que cae | Mapache | Pendiente |
+
+- [x] Ninguno aparece durante un jalón de Noha, y siempre queda lugar después.
+- [x] Pruebas de reglas, vista, sonido y costo de dibujo: [APP.md](APP.md#peligros-por-paisaje).
+- [ ] Aprobados jugando en el Redmi, con las mediciones del recuadro «PRUEBA».
+- [ ] Pueblo, alta montaña y parque de noche.
+- [ ] Repetir las mediciones de las metas del competitivo.
 
 ### 7. Croquetas
 

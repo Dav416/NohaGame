@@ -291,7 +291,7 @@ func _add_danger(z: float, kinds: Array) -> void:
 		# It covers from its side of the path up to him, and never the three lanes
 		if free != 1: dir = signi(free - 1)
 		lanes = [1 + dir] if free != 1 else [1 + dir, 1]
-	elif type == "slip" and _chance() < 0.5: lanes = [0, 1, 2]
+	elif type == "slip" and (_chance() < 0.5 or kinds[_last_danger][1] == "puddle"): lanes = [0, 1, 2]
 	put_danger(z, type, kinds[_last_danger][1], lanes, dir)
 	if type == "fall": free = 1 - dir if lanes.size() == 2 else 1
 	_next_danger = z + DANGER_EVERY[0] + DANGER_EVERY[1] * _chance()

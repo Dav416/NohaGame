@@ -14,7 +14,7 @@ func _init() -> void:
 	if "dangers" in OS.get_cmdline_user_args(): # made by tools/dangers.mjs
 		var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(here + "build/dangers/dangers.json"))
 		var raw := FileAccess.get_file_as_bytes(here + "build/dangers/dangers.bin")
-		for part: String in all.parts: _mesh(part, all.parts[part], raw)
+		for part: String in all.parts: _mesh(part, all.parts[part], raw, true)
 		_autumn_leaves()
 		print("BUILT")
 		quit()
@@ -121,7 +121,8 @@ func _read(bin: PackedByteArray, part: Array, whole: bool) -> PackedFloat32Array
 			"Uint16Array": out[i] = bin.decode_u16(from + i * 2) / 65535.0
 	return out
 
-func _mesh(name: String, part: Dictionary, bin: PackedByteArray) -> void:
+## far: with simpler versions too, which Godot draws when it is small on the screen.
+func _mesh(name: String, part: Dictionary, bin: PackedByteArray, far := false) -> void:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	var flags := 0
@@ -160,7 +161,14 @@ func _mesh(name: String, part: Dictionary, bin: PackedByteArray) -> void:
 		index[i + 1] = index[i + 2]
 		index[i + 2] = k
 	a[Mesh.ARRAY_INDEX] = index
+	var simpler := {}
+	if far:
+		var maker := ImporterMesh.new()
+		maker.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, "", flags)
+		maker.generate_lods(60, 0, [])
+		for i in maker.get_surface_lod_count(0): simpler[maker.get_surface_lod_size(0, i)] = maker.get_surface_lod_indices(0, i)
+		print(name, " ", index.size() / 3, " ", simpler.keys().map(func(k: float) -> String: return "%.4f:%d" % [k, simpler[k].size() / 3]))
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags)
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], simpler, flags)
 	m.resource_name = name
 	ResourceSaver.save(m, OUT + name + ".res", ResourceSaver.FLAG_COMPRESS)
