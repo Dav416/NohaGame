@@ -49,6 +49,8 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 - **Primera vez:** prepara los shaders y mide el celular con el avance a la vista. Después lo recuerda, hasta que cambie la versión del juego o del controlador gráfico.
 - **Sin tirón al pasar el récord:** las letras de los avisos y de la celebración se preparan durante la carga.
 - **La cara de Noha:** se esculpió según fotos suyas de frente y la silueta de la moneda, y está aprobada. Pupila grande con el ámbar como un anillo, cejas en relieve y no pintadas, y orejas totalmente cafés. El prototipo conserva la cara anterior.
+- **Su café, más claro (0.2.1):** el pelaje café es algo más brillante y cálido; los pelos blancos no cambian. El anillo ámbar del ojo también se aclaró (0.2.2), para que se distinga del pelaje. Al final del paseo queda a contraluz, así que al darse vuelta recibe luz desde el lado del jugador (`light_her`, en `materials.gd`).
+- **Pantalla principal (0.2.1):** Noha se ve casi de frente y desde arriba, y mira a quien juega.
 - **Botón de volver:** al terminar un paseo, lleva al inicio.
 - **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
 
@@ -64,7 +66,7 @@ godot --headless --path app -s res://setup/build_colors.gd -- noha_color
 
 ## Qué falta comprobar
 
-- **La 0.2.0 en el Redmi:** fluidez (sobre todo en Media, que ahora dibuja más hojas y árboles), que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
+- **La 0.2.2 en el Redmi:** el café de Noha y la pantalla principal, fluidez (sobre todo en Media, que ahora dibuja más hojas y árboles), que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
 - **Letra:** la app usa la del celular, como el navegador. Se comparó con la de Windows.
 
 Antes de publicar hay que confirmar el nombre del paquete (`com.nohagame.paseo`), que después no se puede cambiar, y firmar con una llave propia.

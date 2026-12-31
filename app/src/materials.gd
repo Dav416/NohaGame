@@ -3,7 +3,7 @@ class_name Materials
 
 const EYE := """vec3 q = (p - HEAD) / HSC; float sd = sign(q.x); vec3 e = normalize(q - vec3(sd * .0565, .0200, -.0725));
 	float r = acos(clamp(dot(e, normalize(vec3(sd * .36, .0, -1.))), -1., 1.)) / 1.05;
-	vec3 ir = mix(vec3(.085, .031, .006), vec3(.215, .086, .017), vn(vec3(e.xy * 22., 1.)));
+	vec3 ir = mix(vec3(.190, .076, .014), vec3(.440, .195, .038), vn(vec3(e.xy * 22., 1.)));
 	vec3 c = mix(vec3(.004), ir, smoothstep(.53, .59, r)); c = mix(c, vec3(.015, .006, .004), smoothstep(.78, .88, r));
 	dc = mix(c, vec3(.030, .015, .011), smoothstep(1., 1.1, r));"""
 const WOOL := "float w = sin(p.x * 480. + p.z * 480.) * sin(p.y * 480.), n = vn(p * 14.) * .6 + vn(p * 31.) * .4, z = FINE(vn(p * 260.), .005); w = (FINE(w * .5 + .5, .008) - .5) * 2.; H = w * .0005 + z * .0011 + n * .004; dc *= .55 + .75 * n + .25 * z;"
@@ -17,6 +17,7 @@ var _shaders := {}
 var _park: Texture2D = load("res://assets/shade.png")
 var _mirror: Texture2D
 var _noise := ImageTexture3D.new()
+var _her_light := 0.0
 var shadows: Texture2D ## the map of what moves: see Stage
 
 var coat: ShaderMaterial; var liver: ShaderMaterial; var ear: ShaderMaterial; var nose: ShaderMaterial; var eye: ShaderMaterial; var mouth: ShaderMaterial; var tongue: ShaderMaterial; var strap: ShaderMaterial; var vest: ShaderMaterial
@@ -153,6 +154,13 @@ func _pbr(color: String, o: Dictionary) -> ShaderMaterial:
 	if live: m.set_shader_parameter("shadows", shadows)
 	_recipes[m] = [color, o]
 	return m
+
+## Light from the side of the player on Noha: she turns back with the sun behind her, and her brown would look black. much: from 0 to 1.
+func light_her(much: float) -> void:
+	if much == _her_light: return
+	_her_light = much
+	for part: Array in [[liver, 1.1], [ear, 1.1], [coat, 0.65]]: # the head was the darkest
+		for m: ShaderMaterial in [part[0], matte(part[0]), light(part[0])]: m.set_shader_parameter("color", Vector3.ONE * (1 + part[1] * much))
 
 ## Cheaper version of a material: matte, in plain colours or with the colour texture alone.
 func light(m: ShaderMaterial) -> ShaderMaterial:
