@@ -9,7 +9,7 @@ const TROPHY := 5.0
 const GOALS := {
 	"free": [
 		{ "at": 250, "kind": "medal" }, { "at": 500, "kind": "medal" }, { "at": 1000, "kind": "medal" }, { "at": 1500, "kind": "medal" }, { "at": 2000, "kind": "medal" }, { "at": 3000, "kind": "medal" }, { "at": 4000, "kind": "medal" },
-		{ "at": 5000, "kind": "trophy" }, { "at": 7500, "kind": "medal" }, { "at": 10000, "kind": "trophy" }, { "at": 15000, "kind": "trophy" },
+		{ "at": 5000, "kind": "medal" }, { "at": 7500, "kind": "trophy" }, { "at": 10000, "kind": "trophy" }, { "at": 15000, "kind": "trophy" },
 	],
 	"competitive": [
 		{ "at": 250, "kind": "medal" }, { "at": 500, "kind": "medal" }, { "at": 750, "kind": "medal" },

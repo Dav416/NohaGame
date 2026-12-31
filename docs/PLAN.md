@@ -47,7 +47,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Probar la app 0.5.1 en el Redmi, 10 minutos seguidos.** Instalar `app/build/noha-0.5.1.apk` y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar), sobre todo si se pone lento con los minutos. Los paisajes y sus cambios ya se probaron, sin tirones. El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
+2. **Probar la app 0.5.2 en el Redmi, 10 minutos seguidos.** Instalar `app/build/noha-0.5.2.apk` y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar), sobre todo si se pone lento con los minutos. Los paisajes y sus cambios ya se probaron, sin tirones. El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
 3. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo, el bosque nevado y el lago en primavera también. El pueblo, la alta montaña y el parque de noche también: los seis paisajes están conectados y aprobados en la 0.5.1, que en el Redmi corre sin tirones. La versión web se queda con dos paisajes: actualizarla quedó para mucho después (decidido el 31/12/2026). Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
 
 Cuando se retome el rendimiento:
@@ -174,7 +174,7 @@ Metas propuestas, según lo que alcanzan los jugadores simulados:
 
 | Modo | Medallas | Trofeos |
 |---|---|---|
-| Libre | 8: a los 250, 500, 1000, 1500, 2000, 3000, 4000 y 7500 m | 3: a los 5000, 10 000 y 15 000 m |
+| Libre | 8: a los 250, 500, 1000, 1500, 2000, 3000, 4000 y 5000 m | 3: a los 7500, 10 000 y 15 000 m |
 | Competitivo | 3: a los 250, 500 y 750 m | 8: a los 1000, 1500, 2000, 3000, 4000, 5000, 7500 y 10 000 m |
 
 | Jugador simulado | Libre, en la mitad de sus paseos | Competitivo, en la mitad de sus paseos |

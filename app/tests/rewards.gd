@@ -32,11 +32,16 @@ func _init() -> void:
 		var last := 0
 		var medals := 0
 		var fine := true
+		var given := 0
+		var fair := true
 		for g: Dictionary in Rewards.GOALS[mode]:
 			fine = fine and g.at > last and Rewards.prize(g) > 0
 			last = g.at
+			fair = fair and Rewards.prize(g) > given
+			given = Rewards.prize(g)
 			medals += 1 if g.kind == "medal" else 0
 		_is("the goals of %s go up" % mode, fine)
+		_is("and going further in %s never gives a smaller prize" % mode, fair)
 		_is("with 8 of one kind and 3 of the other", medals == (8 if mode == "free" else 3) and Rewards.GOALS[mode].size() == 11)
 	_is("a further trophy gives more", Rewards.prize({ "kind": "trophy", "at": 10000 }) > Rewards.prize({ "kind": "trophy", "at": 5000 }))
 	_is("and more than a medal of the same metres", Rewards.prize({ "kind": "trophy", "at": 1000 }) > Rewards.prize({ "kind": "medal", "at": 1000 }))
