@@ -608,7 +608,9 @@ func update(dt: float, dist: float, rows: Array[Rules.Row], actors: Array[Vector
 	RenderingServer.global_shader_parameter_set("shadow_at", at)
 	var middle := _box.get_center()
 	stage.sun_eye.position = at + SUN * 34 + SUN_RIGHT * middle.x + SUN_UP * middle.y
-	for i in actors.size():
+	for i in _blobs.size():
+		_blobs[i].visible = i < actors.size()
+		if i >= actors.size(): continue
 		_blobs[i].position = Vector3(actors[i].x, 0.02, actors[i].z)
 		_blobs[i].material_override.set_shader_parameter("opacity", 0.6 * maxf(0.15, 1 - actors[i].y))
 	for p in _puffs:

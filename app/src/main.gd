@@ -5,6 +5,7 @@ extends Node3D
 const LEAD := 2.3 # metres between the walker and the dog
 const GREETING := Vector3(0.62, -0.62, 2.6) # where the camera of the menu looks: almost straight at her face, and down on her
 const LOOKING_BACK := Vector3(1.35, -0.1, 2.6) # and the one of the end
+const FACE := Vector3(0, 1.225, 1.242) # where her head is once she has turned back, from the place she had ahead of him
 const BUDGET := 10.0 # ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
 const ENOUGH := 16.7 # medium is worth it even without that margin
 const KINDS := { "free": ["Modo libre", "Sin final y más tranquilo. Se complica poco a poco."], "competitive": ["Modo competitivo", "Sin final. Se acelera el doble de rápido."] }
@@ -79,7 +80,7 @@ func _ready() -> void:
 	if args.has("fonts"):
 		var files := { 500: "seguisb", 600: "seguisb", 700: "segoeuib", 800: "seguibl", 900: "seguibl" }
 		for w: int in files: Look.test_fonts[w] = "%s/%s.ttf" % [args.fonts, files[w]]
-	if not args.has("at"): store.start_over("0.3.0") # the same mark in 0.3.1, to keep what was won in 0.3.0; only while this version is being tried: not for main
+	if not args.has("at"): store.start_over("0.3.0") # the same mark in every 0.3, to keep what was won in 0.3.0; only while this version is being tried: not for main
 	records = Records.new(store.read("noha-records"))
 	rewards = Rewards.new("" if args.has("at") else store.read("noha-rewards"))
 	rewards.treats += int(args.get("treats", 0))
@@ -294,6 +295,7 @@ func _measure(s: Dictionary) -> float:
 ## Finds the best step of the chosen level, or first the best level when nobody has chosen one.
 func _calibrate() -> void:
 	_measuring = true
+	stage.keep(false)
 	ui.busy(true)
 	var fov := camera.fov
 	var moved := mode == "menu"
@@ -354,7 +356,7 @@ func _warm_up(first: bool) -> void:
 	await ui.prepare(RECORD)
 
 func _tune(ms: float) -> void:
-	if quality == null or mode != "play" or _hidden: return
+	if quality == null or mode != "play" or _hidden or stage.kept: return # a picture says nothing about the run
 	var before := quality.seconds
 	if quality.frame(ms) and not fixed:
 		_apply(Quality.PRESETS[preset][quality.step])
@@ -670,7 +672,12 @@ func _tick(dt: float, by_itself := false) -> void:
 	noha.update(dt, 1.1 if turned > 0.02 and turned < 0.98 else speed, Vector2(_dog_x, -dist - lead), _dog_dx, turned, tired, 0.0 if over else -0.2 if mode == "menu" else clampf((_squirrel_x - _dog_x) * 0.3, -0.5, 0.5)) # in the menu, at whoever is playing
 	mat.light_her(turned)
 	gnome.update(dt, speed, Vector3(game.x, game.y, -dist), dx, game.duck > 0, game.yank.dir if game.yank else 0, _dog_x, over)
-	world.update(dt, dist, game.rows, [Vector3(_dog_x, noha.y, -dist - lead), Vector3(gnome.position.x, game.y, -dist)])
+	# Once they stop only she is seen: the gnome is out of the picture, and what is behind her becomes one
+	var close: bool = end.get("close", false)
+	gnome.visible = not close
+	var actors: Array[Vector3] = [Vector3(_dog_x, noha.y, -dist - lead)]
+	if not close: actors.append(Vector3(gnome.position.x, game.y, -dist))
+	world.update(dt, dist, game.rows, actors)
 	_prey(dt, dist, over)
 	sound.sing(mode != "menu" or ui.humming or ui.settings_open()) # the settings need it for their sample
 	sound.frame(speed, (tired * (0.5 if mode == "end" else 1.0)) if over else 0.0, gnome, noha) # in the menu only the music plays
@@ -683,7 +690,8 @@ func _tick(dt: float, by_itself := false) -> void:
 			world.puff(_dog_x, 0.05, -dist - lead + 0.4, 0.26)
 			if game.y == 0: world.puff(game.x, 0.05, -dist, 0.24)
 	_shake = maxf(0, _shake - dt * 2.4)
-	_view(dt, dist, speed, end.get("close", false))
+	_view(dt, dist, speed, close)
+	stage.keep(close)
 	stage.frame()
 	RenderingServer.global_shader_parameter_set("seconds", _clock)
 	RenderingServer.global_shader_parameter_set("safe", Framing.blink(0.0 if over else game.safe, calm))
@@ -734,12 +742,15 @@ func _view(dt: float, dist: float, speed: float, close: bool) -> void:
 	if mode == "menu": to = _portrait(0, -dist - LEAD, 1, GREETING)
 	elif mode == "end" and phone: to = _portrait(_dog_x, noha.position.z, -1, LOOKING_BACK)
 	elif close:
-		var face := noha.bone_at("head").origin
+		var face := Vector3(_dog_x, 0, -dist - LEAD) + FACE
 		to = [face + Vector3(0.32, 0.02, 2.5 if tall else 1.75), face + Vector3(0.05, -0.13, 0)]
 	else: to = [Vector3(game.x * 0.62 + 0.2, 2.15 - 0.25 * fast + (0.5 if tall else 0.0), -dist + 3.0 + (1.1 if tall else 0.0)), Vector3(game.x * 0.72 + _dog_x * 0.2, 0.85, -dist - 3.4)]
 	var free := mode == "menu" or close
-	var k := 1 - exp(-(2.6 if close else 9.0) * dt)
-	if _snap:
+	var k := 1 - exp(-9.0 * dt)
+	if close: # a cut, and then it stays still: what is behind her is a picture
+		_shake = 0
+		_jolt = 0
+	if _snap or close:
 		_cam = to[0]
 		_aim = to[1]
 		_snap = false
@@ -757,7 +768,8 @@ func _view(dt: float, dist: float, speed: float, close: bool) -> void:
 	if not calm: camera.rotate_object_local(Vector3.BACK, -0.13 * _jolt) # the horizon tips with the pull
 	var fov := 40.0 if free else 50 + (0.0 if calm else 15 * fast + 13 * rush)
 	var want := minf(82, fov * 1.32) if tall else fov
-	if absf(camera.fov - want) > 0.05: camera.fov = Character.damp(camera.fov, want, 5, dt)
+	if close: camera.fov = want
+	elif absf(camera.fov - want) > 0.05: camera.fov = Character.damp(camera.fov, want, 5, dt)
 
 ## Real frame times jitter by a few ms, which shows as judder at speed. This spreads the jitter out without losing time.
 func _smooth(ms: float) -> float:

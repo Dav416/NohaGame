@@ -163,9 +163,19 @@ func _play() -> void:
 	await _tap(_ui._more[2])
 	_is("leaves to the menu", _main.mode == "menu" and not _ui._hud.visible)
 	await _tap(_ui._go)
+	var sliding := false # he is seen while she drags him
+	var from := Transform3D()
+	var stirred := 0
 	for i in 6000: # nobody helps him: he falls
 		_main._tick(1 / 60.0)
+		if _main.game.phase == "lost" and not _main.stage.kept: sliding = _main.gnome.visible
 		if _main.mode == "end": break
+		if not _main.stage.kept: continue
+		if from == Transform3D(): from = _main.camera.global_transform
+		elif not from.is_equal_approx(_main.camera.global_transform): stirred += 1
+	_is("the camera cuts to her and stays still, so that what is behind is a picture", from != Transform3D() and stirred == 0)
+	_is("with every pixel of the screen, drawn once", _main.stage.kept and _main.stage.scenery.size == _main.stage._size and _main.stage.scenery.render_target_update_mode == SubViewport.UPDATE_ONCE)
+	_is("the gnome is only seen while she drags him", sliding and not _main.gnome.visible and _main.noha.visible)
 	await _wait(0.2)
 	_is("falls, and the panel comes", _main.mode == "end" and _ui._panel.visible and _ui._record)
 	_is("after the fall both have all their detail", _wears(_main.noha, "full") and _wears(_main.gnome, "full"))
@@ -182,12 +192,16 @@ func _play() -> void:
 	_is("everything fits in the panel", _ui._go.position.y > _ui._gift.position.y + _ui._gift.size.y)
 	await _tap(_ui._go)
 	_is("another try, now with something to beat", _main.mode == "play" and _ui._bar.visible and _main.game.hp == 6)
+	_main._tick(1 / 60.0)
+	_is("with the gnome back and the scenery alive", _main.gnome.visible and not _main.stage.kept and _main.stage.scenery.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
 	for i in 6000: # and falls again
 		_main._tick(1 / 60.0)
 		if _main.mode == "end": break
 	await _wait(0.2)
 	_back()
 	_is("the back button leaves from there too", _main.mode == "menu")
+	_main._tick(1 / 60.0)
+	_is("and the menu has both of them and a living scenery", _main.gnome.visible and not _main.stage.kept)
 	_ui.calm = true # for whoever asked for less motion
 	_ui.call_out("¡Una ardilla!")
 	await _wait(1.6)
