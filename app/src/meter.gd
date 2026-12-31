@@ -15,9 +15,9 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	position = Vector2(12, 40)
 	z_index = 100
-	add_theme_font_size_override("font_size", 22)
+	add_theme_font_size_override("font_size", 15)
 	add_theme_color_override("font_outline_color", Color.BLACK)
-	add_theme_constant_override("outline_size", 8)
+	add_theme_constant_override("outline_size", 6)
 	visible = false
 
 func clear() -> void:

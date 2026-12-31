@@ -46,11 +46,14 @@ const DANGERS := {
 	"spring": [["slip", "puddle"], ["cross", "frog"]],
 }
 const DANGER_FROM := 150.0 # metres before the first one
-const DANGER_EVERY := [65.0, 45.0] # least metres from one to the next, and how many more there can be
-const DANGER_WARN := 1.9 # seconds before he arrives in which it creaks, or the animal is heard
-const DANGER_SET := 0.75 # and in which the tree lies there, or the animal stands still in its lane
-const HASTE := 0.88 # with dangers, obstacles of a chain come this much closer. Lower is harder: see tests/fair.gd
-const RECOVER := 0.4 # seconds with his feet back before the next obstacle, at least
+const DANGER_BEFORE := 3 # obstacles that come before it in its chain, at most
+const DANGER_EVERY := [45.0, 40.0] # least metres from one to the next, and how many more there can be
+const DANGER_WARN := 1.9 # seconds before he arrives in which it creaks
+const DANGER_SET := 0.75 # and in which the tree lies there
+const DART := 1.2 # seconds before he arrives in which an animal darts out, into the lane where he is then
+const DART_SET := 0.5 # and in which it is there
+const HASTE := 0.80 # with dangers, obstacles of a chain come this much closer. Lower is harder: see tests/fair.gd
+const FOOTING := 0.28 # seconds with his feet back before the next obstacle, at least: enough to jump or duck, not to think
 const SLICK := 0.14 # seconds from the middle of what slips to its end
 
 class Row:
@@ -264,8 +267,8 @@ func bone_state() -> String:
 func put_danger(z: float, type: String, look: String, lanes: Array, dir: int) -> Row:
 	var r := _put(z, type, look, lanes)
 	r.dir = dir
-	r.from = z - _metres(z, DANGER_WARN)
-	r.set_at = z - _metres(z, DANGER_SET)
+	r.from = z - _metres(z, DART if type == "cross" else DANGER_WARN)
+	r.set_at = z - _metres(z, DART_SET if type == "cross" else DANGER_SET)
 	if type == "slip": r.depth = _metres(z, SLICK)
 	return r
 
@@ -274,14 +277,14 @@ func _add_danger(z: float, kinds: Array) -> void:
 	_last_danger = 1 - _last_danger
 	since_yank += 2 # pulls come as often as without dangers
 	var type: String = kinds[_last_danger][0]
-	# It closes a chain of obstacles, longer than others at that metre: it makes up for the room left after it, or the run would be easier with dangers
+	# It comes in the middle of a chain of obstacles: to lose the balance costs nothing if there is nothing to dodge afterwards
 	var move := "side" if type == "fall" else "jump"
 	var last := ""
 	var count := 2
-	while count <= spec.longest and _chance() < _along(spec.chain, z) / pow(count, 0.4): count += 1
-	count += 1 # the danger comes on top of them
+	while count <= DANGER_BEFORE and _chance() < _along(spec.chain, z) / pow(count, 0.4): count += 1
 	for i in count:
 		var next := _pick_move(last if last else last_move) if i < count - 1 else move
+		if type == "cross" and i == count - 2 and next in ["side", "both"]: next = "duck" # he is in his lane by then, and it comes for him
 		if i: z += _metres(z, _link(z, last, next) + (SLICK if next == move and type == "slip" and i == count - 1 else 0.0))
 		if i < count - 1: _add_gate(z, next, i > 0)
 		last = next
@@ -295,9 +298,17 @@ func _add_danger(z: float, kinds: Array) -> void:
 	put_danger(z, type, kinds[_last_danger][1], lanes, dir)
 	if type == "fall": free = 1 - dir if lanes.size() == 2 else 1
 	_next_danger = z + DANGER_EVERY[0] + DANGER_EVERY[1] * _chance()
-	last_move = move
-	var rest: float = _along(spec.react, z) * (1 + 0.3 * _chance())
-	next_row_at = z + _metres(z, maxf(rest, JUMP_LINK) if type == "fall" else maxf(rest, STUMBLE + RECOVER) + (SLICK if type == "slip" else 0.0))
+	for i in 1 if _chance() < 0.5 else 2:
+		var next := _pick_move(last)
+		var gap := 0.0
+		if i == 0 and type != "fall":
+			gap = STUMBLE + FOOTING
+			if type == "slip": z += _metres(z, SLICK)
+		z += _metres(z, maxf(gap, _link(z, last, next)))
+		_add_gate(z, next, true)
+		last = next
+	last_move = last
+	_rest(z)
 
 ## Adds the next group: sometimes a pull first, then one obstacle or a chain of them.
 func _add_group() -> void:
@@ -305,7 +316,7 @@ func _add_group() -> void:
 	var trap := false
 	if dangers and z >= _next_danger and z >= surge_end:
 		var kinds: Array = DANGERS.get(Landscapes.at(z), [])
-		if kinds and Landscapes.at(z + _metres(z, _along(spec.link, z) * (spec.longest + 2) * 1.12)) == Landscapes.at(z): # its chain has to fit in the landscape
+		if kinds and Landscapes.at(z + _metres(z, maxf(_along(spec.link, z), JUMP_LINK) * DANGER_BEFORE * 1.12)) == Landscapes.at(z): # its chain has to fit in the landscape
 			_add_danger(z, kinds)
 			return
 	if z >= next_place and z >= surge_end: # two baits and a trial, over and over
@@ -382,6 +393,8 @@ func _take_hit() -> void:
 func _slip(row: Row) -> void:
 	slips += 1
 	var side := row.dir if row.type == "slip" else -row.dir
+	var next := gate_ahead(row.z + row.depth + 0.01) # towards the way out of what comes next, so that it can be got past
+	if next and next.lanes and open_lane(next.lanes, lane) != lane: side = signi(open_lane(next.lanes, lane) - lane)
 	if lane + side < 0 or lane + side > 2: side = -side
 	lane += side
 	stumble = STUMBLE
@@ -526,6 +539,7 @@ func _advance(dt: float) -> void:
 		if row.type in ["fall", "slip", "cross"]:
 			if not row.told and dist > row.from:
 				row.told = true
+				if row.type == "cross": row.lanes = [lane]
 				if row.type != "slip": events.append("creak" if row.type == "fall" else "animal")
 			if row.type == "fall" and not row.down and dist > row.set_at:
 				row.down = true

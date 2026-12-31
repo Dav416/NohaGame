@@ -79,7 +79,7 @@ func _autumn_leaves() -> void:
 	var box := AABB(a[Mesh.ARRAY_VERTEX][0], Vector3.ZERO)
 	for p: Vector3 in a[Mesh.ARRAY_VERTEX]: box = box.expand(p)
 	var middle := box.get_center()
-	for lump: Array in [[middle, 1.0, 0.0], [Vector3(0.05, 2.15, 0.05), 0.82, 2.0], [Vector3(-0.05, 1.35, 0), 0.66, 4.1]]:
+	for lump: Array in [[middle, 0.95, 0.0], [Vector3(0.8, 2.9, 0), 0.8, 2.0], [Vector3(-0.8, 2.9, 0.1), 0.8, 4.1], [Vector3(0.75, 1.9, -0.1), 0.75, 1.0], [Vector3(-0.75, 1.9, 0.1), 0.75, 3.0], [Vector3(0, 1.25, 0), 0.7, 5.2]]:
 		var turn := Basis(Vector3.UP, lump[2]) * Basis.from_scale(Vector3.ONE * lump[1])
 		var base := v.size()
 		for i in a[Mesh.ARRAY_VERTEX].size():

@@ -41,7 +41,8 @@ func _piece(mesh: String, at: Vector3, side: int, solid: Callable, material: Sha
 func update(dt: float, t: float, from: int, x: float, come: float, hit: bool) -> void:
 	if hit: _fled += dt
 	var go := 1 - pow(1 - come, 1.1) # at an even pace: once in the lane, he hides it from who plays
-	var at := lerpf(from * 3.7, x, go) - from * 7.0 * _fled
+	var at := lerpf(from * 5.6, x, go) - from * 7.0 * _fled # from the plants beside the path
+	visible = come > 0
 	var step: float = absf(at - _last) if _last < INF else 0.0
 	_last = at
 	_phase += step * _how.pace

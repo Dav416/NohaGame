@@ -9,6 +9,7 @@ func _init() -> void:
 	var early := 0
 	var pulled := 0
 	var tight := 0
+	var idle := 0
 	var shut := 0
 	var dry := 0
 	var different := 0
@@ -28,12 +29,16 @@ func _init() -> void:
 			if r.look == "puddle" and r.lanes != [0, 1, 2]: dry += 1
 			for k in range(maxi(0, i - 3), i):
 				if rows[k].type == "yank" and r.z - rows[k].z < 12.5 * 0.7: pulled += 1
-			if i + 1 < rows.size() and rows[i + 1].z - r.z < r.speed * (0.7 if r.type == "fall" else Rules.STUMBLE + 0.36): tight += 1
+			if i + 1 < rows.size():
+				var wait: float = (rows[i + 1].z - r.z) / r.speed
+				if wait < (0.4 if r.type == "fall" else Rules.STUMBLE + 0.24): tight += 1
+				if wait > 1.15: idle += 1
 	_is("each landscape has its own danger and its own animal", seen.keys().size() == 6 and ["autumn falling", "autumn duck", "snow ice", "snow fox", "spring puddle", "spring frog"].all(func(k: String) -> bool: return seen.get(k, 0) > 20))
 	print("       ", seen)
 	_is("none before %d m" % Rules.DANGER_FROM, early == 0)
 	_is("none right after a pull (%d)" % pulled, pulled == 0)
-	_is("there is always room afterwards (%d without it)" % tight, tight == 0)
+	_is("after a slip his feet are back in time (%d not)" % tight, tight == 0)
+	_is("and there is always something to dodge right afterwards (%d without it)" % idle, idle == 0)
 	_is("what cannot be jumped leaves a lane open", shut == 0)
 	_is("puddles go from side to side", dry == 0)
 	_is("the path is the same for whoever plays (%d different)" % different, different == 0)
@@ -64,7 +69,29 @@ func _init() -> void:
 	g = _at("fall", [1])
 	_is("a tree creaks before it falls, and lies there before he arrives", _until(g, "creak") > 0 and _until(g, "thud") > 0 and (g.rows[0].z - g.dist) / g.speed > 0.55)
 	g = _at("cross", [1])
-	_is("an animal is heard first, and is still in its lane before he arrives", _until(g, "animal") > 0 and (g.rows[0].z - g.dist) / g.speed > 1.0 and is_equal_approx(g.rows[0].come(g.rows[0].z - 0.55 * g.speed), 1))
+	_is("an animal is heard first, and is still in its lane before he arrives", _until(g, "animal") > 0 and (g.rows[0].z - g.dist) / g.speed > 0.95 and is_equal_approx(g.rows[0].come(g.rows[0].z - 0.45 * g.speed), 1))
+
+	for where in 3:
+		g = _at("cross", [1])
+		g.lane = where
+		_until(g, "animal")
+		_is("an animal crosses the lane he is in: %d" % where, g.rows[0].lanes == [where])
+	# Somebody who never sees what slips nor the animals, but dodges the rest
+	var hurt := 0
+	var fell := 0
+	for s in range(1, 21):
+		g = Rules.new("competitive", s * 7, true)
+		var slipped := -9.0
+		while g.dist < 1700:
+			g.hp = Rules.MAX_HP
+			var gate := g.gate_ahead()
+			var blind: bool = gate and g.rows.any(func(r: Rules.Row) -> bool: return r.id == gate.id and r.type in ["slip", "cross"])
+			g.step(1 / 60.0, {} if blind and not g.yank else g.autopilot(true, false))
+			if "slip" in g.events:
+				slipped = g.t
+				fell += 1
+			if "hit" in g.events and g.t - slipped < 1.2: hurt += 1
+	_is("after a slip, who reacts at once gets past what comes (%d hits in %d slips)" % [hurt, fell], fell > 100 and hurt <= fell * 0.03)
 
 	var lost := 0
 	for s in range(1, 21):

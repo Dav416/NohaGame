@@ -485,7 +485,7 @@ func _make_danger(g: Node3D, row: Rules.Row) -> void:
 	else:
 		var tree := Node3D.new()
 		tree.position = Vector3(row.dir * 3.55, 0, 0)
-		tree.scale = Vector3.ONE * (0.76 if row.lanes.size() == 1 else 1.12)
+		tree.scale = Vector3(1.25, 0.76 if row.lanes.size() == 1 else 1.12, 1.15) # wide: lying there it is taller than he is, and nobody tries to jump it
 		_solid(tree, "sapling", mat.bark)
 		_solid(tree, "fallLeaves", mat.tree_leaves)
 		g.add_child(tree)

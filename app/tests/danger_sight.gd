@@ -6,6 +6,7 @@ extends SceneTree
 const APPROVED: Array[String] = ["log", "bench", "rock", "bin"]
 const LEAST := 0.6 # of the size of the smallest approved one: these also move or make a sound
 const AHEAD: Array[float] = [1.5, 1.2] # seconds before he gets there, when there is still time to act
+const DART: Array[float] = [0.95, 0.75] # animals come out later, to surprise, and there is still time to jump
 var _main: Node3D
 var _bad := 0
 
@@ -35,7 +36,7 @@ func _run() -> void:
 		print("%-8s the approved obstacle that stands out the least: %.1f" % [place, bar], ", at %.1f m/s" % _main.game.speed)
 		for kind: Array in Rules.DANGERS[place]:
 			var sum := Vector2.ZERO
-			for ahead in AHEAD:
+			for ahead in DART if kind[0] == "cross" else AHEAD:
 				for spot: float in [290.0, 304.0]: sum += await _seen(i * Landscapes.EVERY + spot, kind[0], kind[1], ahead) / 4
 			_is("%s: %s stands out %.1f and takes %.3f %% of the screen" % [place, kind[1], sum.x, sum.y], sum.x >= bar * 0.9 and sum.y >= small * LEAST)
 	print("FAIL" if _bad else "PASS")

@@ -58,6 +58,7 @@ func _play(who: Dictionary, id: int, dangers: bool, by: Dictionary) -> Rules:
 		if bone and not g.yank and g.t >= busy and g.lane != bone.lanes[0] and (bone.z - g.dist) / g.speed < 0.65:
 			input["left" if bone.lanes[0] < g.lane else "right"] = true
 			busy = g.t + 0.13
+		if gate and g.rows.any(func(r: Rules.Row) -> bool: return r.id == gate.id and r.type == "cross" and not r.told): gate = {} # nobody sees it yet
 		if gate and not input:
 			var eta: float = (gate.z - g.dist) / g.speed
 			if not plan.has(gate.id):
