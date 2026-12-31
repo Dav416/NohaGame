@@ -12,7 +12,7 @@ Tests: `node app/tools/parity.mjs` plays the same runs with the rules of both ve
 
 ## Tasks
 
-- [ ] T1 (S2) Rules, records, swipes, ending, mixer: same numbers, checked run by run against the JavaScript. Inline.
+- [x] T1 (S2) Rules, records, swipes, ending, mixer: same numbers, checked run by run against the JavaScript. Inline.
 - [ ] T2 (S2) Models, pictures and shaders. Inline.
 - [ ] T3 (S2) World, characters, camera, two landscapes. Inline.
 - [ ] T4 (S2) Sound, made with the original code. Inline.

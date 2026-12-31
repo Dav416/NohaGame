@@ -1,0 +1,643 @@
+extends Node3D
+## The game: joins the rules with what is seen and heard. See prototipo/src/main.js.
+## For tests, after `--`: --at=seconds [--dist=metres] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--shot=file.png] [--dpr=n]
+
+const LEAD := 2.3 # metres between the walker and the dog
+const BUDGET := 10.0 # ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
+const ENOUGH := 16.7 # medium is worth it even without that margin
+const KINDS := { "free": ["Modo libre", "Sin final y más tranquilo. Se complica poco a poco."], "competitive": ["Modo competitivo", "Sin final. Se acelera el doble de rápido."] }
+const RECORD := "¡Nuevo récord!"
+const KEYS := { KEY_LEFT: "left", KEY_A: "left", KEY_RIGHT: "right", KEY_D: "right", KEY_UP: "jump", KEY_W: "jump", KEY_SPACE: "jump", KEY_DOWN: "duck", KEY_S: "duck" }
+
+var args := {}
+var store := Store.new()
+var records: Records
+var stage: Stage
+var mat: Materials
+var world: World
+var noha: Noha
+var gnome: Gnome
+var game: Rules
+var ui: Screens
+var sound: GameSound
+var camera: Camera3D
+
+var mode := "loading"
+var kind := "free"
+var calm := false
+var fixed := false # for tests: the picture never adapts
+var preset := ""
+var quality: Quality = null
+var _look := "normal"
+var _sharp := 1.0
+var _measuring := false
+var _dpr := 1.0
+var _runs := 0
+var _record := 0 # the one to beat in this run: it stays put while a new one grows
+var _beaten := false
+var _party := 0.0 # until then nothing else is announced
+var _dog_x := 0.0
+var _dog_dx := 0.0
+var _end_t := 0.0
+var _fall: Ending.Slide = null
+var _shake := 0.0
+var _last_x := 0.0
+var _clock := 0.0
+var _step_side := 0.0
+var _press := {}
+var _jumped := {}
+var _kick := 0.0
+var _hands_off := false
+var _pull_dir := 1
+var _jolt := 0.0
+var _burst := 0.0
+var _extra := 0.0
+var _squirrel_x := 0.6
+var _snap := true
+var _cam := Vector3.ZERO
+var _aim := Vector3.ZERO
+var _swipes := Swipes.new()
+var _last := 0
+var _owed := 0.0
+var _pace := 16.7
+var _hidden := false
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		var p := a.trim_prefix("--").split("=", true, 1)
+		args[p[0]] = p[1] if p.size() > 1 else ""
+	get_tree().quit_on_go_back = false
+	set_process(false)
+	fixed = args.has("fixed") or args.has("at")
+	calm = DisplayServer.accessibility_should_reduce_animation() == 1
+	if args.has("fonts"): for w: int in [500, 600, 700, 800]: Look.test_fonts[w] = "%s/%s.ttf" % [args.fonts, { 500: "segoeui", 600: "seguisb", 700: "segoeuib", 800: "segoeuib" }[w]]
+	records = Records.new(store.read("noha-records"))
+	for k: String in [args.get("mode", ""), "free" if args.has("at") else "", store.read("noha-mode"), "free"]:
+		if KINDS.has(k):
+			kind = k
+			break
+	preset = args.get("quality", "")
+	if not Quality.PRESETS.has(preset): preset = ""
+	if preset == "" and Quality.PRESETS.has(store.read("noha-quality")): preset = store.read("noha-quality")
+
+	sound = GameSound.new()
+	add_child(sound)
+	ui = Screens.new(sound, store)
+	add_child(ui)
+	_connect()
+	stage = Stage.new()
+	add_child(stage)
+	camera = stage.camera
+	get_viewport().size_changed.connect(_resize)
+	_resize()
+	await get_tree().process_frame
+	_load()
+
+func _connect() -> void:
+	ui.gone.connect(_go)
+	ui.left.connect(_leave)
+	ui.paused.connect(_pause)
+	ui.mode_chosen.connect(func(k: String) -> void:
+		kind = k
+		store.write("noha-mode", k)
+		ui.say(_about(), "Salir a pasear"))
+	ui.quality_chosen.connect(func(k: String) -> void:
+		preset = k
+		store.write("noha-quality", k)
+		_calibrate())
+	ui.defaults_asked.connect(func() -> void:
+		store.forget("noha-quality")
+		preset = ""
+		if not fixed: _calibrate())
+
+func _load() -> void:
+	mat = Materials.new(stage.shade.get_texture())
+	var rigs: Dictionary = (load("res://assets/rigs.json") as JSON).data
+	ui.loading(0.5)
+	await get_tree().process_frame
+	world = World.new(stage, mat)
+	add_child(world)
+	noha = Noha.new(rigs.dog, mat)
+	gnome = Gnome.new(rigs.gnome, mat)
+	add_child(noha)
+	add_child(gnome)
+	stage.dress(world, world.floor)
+	ui.loading(0.9)
+	game = Rules.new("free", 5)
+	mode = "menu"
+	stage.scale = float(args.fixed) if args.get("fixed", "").is_valid_float() else 1.0
+	world.quality(1 if fixed else 3)
+	_resize()
+	_tick(0.001)
+	if not args.has("at"): await _warm_up()
+	if fixed:
+		quality = Quality.new(0, 1)
+		if preset: _apply(Quality.PRESETS[preset][0].merged({ "scale": stage.scale }, true))
+	else: await _calibrate()
+	_snap = true
+	_tick(0.001)
+	if args.has("at"):
+		_freeze()
+		return
+	ui.kind = kind
+	ui.panel("Noha", _about(), "Salir a pasear", "menu")
+	ui.ready_to_play(not fixed)
+	if args.has("demo"): _start()
+	elif store.read("noha-guide") == "" and not args.has("seed") and not fixed: ui.open_guide()
+	_last = Time.get_ticks_usec()
+	set_process(true)
+
+## A frozen moment, to compare it with the same one of the prototype.
+func _freeze() -> void:
+	var at := float(args.at)
+	if at > 0:
+		_start()
+		if args.has("dist"): game.dist = float(args.dist)
+	var t := 0.0
+	while t < maxf(at, 0.5):
+		_tick(1 / 60.0, true)
+		if mode == "end": mode = "play"
+		t += 1 / 60.0
+	if args.has("tear"):
+		_hands_off = true
+		game.rows.clear()
+		game.lane = 1
+		game.x = 0
+		game.y = 0
+		game.yank = Rules.Yank.new()
+		game.yank.limit = 0.5
+		game.yank.row = Rules.Row.new()
+		for long: float in [0.5, float(args.tear)]: # added up as the prototype does, to give the same number of ticks
+			t = 0
+			while t < long:
+				_tick(1 / 60.0, true)
+				t += 1 / 60.0
+	if args.has("cam"):
+		var c := Array(String(args.cam).split(",")).map(func(v: String) -> float: return float(v))
+		var d := noha.position
+		camera.look_at_from_position(Vector3(d.x + c[0], c[1], d.z + c[2]), Vector3(d.x + (c[3] if c.size() > 3 else 0.0), c[4] if c.size() > 4 else 0.8, d.z + (c[5] if c.size() > 5 else 0.0)))
+		camera.fov = c[6] if c.size() > 6 else 40.0
+		stage.frame()
+	if not args.has("ui"): ui.hide_panel()
+	print("READY hp %d phase %s dist %.1f" % [game.hp, game.phase, game.dist])
+	for i in 4: await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if args.has("shot"):
+		get_viewport().get_texture().get_image().save_png(args.shot)
+		if args.has("shade"): stage.shade.get_texture().get_image().save_png(args.shade)
+		get_tree().quit()
+
+# ---------- quality: chosen while loading, see Quality. The characters use every pixel of the screen until the last steps
+
+func _resize() -> void:
+	var window := get_window()
+	_dpr = float(args.dpr) if args.has("dpr") else maxf(1, DisplayServer.screen_get_dpi() / 160.0) if OS.has_feature("mobile") else DisplayServer.screen_get_scale()
+	window.content_scale_factor = _dpr
+	var ratio := minf(_dpr, 2) * _sharp
+	get_viewport().scaling_3d_scale = ratio / _dpr
+	stage.resize(Vector2i((Vector2(window.size) / _dpr * ratio).floor()))
+	ui.arrange(Vector2(window.size) / _dpr, _dpr)
+
+## The simpler characters are only for the run: in the menu and after a fall the camera comes close.
+func _dress() -> void:
+	var near := (mode == "menu" or game.phase == "lost") and not _measuring
+	var version: String = "full" if near else { "light": "light", "normal": "matte", "rich": "run" }[_look]
+	noha.wear(version)
+	gnome.wear(version)
+
+func _apply(s: Dictionary) -> void:
+	world.quality(s.detail, s.look == "rich")
+	world.scenery(game.dist)
+	_look = s.look
+	stage.look(s.look)
+	_dress()
+	stage.scale = s.scale
+	if s.sharp == _sharp: stage.set_scale(s.scale)
+	else:
+		_sharp = s.sharp
+		_resize()
+
+## Draws the view of a run for a moment and returns what a frame takes.
+func _cost(ms: float) -> float:
+	stage.frame()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	return Quality.drawing_time(func() -> void: RenderingServer.force_draw(false), func() -> void: get_viewport().get_texture().get_image(), ms)
+
+func _measure(s: Dictionary) -> float:
+	var fresh: bool = stage.style != s.look
+	_apply(s)
+	if fresh: await _cost(0) # a new look is prepared before timing it
+	var took: float = await _cost(150)
+	if args.has("log"): print("COST %s %s %.1f ms" % [s.look, s.scale, took])
+	return took
+
+## Finds the best step of the chosen level, or first the best level when nobody has chosen one.
+func _calibrate() -> void:
+	_measuring = true
+	ui.busy(true)
+	var fov := camera.fov
+	var moved := mode == "menu"
+	if moved:
+		camera.fov = 78 if stage.aspect() < 1 else 60
+		camera.look_at_from_position(Vector3(0.2, 2, 3), Vector3(0, 0.85, -3.4))
+		stage.speed = 0.03
+	await _cost(250) # graphics cards idle slowly: wake it up first
+	if preset == "": preset = await Quality.recommend(_measure, BUDGET, ENOUGH)
+	var chosen: int = await Quality.choose(Quality.PRESETS[preset], _measure, BUDGET)
+	if moved:
+		camera.fov = fov
+		_snap = true
+	quality = Quality.new(chosen, Quality.PRESETS[preset].size())
+	_measuring = false
+	_apply(Quality.PRESETS[preset][chosen])
+	ui.busy(false)
+	ui.show_quality(preset)
+	_last = Time.get_ticks_usec()
+
+## Draws one of everything once, so nothing has to be prepared in the middle of a run.
+func _warm_up() -> void:
+	var back := world.warm_up(camera.global_position - camera.global_basis.z * 6)
+	var snow := Vector4(0, 1e5, 0.5, 0)
+	for rich: bool in [true, false]:
+		back.call(rich)
+		RenderingServer.global_shader_parameter_set("snow", snow)
+		for v: String in Character.VERSIONS:
+			noha.wear(v)
+			gnome.wear(v)
+			await RenderingServer.frame_post_draw
+	back.call(null)
+	_dress()
+
+func _tune(ms: float) -> void:
+	if quality == null or mode != "play" or _hidden: return
+	var before := quality.seconds
+	if quality.frame(ms) and not fixed: _apply(Quality.PRESETS[preset][quality.step])
+	if quality.seconds == before or not args.has("log"): return
+	print("FPS %d scenery %d%% %s %d" % [roundi(1000 / quality.average), roundi(stage.scale * 100), preset, floori(game.dist)])
+
+# ---------- modes and records
+
+func _about() -> String:
+	var best := records.best(kind)
+	return KINDS[kind][1] + (" Tu récord: %d m." % best if best else "")
+## The walk before the chase does not count: anyone could leave there.
+func _broke() -> bool: return game.phase != "walk" and floori(game.dist) > _record
+## Called also when pausing or leaving, so closing the game does not lose the record.
+func _keep() -> void:
+	if not args.has("demo") and _broke() and records.beat(game.mode, game.dist): store.write("noha-records", records.save())
+## The panel after a run, with the coin and in gold when it was the furthest.
+func _finish(title: String, text: String, button: String) -> void:
+	var metres := floori(game.dist)
+	if _broke(): ui.panel(RECORD, "Llegaste a %d m. %s" % [metres, "Superaste tu récord de %d m." % _record if _record else "Es tu primer récord."], button, mode, true)
+	else: ui.panel(title, text, button, mode)
+
+func _overtake() -> void:
+	if not _record or _beaten or game.dist <= _record: return
+	_beaten = true
+	_shake = 0.6
+	_kick = 1
+	sound.cheer()
+	sound.bark(_dog_x * 0.3, 2)
+	_vibrate([50, 60, 120])
+	world.celebrate(game.speed)
+	_party = _clock + 2.6
+	ui.triumph(RECORD)
+
+## Milliseconds buzzing and quiet, in turns.
+func _vibrate(pattern: Array) -> void:
+	for i in pattern.size():
+		if i % 2 == 0: Input.vibrate_handheld(pattern[i])
+		if i < pattern.size() - 1: await get_tree().create_timer(pattern[i] / 1000.0).timeout
+
+## Bits that fly off what she has just caught.
+func _crumbs(n: int) -> void:
+	for i in n: world.puff(game.x + (randf() - 0.5) * 0.6, 0.5 + randf() * 0.6, -game.dist - 0.4, 0.3, 1.8)
+func _call(text: String) -> void:
+	if _clock >= _party: ui.call_out(text)
+
+func _start() -> void:
+	if quality and quality.rest() and not fixed: _apply(Quality.PRESETS[preset][quality.step])
+	_runs += 1
+	game = Rules.new(kind, int(args.seed) if args.has("seed") else 1 + (int(Time.get_unix_time_from_system() * 1000) + _runs * 7919) % 100000)
+	_record = 0 if args.has("at") else records.best(kind)
+	_beaten = false
+	world.mark(_record)
+	world.reset()
+	_clear()
+	mode = "play"
+	_party = 0
+	ui.play(_record > 0)
+	ui.hearts(game.hp)
+	_dress()
+
+func _clear() -> void:
+	_jumped.clear()
+	_dog_x = 0
+	_end_t = 0
+	_last_x = 0
+	_press = {}
+	gnome.fallen = 0
+	_snap = true
+
+## From the pause back to the start. The pause has already kept the record.
+func _leave() -> void:
+	mode = "menu"
+	_finish("Noha", _about(), "Salir a pasear")
+	game = Rules.new("free", 5)
+	world.reset()
+	world.mark(0)
+	_clear()
+	_dog_dx = 0
+	ui.menu()
+	_dress()
+	_listen()
+
+func _go() -> void:
+	sound.start()
+	if mode == "pause":
+		mode = "play"
+		ui.hide_panel()
+	else: _start()
+
+func _pause() -> void:
+	if mode != "play" or game.phase == "lost": return
+	mode = "pause"
+	_keep()
+	sound.pause(true)
+	_swipes.clear()
+	ui.panel("Pausa", "%s · %d m%s" % [KINDS[kind][0], floori(game.dist), " · " + RECORD if _broke() else ""], "Seguir", mode)
+
+## Silence with the game out of sight and in the pause, but not while the settings play their samples.
+func _listen() -> void: sound.pause(_hidden or (not ui.settings_open() and mode == "pause"))
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_RESUMED:
+			if ui == null or game == null: return
+			_hidden = what == NOTIFICATION_APPLICATION_PAUSED
+			if _hidden: _pause()
+			_listen()
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			if ui == null or ui.close_sheet() or game == null: return
+			if mode == "play" and game.phase != "lost": _pause()
+			elif mode == "pause": _leave()
+			elif mode == "menu": get_tree().quit()
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		if e.pressed and mode == "play": _swipes.down(e.index, e.position)
+		elif not e.pressed: _swipes.up(e.index)
+	elif e is InputEventScreenDrag:
+		if not _swipes.fingers.has(e.index): return
+		var action := _swipes.move(e.index, e.position)
+		if action and mode == "play": _press[action] = true
+	elif e is InputEventKey and e.pressed and not e.echo:
+		if ui.settings_open() or ui.guide_open():
+			if e.keycode == KEY_ESCAPE: ui.close_sheet()
+		elif e.keycode in [KEY_P, KEY_ESCAPE]:
+			if mode == "pause": _go()
+			else: _pause()
+		elif e.keycode == KEY_M: ui.set_sound(not sound.on)
+		elif mode == "play" and KEYS.has(e.keycode): _press[KEYS[e.keycode]] = true
+
+# ---------- one tick of rules plus acting
+
+func _react() -> void:
+	var z := -game.dist
+	for e in game.events:
+		match e:
+			"spotted": _call("¡Una ardilla!")
+			"chase":
+				_shake = 0.5
+				for i in 10: world.puff(_dog_x, 0.1, z - LEAD + 0.6, 0.4, 1.6)
+			"hit":
+				sound.crash()
+				ui.hearts(game.hp)
+				gnome.hit()
+				_shake = 1
+				world.burst(game.x, 0.4, z - 0.3)
+				ui.hurt()
+				_vibrate([60])
+			"smell": if game.pieces != 1: _call("¡Último trozo!" if game.pieces else "¡Huele un hueso!")
+			"piece":
+				sound.treat(game.pieces)
+				ui.bone(game.bone_state(), game.pieces)
+				ui.swell("bone")
+				_vibrate([25])
+				_crumbs(6)
+			"bone":
+				ui.hearts(game.hp)
+				sound.treat()
+				_call("¡Medio corazón!")
+				ui.swell("hearts")
+				_vibrate([40])
+				_crumbs(12)
+			"boneLost":
+				_call("¡Perdiste un trozo!")
+				ui.lose_piece(game.pieces)
+			"duck": for i in 4: world.puff(game.x + (i - 1.5) * 0.16, 0.05, z, 0.26, 0.9)
+			"land": for i in 6: world.puff(game.x, 0.05, z, 0.3, 1.1)
+			"pull", "feint":
+				if game.yank == null:
+					if e == "feint": ui.tug(0)
+					continue
+				sound.pull(game.yank.dir)
+				if e == "feint":
+					_shake = 0.3
+					_call("¡Te engañó!")
+				ui.tug(game.yank.dir)
+			"surge":
+				_shake = 0.7
+				sound.bark(_dog_x * 0.3, 2)
+				_call("¡Acelera!")
+				for i in 12: world.puff(_dog_x, 0.1, z - LEAD + 0.5, 0.42, 1.8)
+			"gear":
+				_kick = 1
+				_shake = maxf(_shake, 0.5)
+				sound.bark(_dog_x * 0.3)
+				_call("¡Más rápido!")
+				for i in 12: world.puff(_dog_x, 0.1, z - LEAD + 0.5, 0.42, 1.8)
+			"yank":
+				ui.tug(0)
+				var d := int(signf(Rules.LANES[game.lane] - game.x))
+				if d == 0: d = 1
+				_shake = 1
+				sound.tug(d)
+				_jolt = d
+				_pull_dir = d
+				_dog_dx += d * 6
+				gnome.tear(d)
+				_call("¡Tirón!")
+				_vibrate([90])
+				for i in 14: world.puff(game.x + (randf() - 0.5) * 0.5, 0.06, z, 0.4, 1.7)
+			"held":
+				ui.tug(0)
+				_call("¡La frenaste!")
+			"lost":
+				ui.quiet()
+				_dress()
+				_keep()
+				_end_t = 0
+				_fall = Ending.Slide.new(game.speed, Ending.drag(game.speed, game.dist, game.rows))
+
+static func _nearest(x: float) -> int:
+	var best := 0
+	for k in Rules.LANES.size():
+		if absf(Rules.LANES[k] - x) < absf(Rules.LANES[best] - x): best = k
+	return best
+
+func _dog_plan(dt: float) -> void:
+	var at := game.dist + LEAD
+	var want := clampf(game.x + game.yank.dir * 1.7, -1.9, 1.9) if game.yank else game.x + (-1.05 if game.lane == 2 else 1.05) + sin(_clock * 0.9) * 0.22
+	if game.stumble > 0 and not game.yank: want = clampf(Rules.LANES[game.lane] + _pull_dir * 0.4, -1.95, 1.95) # still hauling that way
+	var gate := game.gate_ahead(at - 0.6)
+	var left: float = (gate.z - at) / game.speed if gate else 9.0
+	if left < 0.85:
+		var near := _nearest(_dog_x)
+		if near in gate.lanes: want = Rules.LANES[Rules.open_lane(gate.lanes, near)]
+		elif gate.lanes.any(func(l: int) -> bool: return absf(want - Rules.LANES[l]) < 0.95): want = Rules.LANES[near]
+		if _nearest(want) in gate.low and not _jumped.has(gate.id) and left < 0.3 and noha.y <= 0:
+			_jumped[gate.id] = true
+			noha.jump()
+		if gate.high and left < 0.3: noha.drop()
+	_dog_dx = Character.damp(_dog_dx, clampf((want - _dog_x) * 6, -7, 7), 14, dt)
+	_dog_x += _dog_dx * dt
+
+func _tick(dt: float, by_itself := false) -> void:
+	_clock += dt
+	if mode == "play":
+		game.step(dt, game.autopilot() if (by_itself or args.has("demo")) and not _hands_off else _press)
+		_press = {}
+		_react()
+		_overtake()
+	var over := game.phase == "lost"
+	var end := Ending.at(_end_t + dt - _fall.stops) if over else {}
+	var tired: float = 0.45 if mode == "menu" else end.get("tired", 0.0)
+	var speed := 0.0 if mode == "menu" else game.speed
+	if over:
+		_end_t += dt
+		speed = _fall.speed_at(_end_t)
+		_extra += speed * dt
+	else: _extra = 0
+	if not over and mode != "menu": _dog_plan(dt)
+	else: _dog_dx = Character.damp(_dog_dx, 0, 6, dt)
+	var dist := game.dist + _extra
+	var dx := (game.x - _last_x) / dt if dt else 0.0
+	_last_x = game.x
+
+	_burst = Character.damp(_burst, 1.0 if game.phase == "chase" and game.surge > 0 else 0.0, 6, dt)
+	_kick = maxf(0, _kick - dt / 1.6)
+	var turned: float = end.get("turned", 0.0)
+	var lead := LEAD + 0.45 * _burst - 0.5 * turned # she stretches the leash when she bolts
+	noha.update(dt, 1.1 if turned > 0.02 and turned < 0.98 else speed, Vector2(_dog_x, -dist - lead), _dog_dx, turned, tired, 0.0 if over else clampf((_squirrel_x - _dog_x) * 0.3, -0.5, 0.5))
+	gnome.update(dt, speed, Vector3(game.x, game.y, -dist), dx, game.duck > 0, game.yank.dir if game.yank else 0, _dog_x, over)
+	world.update(dt, dist, game.rows, [Vector3(_dog_x, noha.y, -dist - lead), Vector3(gnome.position.x, game.y, -dist)])
+	_prey(dt, dist, over)
+	sound.sing(mode != "menu" or ui.humming or ui.settings_open()) # the settings need it for their sample
+	sound.frame(speed, (tired * (0.5 if mode == "end" else 1.0)) if over else 0.0, gnome, noha) # in the menu only the music plays
+	world.draw_leash(gnome.hand, noha.ring, 0.26 if (over and speed < 1) or mode == "menu" else 0.16 if game.phase == "walk" else 0.015, _clock)
+
+	if speed > 5:
+		_step_side += dt * speed
+		if _step_side > 2.6:
+			_step_side = 0
+			world.puff(_dog_x, 0.05, -dist - lead + 0.4, 0.26)
+			if game.y == 0: world.puff(game.x, 0.05, -dist, 0.24)
+	_shake = maxf(0, _shake - dt * 2.4)
+	_view(dt, dist, speed, end.get("close", false))
+	stage.frame()
+	RenderingServer.global_shader_parameter_set("seconds", _clock)
+	RenderingServer.global_shader_parameter_set("safe", Framing.blink(0.0 if over else game.safe, calm))
+	if mode != "menu":
+		ui.progress(minf(1, game.dist / _record) if _record else 0.0)
+		ui.bone(game.bone_state(), game.pieces)
+		ui.metres(floori(game.dist))
+	if mode == "play" and end.get("done", false):
+		mode = "end"
+		if _broke() and not _beaten: sound.cheer() # the first one, which had no flag to pass
+		_finish("¡Al suelo!", "Noha te arrastró %d m. Tu récord: %d m." % [floori(game.dist), _record], "Intentar otra vez")
+
+func _prey(dt: float, dist: float, over: bool) -> void:
+	var s := world.squirrel
+	s.visible = mode != "menu" and not over and (game.phase == "chase" or game.t > Rules.SPOT_TIME - 0.5)
+	if not s.visible: return
+	var enter := smoothstep(Rules.SPOT_TIME - 0.5, Rules.WALK_TIME, game.t) if game.phase == "walk" else 1.0
+	var want := game.yank.dir * 2.0 if game.yank else sin(_clock * 0.7) * 1.5
+	_squirrel_x = Character.damp(_squirrel_x, 3.2 - 2.6 * enter if game.phase == "walk" else want, 3, dt)
+	var hop := absf(sin(_clock * 11)) * 0.22
+	var z := dist + LEAD + 6.5 + 2 * _burst
+	for r in game.rows:
+		if r.type == "low" and absf(r.z - z) < 1.6: hop += 0.75 * (1 - absf(r.z - z) / 1.6)
+	s.position = Vector3(_squirrel_x, hop, -z)
+	s.rotation = Vector3(cos(_clock * 11) * 0.25, 0, 0)
+
+## On a phone, in the menu and under the panel of the end: all of her head and chest in the room that is left, above the title or, on its side, next to it.
+## x, z: where she stands. way: 1 when she looks ahead, -1 when she looks back.
+func _portrait(x: float, z: float, way: float) -> Array[Vector3]:
+	var aside := Vector3(1.35, -0.1, 2.6).normalized()
+	var sideways := aside.cross(Vector3.UP).normalized()
+	var points: Array[Vector3] = []
+	for px: float in [-0.16, 0.16]:
+		for py: float in [0.45, 1.28]:
+			for pz: float in [-1.02, 0.2]: points.append(Vector3(px, py, pz))
+	var at := Framing.stand_at(points, sideways, sideways.cross(aside), aside, ui.room(), camera.fov, stage.aspect())
+	var out: Array[Vector3] = []
+	for v: Vector3 in [at, at + aside * 3]: out.append(Vector3(x + way * v.x, v.y, z + way * v.z))
+	return out
+
+## close: after a fall, in front of her face.
+func _view(dt: float, dist: float, speed: float, close: bool) -> void:
+	var tall := stage.aspect() < 1
+	var fast := minf(1.6, maxf(0, (speed - 4) / 16))
+	var rush := maxf(_burst, sin(_kick * PI) * 0.8)
+	var phone := tall or ui.size.y <= 480
+	var to: Array[Vector3]
+	if mode == "menu" and phone: to = _portrait(0, -dist - LEAD, 1)
+	elif mode == "end" and phone: to = _portrait(_dog_x, noha.position.z, -1)
+	elif mode == "menu": to = [Vector3(-1.9, 1.15, -dist - LEAD - 2.3), Vector3(-0.05, 1.02, -dist - LEAD + 0.3)]
+	elif close:
+		var face := noha.bone_at("head").origin
+		to = [face + Vector3(0.32, 0.02, 2.5 if tall else 1.75), face + Vector3(0.05, -0.13, 0)]
+	else: to = [Vector3(game.x * 0.62 + 0.2, 2.15 - 0.25 * fast + (0.5 if tall else 0.0), -dist + 3.0 + (1.1 if tall else 0.0)), Vector3(game.x * 0.72 + _dog_x * 0.2, 0.85, -dist - 3.4)]
+	var free := mode == "menu" or close
+	var k := 1 - exp(-(2.6 if close else 9.0) * dt)
+	if _snap:
+		_cam = to[0]
+		_aim = to[1]
+		_snap = false
+	else:
+		var each := Vector3(k, k, k if free else 1.0)
+		_cam += (to[0] - _cam) * each
+		_aim += (to[1] - _aim) * each
+	var at := _cam
+	if not calm:
+		if _shake > 0: at += Vector3(sin(_clock * 71) * 0.07, sin(_clock * 93) * 0.06, 0) * _shake
+		at.y += sin(noha.phase * TAU) * 0.018 * fast # the pull of every stride
+	stage.speed = 0.0 if calm else 0.030 * fast + 0.05 * rush
+	camera.look_at_from_position(at, _aim)
+	_jolt = Character.damp(_jolt, 0, 6, dt)
+	if not calm: camera.rotate_object_local(Vector3.BACK, -0.13 * _jolt) # the horizon tips with the pull
+	var fov := 40.0 if free else 50 + (0.0 if calm else 15 * fast + 13 * rush)
+	var want := minf(82, fov * 1.32) if tall else fov
+	if absf(camera.fov - want) > 0.05: camera.fov = Character.damp(camera.fov, want, 5, dt)
+
+## Real frame times jitter by a few ms, which shows as judder at speed. This spreads the jitter out without losing time.
+func _smooth(ms: float) -> float:
+	if ms > 100:
+		_owed = 0
+		return 100
+	_pace += (ms - _pace) * 0.1
+	_owed += ms
+	var out := maxf(0, minf(_owed + 6, _pace + (_owed - _pace) * 0.15))
+	_owed -= out
+	return out
+
+func _process(_dt: float) -> void:
+	var now := Time.get_ticks_usec()
+	var ms := (now - _last) / 1000.0
+	_last = now
+	if _measuring: return
+	var dt := _smooth(ms)
+	if mode != "pause": _tick(dt / 1000)
+	if ms < 400: _tune(ms)
