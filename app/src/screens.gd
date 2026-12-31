@@ -326,7 +326,7 @@ var _coin_panel := Rect2()
 
 ## Letters that come up in the middle of a run, and the pictures of the marker. The blur of their shadows is made of many layers of letters:
 ## making them when they are needed stopped the game, most of all with a new record. They are made here, almost invisible, and again when the screen changes.
-const SAID := "¡Una ardilla! ¡Último trozo! ¡Huele un hueso! ¡Medio corazón! ¡Perdiste un trozo! ¡Te engañó! ¡Acelera! ¡Más rápido! ¡Tirón! ¡La frenaste! ¡Eso es! ¡Otra vez!"
+const SAID := "¡Una ardilla! ¡Último trozo! ¡Huele un hueso! ¡Medio corazón! ¡Perdiste un trozo! ¡Te engañó! ¡Acelera! ¡Más rápido! ¡Tirón! ¡La frenaste! ¡Eso es! ¡Otra vez! ¡Resbalón! ¡Casi te caes!"
 var _made := ""
 func prepare(record: String) -> void:
 	var now := "%s %s %s %s" % [_call.px, _triumph_words.px, _title.px, _metres.px]

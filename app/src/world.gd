@@ -430,7 +430,8 @@ func draw_leash(a: Vector3, b: Vector3, sag: float, t: float) -> void:
 
 func _make_row(row: Rules.Row) -> Node3D:
 	var g := Node3D.new()
-	if row.look == "log":
+	if row.type in Rules.DANGER_TYPES: _make_danger(g, row)
+	elif row.look == "log":
 		_solid(g, "log", mat.prop)
 		_foot(g, 5.7, 1.1)
 	elif row.look == "pile": # logs side by side for as long as the jump has to be
@@ -467,6 +468,87 @@ func _make_row(row: Rules.Row) -> Node3D:
 	add_child(g)
 	_finish(g)
 	return g
+
+## A tree beside the path that falls over some lanes, something slippery on them, or an animal.
+func _make_danger(g: Node3D, row: Rules.Row) -> void:
+	if row.type == "cross":
+		g.add_child(Creature.new(row.look, _solid, mat.animal))
+		_foot(g, 0.95, 0.75, mat.below)
+	elif row.type == "slip":
+		var from: float = Rules.LANES[row.lanes.min()] - 0.88
+		var to: float = Rules.LANES[row.lanes.max()] + 0.88
+		var ice := row.look == "ice"
+		var size := Vector2(minf(to, HALF) - maxf(from, -HALF), row.depth * 2 + (0.5 if ice else 1.6))
+		var o := _add(g, _sole, Materials.scenery("slick", { "size": size, "ice": 1.0 if ice else 0.0, "which": rnd(row.id, 3) * 9, "heaven": Vector3(0.24, 0.52, 0.86) if ice else Vector3(0.36, 0.60, 0.98) }), Stage.ACTORS)
+		o.scale = Vector3(size.x, 1, size.y)
+		o.position = Vector3((maxf(from, -HALF) + minf(to, HALF)) / 2, 0.02, 0)
+	elif row.type == "roll" or row.look == "boulder":
+		for lane: int in row.lanes:
+			var o := Node3D.new()
+			g.add_child(o)
+			if row.type == "roll": _solid(o, "barrel", mat.animal).scale = Vector3.ONE * 0.92 # a jump goes over it
+			else: _solid(o, "rock", mat.stone).position.y = -0.58 # it turns around its middle
+			_foot(g, 1.5, 1.2, mat.below)
+	elif row.type == "drop":
+		var post := Node3D.new()
+		post.position = Vector3(row.dir * 3.05, 0.1, 0)
+		post.scale = Vector3(1.7, 1.62, 1.7) # lying there it goes from kerb to kerb
+		_solid(post, "post", mat.lamp)
+		_add(post, Shapes.get_mesh("globe"), mat.glow, Stage.ACTORS)
+		g.add_child(post)
+		_foot(g, 1, 0.9, mat.below)
+	else:
+		var tree := Node3D.new()
+		tree.position = Vector3(row.dir * 3.55, 0, 0)
+		tree.scale = Vector3(1.25, 0.76 if row.lanes.size() == 1 else 1.12, 1.15) # wide: lying there it is taller than he is, and nobody tries to jump it
+		_solid(tree, "sapling", mat.bark)
+		_solid(tree, "fallLeaves", mat.tree_leaves)
+		g.add_child(tree)
+		_foot(g, 1, 1.9, mat.below)
+
+## Where a danger is by now.
+func _move_danger(g: Node3D, row: Rules.Row, dist: float, dt: float) -> void:
+	if row.type == "slip": return
+	var k := row.come(dist)
+	var shade: Node3D = g.get_child(1)
+	if row.type == "cross":
+		var animal: Creature = g.get_child(0)
+		animal.update(dt, time, row.dir, Rules.LANES[row.lanes[0]], k, row.hit)
+		shade.position.x = animal.position.x
+		return
+	if row.type == "roll": # it comes faster than he goes, and is where the rules say when they meet
+		var far := (row.z - maxf(dist, row.from)) * 0.35
+		for i in row.lanes.size():
+			var o: Node3D = g.get_child(i * 2)
+			o.position = Vector3(Rules.LANES[row.lanes[i]], 0.415 + 0.05 * absf(sin(far * 1.9 + i)), -far - i * 0.25)
+			o.rotation.x = -far / 0.41 + i * 1.7
+			var under: Node3D = g.get_child(i * 2 + 1)
+			under.position = Vector3(o.position.x, 0.03, o.position.z)
+		return
+	if row.look == "boulder": # they come down the slope in leaps, and stay
+		for i in row.lanes.size():
+			var left := 1 - clampf(k * 1.12 - 0.12 * i, 0, 1)
+			var o: Node3D = g.get_child(i * 2)
+			o.position = Vector3(Rules.LANES[row.lanes[i]] + row.dir * 7.5 * left, 0.80 + 2.6 * left * absf(cos((1 - left) * PI * 2.5)), 0)
+			o.rotation = Vector3(0, i * 2.0 + row.id, row.dir * 7.0 * left)
+			o.scale = Vector3(1.22, 1.38, 1.5)
+			o.visible = k > 0
+			var under: Node3D = g.get_child(i * 2 + 1)
+			under.position = Vector3(o.position.x, 0.03, 0)
+			under.visible = k > 0
+		return
+	if row.type == "drop":
+		g.get_child(0).position.x = row.dir * lerpf(3.05, 2.62, smoothstep(0.35, 1, k)) # its foot gives way too
+		for o: Node3D in g.get_child(0).find_children("", "MeshInstance3D", false, false).slice(1): o.visible = k < 1 # the glass breaks, and goes out once
+	# It creaks and leans a little, and then goes faster and faster. The dark grows on the lanes it is going to close
+	var fall := maxf(0, (k - 0.35) / 0.65)
+	var after := (dist - row.set_at) * 0.35
+	var bounce := 0.07 * absf(sin(after * 2.4)) * exp(-after) if k >= 1 else 0.0
+	g.get_child(0).rotation.z = row.dir * (0.10 * smoothstep(0.0, 0.35, k) + 1.40 * pow(fall, 2.3) - bounce) + (0.012 * sin(time * 38) if k > 0 and k < 0.5 else 0.0)
+	var inner: float = Rules.LANES[row.lanes.min() if row.dir > 0 else row.lanes.max()] - row.dir * 0.8
+	var wide := absf(row.dir * 2.6 - inner)
+	shade.scale.x = maxf(0.01, wide * smoothstep(0.0, 0.7, k))
+	shade.position.x = row.dir * (2.6 - shade.scale.x / 2)
 
 ## Soft dark on the ground under an obstacle, `wide` by `deep` metres.
 func _foot(parent: Node3D, wide: float, deep: float, material := mat.foot) -> void:
@@ -583,11 +665,12 @@ func update(dt: float, dist: float, rows: Array[Rules.Row], actors: Array[Vector
 	scenery(dist)
 	var live := {}
 	for row in rows:
-		if row.type == "yank" or row.gone or row.z < dist - 1.4 or row.z > dist + ROWS: continue
+		if row.type == "yank" or row.gone or row.z + (row.depth if row.type == "slip" else 0.0) < dist - 1.4 or row.z > dist + ROWS: continue
 		live[row.id] = true
 		if not _rows.has(row.id): _rows[row.id] = _make_row(row)
 		var grown := clampf((dist + ROWS - row.z) / 12, 0.02, 1)
 		_rows[row.id].scale = Vector3(-grown if row.look == "branch" and row.id % 2 else grown, grown, grown)
+		if row.type in Rules.DANGER_TYPES: _move_danger(_rows[row.id], row, dist, dt)
 		if row.look == "bone":
 			var b: Node3D = _rows[row.id].get_child(0)
 			b.position.y = 1.2 + 0.09 * sin(time * 4)
@@ -644,13 +727,17 @@ func quality(level: int, p_rich := false) -> void:
 
 ## One of everything in front of the camera, so that nothing has to be prepared in the middle of a run.
 ## Returns what goes on with it: "next" shows one more thing, true and false put on and take off the reflections, and null puts it all back.
-const THINGS := 15 # that warm_up shows
+const THINGS := 27 # that warm_up shows
 func warm_up(at: Vector3) -> Callable:
 	var all: Array[Node3D] = []
 	var looks: Array[String] = ["log", "branch", "bench", "rock", "bin", "tree", "pile", "bone"]
 	for i in looks.size():
 		var row := Rules.Row.new()
 		row.id = -1 - i; row.look = looks[i]; row.lanes = [1]; row.depth = 1
+		all.append(_make_row(row))
+	for one: Array in [["fall", "falling"], ["slip", "ice"], ["slip", "puddle"], ["cross", "duck"], ["cross", "fox"], ["cross", "frog"], ["roll", "barrel"], ["cross", "hen"], ["fall", "boulder"], ["cross", "goat"], ["drop", "lamppost"], ["cross", "raccoon"]]:
+		var row := Rules.Row.new()
+		row.id = -20 - all.size(); row.type = one[0]; row.look = one[1]; row.lanes = [1]; row.depth = 1
 		all.append(_make_row(row))
 	for o: Node3D in all + ([squirrel, _flag, _puffs[0].node] as Array[Node3D]): o.position = at
 	var shown: Array[Node3D] = [_flakes, _rays, _drift, squirrel, _flag, _puffs[0].node, _confetti]

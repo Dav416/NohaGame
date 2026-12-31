@@ -1,6 +1,6 @@
 extends Node3D
 ## The game: joins the rules with what is seen and heard. See prototipo/src/main.js.
-## For tests, after `--`: --at=seconds [--dist=metres] [--route=landscape,landscape...] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--lesson=step, and stops at the last moment of it] [--touch] [--treats=n] [--do=settings|hall|badge|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
+## For tests, after `--`: --at=seconds [--dist=metres] [--route=landscape,landscape...] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--danger=type,look,lanes,side,seconds left, as in fall,falling,01,-1,0.5] [--cam=x,y,z,...] [--ui] [--lesson=step, and stops at the last moment of it] [--touch] [--treats=n] [--do=settings|hall|badge|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
 
 const LEAD := 2.3 # metres between the walker and the dog
 const GREETING := Vector3(0.62, -0.62, 2.6) # where the camera of the menu looks: almost straight at her face, and down on her
@@ -68,6 +68,7 @@ var _last := 0
 var _owed := 0.0
 var _pace := 16.7
 var _hidden := false
+var _meter: Meter # none in the builds that are published
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -106,6 +107,9 @@ func _ready() -> void:
 	ui.records = records
 	if args.has("touch"): ui.coach.touch = true
 	add_child(ui)
+	if Meter.wanted(args):
+		_meter = Meter.new()
+		ui.add_child(_meter)
 	_connect()
 	stage = Stage.new()
 	add_child(stage)
@@ -207,6 +211,16 @@ func _freeze() -> void:
 			while t < long:
 				_tick(1 / 60.0, true)
 				t += 1 / 60.0
+	if args.has("danger"):
+		var d := String(args.danger).split(",")
+		_hands_off = true
+		game.rows.clear()
+		game.next_row_at = 1e9
+		game.lane = 1
+		game.stumble = 0
+		game.yank = null
+		var row := game.put_danger(game.dist + game.speed * 2.2, d[0], d[1], Array(d[2].split("")).map(func(l: String) -> int: return int(l)), int(d[3]))
+		while row.z - game.dist > game.speed * float(d[4]): _tick(1 / 60.0, true)
 	if args.has("cam"):
 		var c := Array(String(args.cam).split(",")).map(func(v: String) -> float: return float(v))
 		var d := noha.position
@@ -345,7 +359,7 @@ func _warm_up(first: bool) -> void:
 		back.call(rich)
 		for i in Character.VERSIONS.size():
 			var v: String = Character.VERSIONS[i]
-			world.scenery((i % Landscapes.ROUTE.size() + 1) * Landscapes.EVERY) # in the middle of each change, with the pictures of both landscapes
+			world.scenery(((done - World.THINGS) % Landscapes.ROUTE.size() + 1) * Landscapes.EVERY) # in the middle of each change, with the pictures of both landscapes: every one of them, see tests/warm.gd
 			noha.wear(v)
 			gnome.wear(v)
 			ui.loading(0.2 + 0.75 * done / all, first)
@@ -354,6 +368,13 @@ func _warm_up(first: bool) -> void:
 	back.call(null)
 	_dress()
 	await ui.prepare(RECORD)
+
+## How the run is going on this phone, for trial builds.
+func _measured(ms: float) -> void:
+	if mode == "play" and not _hidden and not stage.kept: _meter.frame(ms, game, game.t)
+	var show := mode in ["pause", "end"]
+	if show and not _meter.visible: _meter.text = _meter.report("%s %s, escala %d %%, %d m" % [ProjectSettings.get_setting("application/config/version", ""), preset, roundi(stage.scale * 100), floori(game.dist)])
+	_meter.visible = show
 
 func _tune(ms: float) -> void:
 	if quality == null or mode != "play" or _hidden or stage.kept: return # a picture says nothing about the run
@@ -445,13 +466,14 @@ func _set_out(lesson: bool) -> void:
 	_slow = 1
 	_taught = -1
 	if lesson: game = Lesson.new()
-	else: game = Rules.new(kind, int(args.seed) if args.has("seed") else 1 + (int(Time.get_unix_time_from_system() * 1000) + _runs * 7919) % 100000)
+	else: game = Rules.new(kind, int(args.seed) if args.has("seed") else 1 + (int(Time.get_unix_time_from_system() * 1000) + _runs * 7919) % 100000, kind == "competitive")
 	_record = 0 if lesson else int(args.get("record", 0)) if args.has("at") else records.best(kind)
 	_beaten = false
 	_prize = null if lesson else rewards.run(kind)
 	world.mark(_record)
 	world.reset()
 	_clear()
+	if _meter: _meter.clear()
 	mode = "play"
 	_party = 0
 	ui.play(_record > 0, lesson)
@@ -551,6 +573,28 @@ func _react() -> void:
 				world.burst(game.x, 0.4, z - 0.3)
 				ui.hurt()
 				_vibrate([60])
+			"creak":
+				var what := _danger("").look
+				sound.danger("creak" if what == "falling" else what)
+			"animal": sound.danger(_danger("cross").look)
+			"thud":
+				var tree := _danger("")
+				sound.danger("smash" if tree.type == "drop" else "thud")
+				_shake = maxf(_shake, 0.45)
+				for l: int in tree.lanes:
+					for i in 6: world.puff(Rules.LANES[l] + (randf() - 0.5) * 1.3, 0.08, -tree.z + (randf() - 0.5), 0.5, 1.5)
+			"slip":
+				var on := _danger("", true)
+				var d := int(signf(Rules.LANES[game.lane] - game.x))
+				if d == 0: d = 1
+				sound.danger({ "ice": "slide", "puddle": "splash" }.get(on.look, on.look))
+				_call("¡Resbalón!" if on.type == "slip" else "¡Casi te caes!")
+				_shake = 0.6
+				_jolt = d * 0.6
+				_pull_dir = d
+				gnome.tear(d)
+				_vibrate([50])
+				for i in 10: world.puff(game.x + (randf() - 0.5) * 0.7, 0.06, z, 0.3, 1.6)
 			"smell": if game.pieces != 1: _call("¡Último trozo!" if game.pieces else "¡Huele un hueso!")
 			"piece":
 				sound.treat(game.pieces)
@@ -612,6 +656,14 @@ func _react() -> void:
 				_keep()
 				_end_t = 0
 				_fall = Ending.Slide.new(game.speed, Ending.drag(game.speed, game.dist, game.rows))
+
+## The nearest danger of a type, or of those that take life when none is given, or the one he has just run into.
+func _danger(type: String, hit := false) -> Rules.Row:
+	var best: Rules.Row = null
+	for r in game.rows:
+		if not (r.hit if hit else r.told and (r.type == type or type == "" and r.type in ["fall", "roll", "drop"])): continue
+		if r.type in Rules.DANGER_TYPES and (not best or absf(r.z - game.dist) < absf(best.z - game.dist)): best = r
+	return best
 
 static func _nearest(x: float) -> int:
 	var best := 0
@@ -793,3 +845,4 @@ func _process(_dt: float) -> void:
 	var dt := _smooth(ms)
 	if mode != "pause": _tick(dt / 1000)
 	if ms < 400: _tune(ms)
+	if _meter: _measured(ms)
