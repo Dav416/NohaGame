@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<script>addEventListener("error", (e) => fetch("/save?name=log", { method: "POST", body: "ERROR " + e.message }), true);</script>
+<script type="module">
+// Records every sound of the prototype, played by its own code, for the app. Each file is as loud as it fits; how loud it was goes in sounds.json.
+// node app/tools/studio.mjs app/tools/bake_sound.html app/assets/sounds
+import { Sound } from '/prototipo/src/sound.js';
+import { cuts, pantWave } from '/prototipo/src/pant.js';
+const RATE = 44100, STEP = 60 / 88 / 2, gains = {}, send = (name, body) => fetch('/save?name=' + name, { method: 'POST', body });
+
+function wav(channels, rate) {
+  const n = channels[0].length, c = channels.length, v = new DataView(new ArrayBuffer(44 + n * c * 2)), text = (at, s) => { for (let i = 0; i < s.length; i++) v.setUint8(at + i, s.charCodeAt(i)); };
+  text(0, 'RIFF'); v.setUint32(4, 36 + n * c * 2, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, c, true); v.setUint32(24, rate, true); v.setUint32(28, rate * c * 2, true); v.setUint16(32, c * 2, true); v.setUint16(34, 16, true); text(36, 'data'); v.setUint32(40, n * c * 2, true);
+  for (let i = 0, at = 44; i < n; i++) for (const ch of channels) { v.setInt16(at, Math.round(Math.max(-1, Math.min(1, ch[i])) * 32767), true); at += 2; }
+  return v.buffer;
+}
+async function keep(name, channels, rate = RATE) {
+  let peak = 0; for (const ch of channels) for (const x of ch) peak = Math.max(peak, Math.abs(x));
+  gains[name] = +(peak / 0.98).toFixed(5); await send(name + '.wav', wav(channels.map((ch) => ch.map((x) => (x / peak) * 0.98)), rate));
+}
+/** What the lanes give, before the compressor. `play` gets the instrument of the prototype. */
+async function take(seconds, play, { rate = RATE, channels = 2 } = {}) {
+  const ctx = new OfflineAudioContext(channels, Math.round(seconds * rate), rate), s = new Sound(() => ctx);
+  Object.defineProperty(s, 'live', { value: true }); s.start(); s.out.disconnect(); s.out.gain.value = 1; s.out.connect(ctx.destination);
+  play(s, ctx); const b = await ctx.startRendering(); return Array.from({ length: channels }, (_, i) => b.getChannelData(i));
+}
+/** Math.random gives these first, and then goes on as always. */
+function fixed(values, f) { const real = Math.random, left = [...values]; Math.random = () => left.shift() ?? real(); try { return f(); } finally { Math.random = real; } }
+
+try {
+  const SIDES = [['l', -1], ['r', 1]], SIX = [0, 1, 2, 3, 4, 5].map((i) => 0.8 + (0.4 * (i + 0.5)) / 6);
+  // Steps change with the speed, so each layer goes on its own
+  for (const [i, v] of SIX.entries()) for (const [side, way] of SIDES) {
+    await keep(`boot_grit_${side}${i}`, await take(0.09, (s) => s.puff({ lane: 'boots', level: 1, tone: 1050 * v, q: 0.9, length: 0.08, pan: 0.12 * way })));
+    await keep(`boot_body_${side}${i}`, await take(0.09, (s) => s.thud({ lane: 'boots', level: 1, from: 170 * v, to: 70, length: 0.07, pan: 0.12 * way })));
+    await keep(`paw_${side}${i}`, await take(0.06, (s) => s.puff({ lane: 'paws', level: 1, tone: 2300 * v, q: 1.3, length: 0.045, pan: 0.2 * way })));
+  }
+  for (const [i, mood] of [1 / 6, 1 / 2, 5 / 6].entries()) for (let p = -3; p <= 3; p++) for (const times of [1, 2]) await keep(`bark_${times}_${p + 3}_${i}`, await take(0.22 + 0.29 * (times - 1), (s) => fixed([mood], () => s.bark(p * 0.2, times))));
+  for (const [side, way] of SIDES) { await keep(`pull_${side}`, await take(0.5, (s) => s.pull(way))); for (const i of [0, 1]) await keep(`tug_${side}${i}`, await take(0.36, (s) => s.tug(way))); }
+  for (const i of [0, 1, 2, 3]) await keep(`crash_${i}`, await take(0.36, (s) => fixed([(i + 0.5) / 4], () => s.crash())));
+  await keep('cheer', await take(1.72, (s) => s.cheer()));
+  for (const piece of [0, 1, 2]) for (const lane of ['barks', 'music']) await keep(`treat_${lane}_${piece}`, await take(lane === 'music' ? 0.86 : 0.3, (s) => { s.lanes[lane === 'music' ? 'barks' : 'music'].disconnect(); s.treat(piece); }));
+  await keep('sample_paws', await take(0.38, (s) => s.sample('paws'))); await keep('sample_boots', await take(0.5, (s) => s.sample('boots')));
+
+  // The panting that goes round and round, and each breath cut from it with soft ends
+  const pant = pantWave(24000); await keep('pant', [pant], 24000);
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const from = Math.round(cuts[i] * 24000), one = pant.slice(from, Math.round(cuts[i + 1] * 24000)), last = one.length - 1;
+    await keep(`breath_${i % 2 ? 'in' : 'out'}_${i >> 1}`, [one.map((x, k) => x * Math.min(1, k / 317, (last - k) / 422))], 24000); // 15 and 20 ms at the usual pace
+  }
+
+  // Wind: the soft breath below is always the same; the whistle is worked out by the app from this noise, with the note it has to have
+  await take(0.01, (s) => { s.kept = s.noise.getChannelData(0); globalThis.hiss = s.kept.slice(); }); await keep('hiss', [globalThis.hiss]);
+  {
+    const ctx = new OfflineAudioContext(1, RATE * 4, RATE), n = ctx.createBufferSource(), b = ctx.createBuffer(1, RATE * 2, RATE), f = ctx.createBiquadFilter(), g = ctx.createGain(); b.copyToChannel(globalThis.hiss, 0);
+    n.buffer = b; n.loop = true; f.type = 'lowpass'; f.frequency.value = 280; g.gain.value = 0.1; n.connect(f).connect(g).connect(ctx.destination); n.start();
+    await keep('breeze', [(await ctx.startRendering()).getChannelData(0).slice(RATE * 2)]);
+  }
+
+  // The song: once from the silence, and then the start again, now with the last notes still sounding
+  const LOW = 22050, song = await take(136 * STEP, (s, ctx) => { s.next = 0; for (let i = 0; i < 136; i++) { s.next = i * STEP; const now = ctx.currentTime; s.next = Math.max(s.next, now + 1e-6); s.play(s.next + STEP / 2 - now); } }, { rate: LOW, channels: 1 });
+  await keep('song', song, LOW);
+  await send('sounds.json', JSON.stringify({ loop: [Math.round(8 * STEP * LOW), Math.round(136 * STEP * LOW)], gains }, null, 1));
+} catch (e) { await send('log', String(e.stack ?? e)); }
+await send('done', '');
+</script>

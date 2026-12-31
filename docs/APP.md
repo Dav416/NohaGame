@@ -1,0 +1,69 @@
+# La app nativa (Godot)
+
+La carpeta `app/` es el juego de `prototipo/` hecho en Godot 4, sin webview. Partió como una réplica: mismo diseño, jugabilidad y sonidos. **Si algo se ve distinto, manda el prototipo**, salvo lo que se cambió a pedido: ver [En qué se aparta del prototipo](#en-qué-se-aparta-del-prototipo).
+
+## Instalarla en un celular
+
+1. Copiar `app/build/noha.apk` al celular (Android 7 o posterior).
+2. Abrirla y aceptar la instalación de origen desconocido. Está firmada solo para pruebas.
+
+Los récords del navegador no pasan a la app: empieza de cero.
+
+## Compilarla
+
+| Herramienta | Versión | Dónde está |
+|---|---|---|
+| Godot y sus plantillas de exportación | 4.8 estable | `~/.local/opt/godot/4.8/` y `~/.local/share/godot/export_templates/` |
+| Java | 17 | `~/.local/opt/jdk-17` |
+| SDK de Android | `build-tools;36.1.0` y `platforms;android-36` | `~/Android/Sdk` |
+
+Las rutas de Java y del SDK se indican una vez en la configuración del editor de Godot, en *Export > Android*.
+
+```bash
+godot --headless --path app --import
+godot --headless --path app --export-debug Android build/noha.apk
+```
+
+Con el SDK configurado, Godot a veces no se cierra al terminar. Cuando el registro dice `DONE`, se puede cerrar con Ctrl+C.
+
+## Comprobar que sigue igual al prototipo
+
+| Qué | Cómo | Resultado del 30/12/2026 |
+|---|---|---|
+| Reglas | `node app/tools/parity.mjs` | 63.061 líneas idénticas |
+| Sonido | `godot --headless --path app -s res://tests/sound.gd` | Diferencia máxima de 0,8 dB |
+| Uso con el dedo | `app/tests/touch.gd`, en dos partes | 29 de 29 |
+| Pantallas | `app/tools/screens.sh` y `app/tools/compare.html` | Ver abajo |
+
+El comando completo de cada prueba está al principio de su archivo.
+
+**Pantallas:** se comparan fotos de las dos versiones en vertical, horizontal y tablet. Las quietas (pausa, ajustes, menú) difieren entre un 1 % y un 4 % de los píxeles, casi todo por el borde de las letras y la respiración de Noha. En las de movimiento la diferencia es mayor porque las fotos no caen en el mismo instante.
+
+## En qué se aparta del prototipo
+
+A pedido, después de probarla en el Redmi (versión 0.2.0):
+
+- **Nada aparece de golpe:** las hojas crecen y los árboles se completan con la distancia, en todos los niveles. Antes, en los pasos livianos de Media, las hojas aparecían a 8 metros.
+- **Calidad baja más nítida:** empieza a resolución completa y también se enfoca. Solo se reduce si el celular no puede.
+- **La calidad se corrige sola:** si la medición inicial sale mal, cada partida fluida recupera un paso. Cada cambio se guarda en el momento.
+- **Primera vez:** prepara los shaders y mide el celular con el avance a la vista. Después lo recuerda, hasta que cambie la versión del juego o del controlador gráfico.
+- **Sin tirón al pasar el récord:** las letras de los avisos y de la celebración se preparan durante la carga.
+- **La cara de Noha:** se esculpió según fotos suyas de frente y la silueta de la moneda, y está aprobada. Pupila grande con el ámbar como un anillo, cejas en relieve y no pintadas, y orejas totalmente cafés. El prototipo conserva la cara anterior.
+- **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
+
+Para rehacer a Noha después de cambiar `app/tools/noha/sculpt.py` o antes de la primera vez que se usen `build_assets.gd` y `build_colors.gd` (necesita Blender 4.5 y tarda unos tres minutos):
+
+```bash
+bash app/tools/noha/noha.sh ~/noha-face
+godot --headless --path app -s res://setup/build_assets.gd -- noha
+godot --headless --path app -s res://setup/build_colors.gd -- noha_color
+```
+
+`godot --headless --path app -s res://tests/steps.gd` comprueba las distancias y los pasos de calidad.
+
+## Qué falta comprobar
+
+- **La 0.2.0 en el Redmi:** fluidez (sobre todo en Media, que ahora dibuja más hojas y árboles), que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
+- **Letra:** la app usa la del celular, como el navegador. Se comparó con la de Windows.
+
+Antes de publicar hay que confirmar el nombre del paquete (`com.nohagame.paseo`), que después no se puede cambiar, y firmar con una llave propia.

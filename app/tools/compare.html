@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<script type="module">
+// Puts pictures of the prototype and of the app side by side and measures how far apart they are.
+// node app/tools/studio.mjs "app/tools/compare.html?a=/app/build/compare/ref/run.png&b=/app/build/compare/app/run.png&name=run" out-folder   (paths from the served root)
+const send = (name, body) => fetch('/save?name=' + name, { method: 'POST', body });
+const q = new URLSearchParams(location.search);
+try {
+  const load = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
+  for (const [n, a] of q.getAll('a').entries()) {
+    const [one, two] = await Promise.all([load(a), load(q.getAll('b')[n])]), w = Math.min(one.width, two.width), h = Math.min(one.height, two.height), name = q.getAll('name')[n];
+    const c = document.createElement('canvas'); c.width = w * 3; c.height = h; const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(one, 0, 0); x.drawImage(two, w, 0);
+    const p = x.getImageData(0, 0, w, h), r = x.getImageData(w, 0, w, h); let sum = 0, bad = 0; const mean = [0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < p.data.length; i += 4) {
+      let d = 0; for (let k = 0; k < 3; k++) { const e = Math.abs(p.data[i + k] - r.data[i + k]); d += e / 3; mean[k] += p.data[i + k]; mean[k + 3] += r.data[i + k]; p.data[i + k] = Math.min(255, e * 3); }
+      sum += d; if (d > 24) bad++;
+    }
+    x.putImageData(p, w * 2, 0); const n4 = w * h;
+    await send('log', `${name}: mean difference ${(sum / n4).toFixed(2)} of 255, ${(100 * bad / n4).toFixed(1)}% of pixels clearly different, mean colours ${mean.map((v) => (v / n4).toFixed(0))}`);
+    await send(name + '.png', await new Promise((f) => c.toBlob(f)));
+  }
+} catch (e) { await send('log', String(e.stack ?? e)); }
+await send('done', '');
+</script>

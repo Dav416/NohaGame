@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- What the prototype works out while loading, kept as files for the app: node app/tools/studio.mjs app/tools/bake.html app/build/bake -->
+<meta charset="utf-8">
+<script>addEventListener("error", (e) => fetch("/save?name=log", { method: "POST", body: "ERROR " + e.message + " " + (e.target.src ?? "") }), true);</script>
+<script type="importmap">{ "imports": { "three": "/prototipo/vendor/three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { loadAssets } from '/prototipo/src/assets.js';
+import { makeMaterials } from '/prototipo/src/materials.js';
+import { World } from '/prototipo/src/world.js';
+import { boneGeometry, outline } from '/prototipo/src/bone.js';
+
+const send = (name, body) => fetch(`/save?name=${name}`, { method: 'POST', body });
+try {
+  const renderer = new THREE.WebGLRenderer(); renderer.shadowMap.enabled = true; renderer.autoClear = false; // as Stage leaves it: the shadows of the park are drawn in three goes
+  const assets = await loadAssets(renderer), mat = makeMaterials(assets, renderer), scene = new THREE.Scene();
+  const coin = document.createElement('canvas'); coin.width = coin.height = 8;
+  const world = new World(scene, assets, mat, coin); world.quality(3); world.bake(renderer);
+
+  // Shadows of the park, first row at the bottom, as the card has them. As a picture without losses
+  const target = new THREE.WebGLRenderTarget(1024, 4096, { depthBuffer: false }), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { map: { value: mat.park.value } }, depthTest: false, toneMapped: false, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D map;varying vec2 u;void main(){gl_FragColor=textureLod(map,u,0.);}' }));
+  quad.frustumCulled = false; const flat = new THREE.Scene(); flat.add(quad); renderer.setRenderTarget(target); renderer.render(flat, new THREE.Camera());
+  const shade = new Uint8Array(1024 * 4096 * 4); renderer.readRenderTargetPixels(target, 0, 0, 1024, 4096, shade);
+  const zip = async (data) => new Response(new Blob([data]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  await send('shade.bin', await zip(shade));
+
+  // The sky as every roughness mirrors it
+  renderer.setRenderTarget(null); const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(assets.tex.sky), { width, height } = env;
+  const half = new Uint16Array(width * height * 4); renderer.readRenderTargetPixels(env, 0, 0, width, height, half); await send('mirror.bin', await zip(half));
+
+  // Shapes made with code
+  const parts = {}, chunks = []; let at = 0;
+  const put = (array) => { const from = at; chunks.push(array); at += array.byteLength; if (at % 4) { const pad = 4 - (at % 4); chunks.push(new Uint8Array(pad)); at += pad; } return [array.constructor.name, from, array.length]; };
+  const add = (name, g) => { const p = (parts[name] = {}); for (const [key, a] of Object.entries(g.attributes)) p[key] = put(new Float32Array(a.array)); if (g.index) p.index = put(new Uint16Array(g.index.array)); };
+  const [path, left, right] = world.floor; add('path', path.geometry); add('soilLeft', left.geometry); add('soilRight', right.geometry); add('curb', world.curb.geometry);
+  add('post', world.lamps[0].geometry); add('globe', world.lamps[1].geometry); add('cloth', world.cloth);
+  const [pole, ball] = world.flag.children, beam = world.flag.children.at(-2); add('pole', pole.geometry); add('ball', ball.geometry); add('beam', beam.geometry);
+  const bone = boneGeometry(); add('bone', bone); add('boneEdge', outline(bone, 0.012)); add('boneRim', outline(bone, 0.028));
+  await send('made.bin', new Blob(chunks)); await send('made.json', JSON.stringify({ parts, mirror: [width, height], shade: [1024, 4096] }));
+
+  // Drawings of the interface, big enough for any phone
+  const page = new DOMParser().parseFromString(await (await fetch('/prototipo/index.html')).text(), 'text/html'), css = '<style>.rim{fill:none;stroke:#fff6e6;stroke-width:5;stroke-linejoin:round}.empty{fill:#5a4a3e}.edge{fill:none;stroke:#2b1d14;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}</style>';
+  const inside = (q) => page.querySelector(q).innerHTML, defs = `<defs>${inside('#bone defs')}</defs>`;
+  const PAD = 24; // of the screen, around what has a shadow. shadow: [pixels across on the screen, how far down it falls, blur, colour]
+  const draw = async (name, box, w, h, body, shadow) => {
+    const i = new Image(); i.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="${w}" height="${h}">${body}</svg>`); await i.decode();
+    const k = shadow ? w / shadow[0] : 0, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w + 2 * PAD * k; c.height = h + 2 * PAD * k; if (shadow) x.filter = `drop-shadow(0 ${shadow[1] * k}px ${shadow[2] * k}px ${shadow[3]})`; x.drawImage(i, PAD * k, PAD * k, w, h); await send(name + '.png', await new Promise((r) => c.toBlob(r)));
+  };
+  await draw('ui_coin', '0 0 40 40', 512, 512, inside('#coin'));
+  await draw('ui_coin_face', '0 0 40 40', 260, 260, inside('#coin'), [52, 3, 5, '#0007']); await draw('ui_coin_triumph', '0 0 40 40', 360, 360, inside('#coin'), [72, 4, 10, '#0009']); await draw('ui_coin_panel', '0 0 40 40', 420, 420, inside('#coin'), [84, 4, 12, '#000a']);
+  await draw('ui_goal', '0 0 20 28', 200, 280, inside('#goal'));
+  const piece = (i) => `<use href="#bone-full" clip-path="url(#bone-${i})"/>`, bones = (n) => `${defs}${css}<use class="rim" href="#bone-shape"/><use class="empty" href="#bone-shape"/>${[0, 1, 2].slice(0, n).map(piece).join('')}<use class="edge" href="#bone-shape"/><path class="edge" d="M4.800 17.400l2.600 1.400M75.500 17.400l-2.600-1.400"/>`;
+  for (const n of [0, 1, 2, 3]) await draw(`ui_bone_${n}`, '-3 -3 86 41', 528, 252, bones(n), [88, 2, 4, '#0008']);
+  for (const i of [0, 1, 2]) await draw(`ui_piece_${i}`, '-3 -3 86 41', 528, 252, defs + piece(i));
+  await draw('ui_bone_small', '-3 -3 86 41', 430, 205, `${defs}<use href="#bone-shape" fill="#e6cb9c" stroke="#fff6e6" stroke-width="3"/>`);
+  const heart = 'M16 28C2 18 2 10 4 6c3-5 9-4 12 1 3-5 9-6 12-1 2 4 2 12-12 22z';
+  for (const f of [0, 0.5, 1]) await draw(`ui_heart_${f * 2}`, '0 0 32 30', 256, 240, `<defs><linearGradient id="h"><stop offset="${f}" stop-color="#e02a3c"/><stop offset="${f}" stop-color="#000" stop-opacity=".45"/></linearGradient></defs><path d="${heart}" fill="url(#h)" stroke="#fff6e6" stroke-width="2" stroke-linejoin="round"/>`, [26, 2, 4, '#0008']);
+  const line = (color) => `<style>path{fill:none;stroke:${color};stroke-width:2;stroke-linecap:round;stroke-linejoin:round}</style><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/>`;
+  await draw('ui_loud', '0 0 24 24', 192, 192, line('#fff6e6') + '<path d="M15.500 9q2.300 3 0 6M18.200 6.500q4.300 5.500 0 11"/>');
+  await draw('ui_quiet', '0 0 24 24', 192, 192, line('#c9a88c') + '<path d="M16 9.500l5 5m0-5l-5 5"/>');
+  const moves = [...page.querySelectorAll('#moves svg')], hand = '<style>path{fill:none;stroke:#ffb03a;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}circle{fill:#fff6e6}</style>';
+  for (const [i, name] of ['side', 'jump', 'duck'].entries()) await draw('ui_move_' + name, '0 0 64 40', 512, 320, hand + moves[i].innerHTML);
+  await draw('ui_arrow', '0 0 40 40', 320, 320, '<path d="M5 16h17V8l14 12-14 12v-8H5z" fill="#ffb03a"/>');
+  await draw('ui_heart_full', '0 0 32 30', 320, 300, `<path d="${heart}" fill="#e02a3c" stroke="#fff6e6" stroke-width="2" stroke-linejoin="round"/>`);
+  // The arrow of the pull is a letter: drawn with the font of the prototype, it looks the same in every phone
+  const c = document.createElement('canvas'); c.width = 440 + 8 * PAD; c.height = 336 + 8 * PAD; const x = c.getContext('2d'); x.font = '600 336px "Segoe UI",system-ui,sans-serif'; x.fillStyle = '#ffb03a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.filter = 'drop-shadow(0 12px 48px #000b)'; x.fillText('\u27A4', 220 + 4 * PAD, 178 + 4 * PAD); await send('ui_tug.png', await new Promise((r) => c.toBlob(r)));
+} catch (e) { await send('log', String(e.stack ?? e)); }
+await send('done', '');
+</script>

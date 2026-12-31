@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- Pictures of the prototype at chosen moments, to compare the app with them. ?w=393&h=873&list=name:query|name:query, each query with ~ instead of & -->
+<meta charset="utf-8">
+<script>addEventListener("error", (e) => fetch("/save?name=log", { method: "POST", body: "ERROR " + e.message + " " + (e.target.src ?? "") }), true);</script>
+<body style="margin:0">
+<script type="module">
+const q = new URLSearchParams(location.search), send = (name, body) => fetch(`/save?name=${name}`, { method: 'POST', body });
+for (const one of q.get('list').split('|')) {
+  const [name, query] = one.split(':'), f = document.createElement('iframe');
+  Object.assign(f.style, { width: q.get('w') + 'px', height: q.get('h') + 'px', border: 0 });
+  f.src = '/prototipo/index.html?' + query.replaceAll('~', '&'); document.body.replaceChildren(f);
+  await new Promise((r) => { f.onload = r; });
+  const w = f.contentWindow, ready = w.console.log; let done = false;
+  w.console.log = (...a) => { ready.apply(w.console, a); if (String(a[0]).startsWith('READY')) { done = true; send('log', `${name} ${a[0]}`); } };
+  w.console.error = (...a) => send('log', a.join(' '));
+  for (let i = 0; i < 300 && !done; i++) await new Promise((r) => setTimeout(r, 100));
+  await new Promise((r) => setTimeout(r, 300));
+  const blob = await new Promise((r) => w.document.getElementById('view').toBlob(r)); await send(name + '.png', blob);
+}
+await send('done', '');
+</script>
