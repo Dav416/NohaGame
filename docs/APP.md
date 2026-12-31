@@ -51,6 +51,7 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 - **La cara de Noha:** se esculpió según fotos suyas de frente y la silueta de la moneda, y está aprobada. Pupila grande con el ámbar como un anillo, cejas en relieve y no pintadas, y orejas totalmente cafés. El prototipo conserva la cara anterior.
 - **Su café, más claro (0.2.1):** el pelaje café es algo más brillante y cálido; los pelos blancos no cambian. El anillo ámbar del ojo también se aclaró (0.2.2), para que se distinga del pelaje. Al final del paseo queda a contraluz, así que al darse vuelta recibe luz desde el lado del jugador (`light_her`, en `materials.gd`).
 - **Pantalla principal (0.2.1):** Noha se ve casi de frente y desde arriba, y mira a quien juega.
+- **Tercer paisaje (rama `feat/spring-lake`, por aprobar):** a los 1200 m aparece el lago de montaña en primavera, y a los 1800 m vuelve el otoño. El prototipo todavía tiene dos paisajes.
 - **Botón de volver:** al terminar un paseo, lleva al inicio.
 - **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
 
@@ -63,6 +64,27 @@ godot --headless --path app -s res://setup/build_colors.gd -- noha_color
 ```
 
 `godot --headless --path app -s res://tests/steps.gd` comprueba las distancias y los pasos de calidad, y `tests/keeps.gd`, que la música siga después de una pausa y que lo guardado no se pierda.
+
+## Paisajes
+
+Cómo se ve cada uno está en `LOOKS`, en `app/src/landscapes.gd`: fondo, suelo, árboles, luz, aire y cielo. `ROUTE` dice en qué orden aparecen.
+
+**Solo hay dos a la vista:** el de antes y el de después del límite más cercano. El juego mezcla siempre esos dos, así que sumar paisajes no encarece cada cuadro. Sí ocupa memoria, porque todas las imágenes se cargan al principio.
+
+Para sumar uno:
+
+1. Hacer las imágenes en Blender y copiarlas a `app/assets/`. Los fondos salen de `prototipo/tools/valley.py`; las plantas, de `spring.py`, `pines.py` o `autumn.py`.
+2. Importar, correr `python3 app/setup/import_settings.py` (con el nombre nuevo en sus listas) e importar otra vez. Los suelos se preparan con `build_colors.gd`.
+3. Agregarlo a `LOOKS`, y a `ROUTE` cuando esté aprobado.
+4. Comprobar los límites con `tests/steps.gd` y el costo con `tests/cost.gd`.
+
+| Media, 540 x 1100, Intel Iris Xe (31/12/2026) | Tiempo de dibujo |
+|---|---|
+| Otoño | 5,5 a 6,3 ms |
+| Nieve | 5,7 a 6,2 ms |
+| Lago | 6,1 ms |
+
+La medida varía cerca de 20 % de una vez a otra, así que los tres cuestan lo mismo. Las imágenes pasaron de 217 a 244 MB de memoria. **Falta medirlo en el Redmi.**
 
 ## Qué falta comprobar
 

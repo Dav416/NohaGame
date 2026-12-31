@@ -21,13 +21,38 @@ func _run() -> void:
 		_is("level %d: leaves are there before they are seen (%d m)" % [level, leaves], grown != null and leaves >= grown and grown >= 25)
 		var out: Variant = mat.broad.get_shader_parameter("reach")
 		var holes := 0
-		for dist in range(20, 1300):
+		for dist in range(20, 2500):
 			world.scenery(dist)
 			for i in range(ceili((dist - 9) / 20.0), floori((dist + float(out if out else 130)) / 20) + 1):
 				var name := Landscapes.at(i * 20)
-				var one: Node3D = (world.trees if name == "autumn" else world.pines)[posmod(i, 8)]
+				var one: Node3D = world.groves[Landscapes.LOOKS[name].trees][posmod(i, 8)]
 				if not one.visible or absf(one.position.z + (i - posmod(i, 8)) * 20) > 0.01: holes += 1
 		_is("level %d: trees too (%d missing)" % [level, holes], out != null and holes == 0)
+	_is("autumn, snow, spring and again", [0, 599, 600, 1199, 1200, 1799, 1800, 2400, 3000].map(func(m: int) -> String: return Landscapes.at(m)) == ["autumn", "autumn", "snow", "snow", "spring", "spring", "autumn", "snow", "spring"])
+	var wrong := 0
+	var jumps := 0
+	var grounds := 0
+	var before := {}
+	for m in 6000:
+		var b := Landscapes.border(m)
+		for ahead in range(-9, 171, 5): # what is in sight has to be before or after the border that is set
+			if Landscapes.at(m + ahead) != (b.here if maxi(0, m + ahead) < b.at else b.there): wrong += 1
+		var light := { b.here: 1.0 - b.light }
+		light[b.there] = b.light
+		for name: String in Landscapes.LOOKS:
+			if m and absf(light.get(name, 0.0) - before.get(name, 0.0)) > 0.02: jumps += 1
+		before = light
+		world.scenery(m)
+		var needs := {} # the grounds in sight
+		for ahead in range(-12, 171, 5): needs[Landscapes.LOOKS[Landscapes.at(m + ahead)].soil] = true
+		if needs.size() > 1 and mat.ground.get_shader_parameter("seen") != 2: grounds += 1
+		if needs.size() == 1:
+			var one: String = needs.keys()[0]
+			var side: String = ["here", "there", ""][mat.ground.get_shader_parameter("seen")]
+			if side and mat.ground.get_shader_parameter(side) != mat.soils[one]: grounds += 1
+	_is("only the two landscapes of the nearest border are ever in sight (%d wrong)" % wrong, wrong == 0)
+	_is("and the light never jumps (%d)" % jumps, jumps == 0)
+	_is("the ground of each one is drawn where it is seen (%d missing)" % grounds, grounds == 0)
 	for name: String in Quality.PRESETS:
 		var last := INF
 		for s: Dictionary in Quality.PRESETS[name]:

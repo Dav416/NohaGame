@@ -11,6 +11,7 @@ Branch `feat/landscapes`. One merge at the end, after the user approves; push is
 - S5. First only the snowy forest, whole, with its way in from the park. The others follow the same recipe after the user approves it. Meanwhile the route is autumn, snow, autumn.
 - S6. docs/PLAN.md and docs/OPTIMIZACION.md tell the agreed route.
 - S7. Autumn: "podemos cambiar el pasto por puras hojas regadas del otoño y que sean de los colores del otoño y los árboles se ven mucho mejor en el mundo de nieve": no grass, the ground covered with leaves in autumn colours, and trees made like those of the snow.
+- S8. After the lake, tested and "que no comprometa el rendimiento": "seguir con los otros paisajes irlos alistando", and "aunque los termines no tienes que conectarlos todos aún". They stay out of the route of the run until the user has seen them.
 
 ## Tasks
 
@@ -20,7 +21,11 @@ Branch `feat/landscapes`. One merge at the end, after the user approves; push is
 - [x] T4 (S2-S4) Checks, pictures for the user, measures. The Redmi was measured by the user. Commits 9f61102, 0273918, 83759c8.
 - [x] T5 (S2, S7) Autumn made again with pictures. Inline.
 - [x] T6 (S7) The user approves the new autumn and measures it on the Redmi. Commits 45c578d, 4a3cf0b, 18b89f8.
-- [ ] T7 (S1, S2) Mountain lake in spring. Not started: the user asked to wait. Steps in docs/OPTIMIZACION.md, "Cómo agregar el próximo paisaje".
+- [ ] T7 (S1-S4) Mountain lake in spring, in the app: pictures, light and change of landscape. Branch `feat/spring-lake`. Inline. In progress. Pictures: prototipo/tools/spring.py and `valley.py -- 3072 64 spring`; look of each landscape: LOOKS in app/src/landscapes.gd.
+- [ ] T8 (S1-S4) The same lake in the prototype, after the user approves its look. Inline.
+- [ ] T9 (S8) Stone village, prepared and not connected. Inline.
+- [ ] T10 (S8) High mountain, prepared and not connected. Inline.
+- [ ] T11 (S8) Park at night, prepared and not connected. Inline.
 
 ## Log
 
@@ -33,3 +38,7 @@ Branch `feat/landscapes`. One merge at the end, after the user approves; push is
 - L7, user, with the Redmi (Medium): park 16.09 ms, snow 11.14, while it changes 18.79; 52-53 fps; nothing prepared: "Quedó espectacular, y teniendo en cuenta ese mapa podemos mejorar el de otoño, podemos cambiar el pasto por puras hojas regadas del otoño y que sean de los colores del otoño y los árboles se ven mucho mejor en el mundo de nieve". The snowy forest is approved.
 - L8, autumn built. Park 231k to 53k triangles; 0.51 to 0.38 ms (GTX 1650), 3.89 to 3.12 (Intel UHD); while it changes 0.48 to 0.37 and 4.14 to 3.07. landscapes.html now keeps the quietest round, since the median moved with the noise of the PC. Contrast in autumn 25-42. The snow looks as approved (mean difference 1.8 of 255). Grass and flowers removed; they are in git before this change if spring needs them.
 - L9, user, with the Redmi (Medium): 59 fps in both changes, 0 late frames of 1147; usual cost: park 10.40 ms, snow 10.02, while it changes 10.86: "Quedó súper bonito también, revisa el informe de rendimiento de la imagen, aún no empieces con el lago en primavera, vamos a integrarlo hasta acá , actualizando la documentación y hagamos un backup de engram". Autumn approved; merged into main.
+- L10 (2026-12-31), user: "seguimos, ahora si con el nuevo mapa". T7 starts. Decision of the agent, to be confirmed by the user: first in the app, which is what the user plays now; the pictures are shared, and the prototype follows once the look is approved. The green pines stand where the autumn trees do: their shade is already baked, and the gaps on the left let the lake be seen.
+- L11 (2026-12-31), user: "listo, entonces sigue con eso revisalo bien, testealo que quede funcionando y que no comprometa el rendimiento, de ser necesario le dedicas el tiempo a revisar eso y luego puedes seguir con los otros paisajes irlos alistando y podemos revisar al final, para que sigas trabajando en eso independiente y luego lo revisamos juntos, aunque los termines no tienes que conectarlos todos aún, es para adelantar trabajo pero tenemos que estar en pro de la funcionalidad y rendimiento"
+- L12 (2026-12-31), lake built in the app. LOOKS in app/src/landscapes.gd describes each landscape; the shaders only know the two of the nearest border, so more landscapes do not cost more per frame. Checks: rules 63061 lines the same; steps.gd, keeps.gd and touch.gd (17 and 14) pass; autumn and snow identical to main, 0.00 % of points differ. Cost (cost.gd, Medium, Iris Xe, new and old in turns): autumn 5.5-6.3 ms, snow 5.7-6.2, lake 6.1, before 4.7-6.3: the same within the noise; nothing new is prepared at the borders; pictures 217 to 244 MB. Not measured on the Redmi. Not reviewed by the user.
+- L13, learned: inside WSL Godot draws with the processor unless GALLIUM_DRIVER=d3d12 is set. The view of an upright phone is 14 degrees to each side, so what is on the left needs the ground to fall (`drop`) and slim trees. Between two landscapes with no snow a short mist (`veil`) hides the city that showed through the water.
