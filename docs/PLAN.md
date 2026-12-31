@@ -2,9 +2,9 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
-**La app nativa:** el juego ya existe también como app de Android hecha en Godot, en `app/`. Partió como réplica del prototipo y ya lo mejora en calidad, carga, corazones y la cara de Noha, aprobada el 30/12/2026. La primera versión funcionó bien en el Redmi; falta probar ahí la 0.2.0: ver [APP.md](APP.md).
+**La app nativa:** el juego ya existe también como app de Android hecha en Godot, en `app/`. Partió como réplica del prototipo y ya lo mejora en calidad, carga, corazones y la cara de Noha, aprobada el 30/12/2026. Su versión actual es la 0.8.0: ver [APP.md](APP.md).
 
-**Ahora:** está en marcha la etapa 4 y ya hay dos paisajes, aprobados y medidos en el Redmi: el **otoño**, rehecho con árboles como imágenes y el suelo cubierto de hojas, y el **bosque de pinos nevado**, que aparece a los 600 m. Media va a 59 fps en el Redmi, sin cuadros tardíos al cambiar de paisaje. **Lo que sigue:** el lago en primavera, a los 1200 m. Las etapas 1, 2 y 5 están terminadas; de la 3 queda lo que está en [Para retomar](#para-retomar).
+**Ahora:** la app tiene seis paisajes, y en competitivo cada uno trae su peligro y su animal. Todo está aprobado en el Redmi, donde Media va a unos 44 cuadros por segundo, sin tirones. Las etapas 1, 2, 5 y 6 están terminadas, y la 7 y la 8, hechas en la app. **Lo que sigue:** la tienda y la colección (etapa 9). De la 3 queda lo que está en [Para retomar](#para-retomar).
 
 ## Etapas
 
@@ -15,16 +15,16 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 | Etapa | Qué trae | Estado |
 |---|---|---|
 | 3. Rendimiento en el celular | Media a 60 fps en el Redmi, y la decisión del motor | En pausa: 59 de 60 fps en Media; falta probarlo 10 minutos seguidos |
-| 4. Calidad: el primer paisaje realista | Un paisaje con la calidad final y el paso desde el parque | En marcha: otoño nuevo, bosque nevado y lago en primavera, aprobados |
+| 4. Calidad: el primer paisaje realista | Un paisaje con la calidad final y el paso desde el parque | En la app, seis paisajes aprobados (0.5.1); la versión web sigue con dos |
 
 ### Lo sencillo: mucho resultado con poco trabajo
 
 | Etapa | Qué trae | Estado |
 |---|---|---|
 | 5. Inmunidad visible, camino parejo e instrucciones | El enano brilla al estar inmune, un camino que no depende de la vida y una ventana que enseña a jugar | Terminada |
-| 6. Peligros nuevos | Lo que cae, resbala o se atraviesa según el paisaje, en competitivo | Aprobados en los seis paisajes (0.7.0); falta oír el farol nuevo (0.7.1) |
+| 6. Peligros nuevos | Lo que cae, resbala o se atraviesa según el paisaje, en competitivo | Terminada: aprobada en el Redmi en los seis paisajes (0.8.0) |
 | 7. Croquetas | Se ganan al terminar cada paseo, según los metros, y se acumulan | Hecha en la app, aprobada por ahora |
-| 8. Medallas, trofeos y salón | Metas por metros y la vista para verlas | Hecha en la app; el salón está aprobado, y las metas, por confirmar |
+| 8. Medallas, trofeos y salón | Metas por metros y la vista para verlas | Hecha en la app; salón aprobado y metas medidas con los peligros |
 
 ### Lo que sigue: se apoya en lo anterior
 
@@ -47,7 +47,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Probar la app 0.6.1 en el Redmi, 10 minutos seguidos.** Instalar `app/build/noha-0.6.1.apk`, jugar en competitivo, mandar una foto del recuadro «PRUEBA» que sale al terminar y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar), sobre todo si se pone lento con los minutos. Los paisajes y sus cambios ya se probaron, sin tirones. El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
+2. **Instalar la app 0.8.0 en el Redmi** y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar). El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
 3. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo, el bosque nevado y el lago en primavera también. El pueblo, la alta montaña y el parque de noche también: los seis paisajes están conectados y aprobados en la 0.5.1, que en el Redmi corre sin tirones. La versión web se queda con dos paisajes: actualizarla quedó para mucho después (decidido el 31/12/2026). Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
 
 Cuando se retome el rendimiento:
@@ -162,8 +162,8 @@ Solo en la app y en competitivo, con la misma dificultad para todos. Lo que cae 
 - [x] Pruebas de reglas, vista, sonido y costo de dibujo: [APP.md](APP.md#peligros-por-paisaje).
 - [x] Dificultad aprobada jugando en el Redmi (0.6.1 y 0.7.0).
 - [x] Pueblo, alta montaña y parque de noche: los barriles y el farol se saltan; las rocas se esquivan.
-- [ ] En el Redmi, con la 0.7.1: sonido nuevo del farol y llegada a la noche sin tirón.
-- [ ] Repetir las mediciones de las metas del competitivo.
+- [x] En el Redmi, con la 0.7.1: sonido nuevo del farol y llegada a la noche sin tirón.
+- [x] Metas del competitivo medidas otra vez con los peligros (etapa 8): no hizo falta cambiarlas.
 
 ### 7. Croquetas
 
@@ -194,11 +194,11 @@ Metas propuestas, según lo que alcanzan los jugadores simulados:
 
 | Jugador simulado | Libre, en la mitad de sus paseos | Competitivo, en la mitad de sus paseos |
 |---|---|---|
-| Principiante | 500 m | 444 m |
-| Normal | 1496 m | 1342 m |
-| Experto | 11 676 m | 10 438 m |
+| Principiante | 500 m | 392 m |
+| Normal | 1496 m | 1140 m |
+| Experto | 11 676 m | 5747 m |
 
-Son mediciones sin los peligros de la etapa 6: hay que repetirlas antes de fijar las metas.
+El competitivo está medido con los peligros de la etapa 6 (`tests/fair.gd`). La primera medalla la alcanza el 91 % de los paseos del principiante; el primer trofeo, el 60 % de los del normal, y el último, el 17 % de los del experto. Por eso las metas se quedaron como estaban.
 
 ### 9. Tienda y colección
 

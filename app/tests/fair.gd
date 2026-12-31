@@ -33,6 +33,7 @@ func _init() -> void:
 			far.sort()
 			var at := func(k: float) -> int: return roundi(far[floori(k * (games - 1))])
 			print("%-8s %-15s metres %d / %d / %d  slips %.1f  hits %s" % [name, "with dangers" if dangers else "without", at.call(0.1), at.call(0.5), at.call(0.9), slips / float(games), by])
+			print("%-8s %-15s goals   %s" % [name, "", "  ".join(Rewards.GOALS.competitive.map(func(goal: Dictionary) -> String: return "%d: %d %%" % [goal.at, roundi(100.0 * far.filter(func(d: float) -> bool: return d >= goal.at).size() / games)]))])
 	quit()
 
 ## by: how many hits each kind of obstacle gives, and how many came just after a slip.

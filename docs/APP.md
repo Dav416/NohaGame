@@ -51,7 +51,7 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 - **La cara de Noha:** se esculpió según fotos suyas de frente y la silueta de la moneda, y está aprobada. Pupila grande con el ámbar como un anillo, cejas en relieve y no pintadas, y orejas totalmente cafés. El prototipo conserva la cara anterior.
 - **Su café, más claro (0.2.1):** el pelaje café es algo más brillante y cálido; los pelos blancos no cambian. El anillo ámbar del ojo también se aclaró (0.2.2), para que se distinga del pelaje. Al final del paseo queda a contraluz, así que al darse vuelta recibe luz desde el lado del jugador (`light_her`, en `materials.gd`).
 - **Pantalla principal (0.2.1):** Noha se ve casi de frente y desde arriba, y mira a quien juega.
-- **Tutorial, croquetas, medallas y trofeos (0.4.0, aprobados; las metas de las medallas y los trofeos, por confirmar):** solo están en la app. El tutorial está en `src/lesson.gd` y lo que dice, en `src/coach.gd`; los premios, en `src/rewards.gd`, y sus dibujos se hacen con `tools/badges.mjs`.
+- **Tutorial, croquetas, medallas y trofeos (0.4.0, aprobados; las metas, medidas con los peligros en la 0.8.0):** solo están en la app. El tutorial está en `src/lesson.gd` y lo que dice, en `src/coach.gd`; los premios, en `src/rewards.gd`, y sus dibujos se hacen con `tools/badges.mjs`.
 - **Tercer paisaje (0.4.0, aprobado):** a los 1200 m aparece el lago de montaña en primavera. Desde la 0.5.0 siguen el pueblo, la alta montaña y el parque de noche, aprobados en la 0.5.1. El prototipo todavía tiene dos paisajes.
 - **Final de la carrera más liviano (0.4.0, aprobado):** cuando Noha frena, la cámara corta directo a ella y se queda quieta. El paisaje se dibuja una sola vez, a resolución completa, y queda como una imagen detrás (`Stage.keep`); solo Noha se sigue moviendo, y su sombra se agrega sobre el camino. El gnomo ya no se ve en ese momento.
 - **Botón de volver:** al terminar un paseo, lleva al inicio.
@@ -116,15 +116,15 @@ godot --headless --path app -s res://setup/build_assets.gd -- dangers
 | `tests/danger_cost.gd` | Cuánto suma cada uno al dibujo |
 | `tests/warm.gd` | Que la carga dibuje una vez cada cambio de paisaje, para que nada se prepare a media carrera |
 
-**En el Redmi (0.7.0, 31/12/2026, Media, escala 60 %):** 43 a 44 cuadros por segundo, parejo por minuto. Las rocas son lo que más pesa: 40 a 41 mientras se ven. Hubo un tirón de 728 ms entre los 2663 y los 3216 m: la carga no preparaba los dos últimos cambios de paisaje. Corregido en la 0.7.1; falta confirmarlo ahí.
+**En el Redmi (0.7.0, 31/12/2026, Media, escala 60 %):** 43 a 44 cuadros por segundo, parejo por minuto. Las rocas son lo que más pesa: 40 a 41 mientras se ven. Hubo un tirón de 728 ms entre los 2663 y los 3216 m: la carga no preparaba los dos últimos cambios de paisaje. Corregido en la 0.7.1 y confirmado ahí en cinco paseos: pasados los 2600 m, el peor cuadro fue de 44 ms.
 
 **En el Redmi (0.6.0, 31/12/2026, unos 17 minutos en Media, escala 60 %):** 43 a 44 cuadros por segundo sin peligros a la vista y 41 a 47 con ellos, sin bajar con los minutos de cada paseo y sin tirones. Se calienta algo después de un buen rato. Media ya está ahí en su último paso.
 
-**Medidor de las versiones de prueba:** con `custom_features="trial"` en `export_presets.cfg`, al pausar o terminar aparece un recuadro con los cuadros por segundo de ese celular, con y sin peligros a la vista, y minuto a minuto (`src/meter.gd`). **Hay que quitar `trial` antes de publicar.** En la computadora se activa con `--meter`.
+**Medidor de las versiones de prueba:** la 0.8.0 no lo lleva. Con `custom_features="trial"` en `export_presets.cfg`, al pausar o terminar aparece un recuadro con los cuadros por segundo de ese celular, con y sin peligros a la vista, y minuto a minuto (`src/meter.gd`). **Hay que quitar `trial` antes de publicar.** En la computadora se activa con `--meter`.
 
 ## Qué falta comprobar
 
-- **La 0.7.1 en el Redmi:** el sonido nuevo del farol, y que al llegar a la noche ya no haya tirón (hay que pasar de los 3000 m). Falta también que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
+- **La 0.8.0 en el Redmi:** que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
 - **Letra:** la app usa la del celular, como el navegador. Se comparó con la de Windows.
 
 Antes de publicar hay que confirmar el nombre del paquete (`com.nohagame.paseo`), que después no se puede cambiar, y firmar con una llave propia.
