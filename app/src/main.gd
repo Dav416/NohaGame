@@ -3,6 +3,8 @@ extends Node3D
 ## For tests, after `--`: --at=seconds [--dist=metres] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--do=guide|settings|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
 
 const LEAD := 2.3 # metres between the walker and the dog
+const GREETING := Vector3(0.62, -0.62, 2.6) # where the camera of the menu looks: almost straight at her face, and down on her
+const LOOKING_BACK := Vector3(1.35, -0.1, 2.6) # and the one of the end
 const BUDGET := 10.0 # ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
 const ENOUGH := 16.7 # medium is worth it even without that margin
 const KINDS := { "free": ["Modo libre", "Sin final y más tranquilo. Se complica poco a poco."], "competitive": ["Modo competitivo", "Sin final. Se acelera el doble de rápido."] }
@@ -587,7 +589,8 @@ func _tick(dt: float, by_itself := false) -> void:
 	_kick = maxf(0, _kick - dt / 1.6)
 	var turned: float = end.get("turned", 0.0)
 	var lead := LEAD + 0.45 * _burst - 0.5 * turned # she stretches the leash when she bolts
-	noha.update(dt, 1.1 if turned > 0.02 and turned < 0.98 else speed, Vector2(_dog_x, -dist - lead), _dog_dx, turned, tired, 0.0 if over else clampf((_squirrel_x - _dog_x) * 0.3, -0.5, 0.5))
+	noha.update(dt, 1.1 if turned > 0.02 and turned < 0.98 else speed, Vector2(_dog_x, -dist - lead), _dog_dx, turned, tired, 0.0 if over else -0.2 if mode == "menu" else clampf((_squirrel_x - _dog_x) * 0.3, -0.5, 0.5)) # in the menu, at whoever is playing
+	mat.light_her(turned)
 	gnome.update(dt, speed, Vector3(game.x, game.y, -dist), dx, game.duck > 0, game.yank.dir if game.yank else 0, _dog_x, over)
 	world.update(dt, dist, game.rows, [Vector3(_dog_x, noha.y, -dist - lead), Vector3(gnome.position.x, game.y, -dist)])
 	_prey(dt, dist, over)
@@ -629,14 +632,14 @@ func _prey(dt: float, dist: float, over: bool) -> void:
 	s.position = Vector3(_squirrel_x, hop, -z)
 	s.rotation = Vector3(cos(_clock * 11) * 0.25, 0, 0)
 
-## On a phone, in the menu and under the panel of the end: all of her head and chest in the room that is left, above the title or, on its side, next to it.
-## x, z: where she stands. way: 1 when she looks ahead, -1 when she looks back.
-func _portrait(x: float, z: float, way: float) -> Array[Vector3]:
-	var aside := Vector3(1.35, -0.1, 2.6).normalized()
+## In the menu and, on a phone, under the panel of the end: all of her head and chest in the room that is left, above the title or, on its side, next to it.
+## x, z: where she stands. way: 1 when she looks ahead, -1 when she looks back. looks: where the camera looks, as if she looked ahead.
+func _portrait(x: float, z: float, way: float, looks: Vector3) -> Array[Vector3]:
+	var aside := looks.normalized()
 	var sideways := aside.cross(Vector3.UP).normalized()
 	var points: Array[Vector3] = []
 	for px: float in [-0.16, 0.16]:
-		for py: float in [0.45, 1.28]:
+		for py: float in [0.45, 1.36 if way > 0 else 1.28]: # from above, the top of her head needs more room
 			for pz: float in [-1.02, 0.2]: points.append(Vector3(px, py, pz))
 	var at := Framing.stand_at(points, sideways, sideways.cross(aside), aside, ui.room(), camera.fov, stage.aspect())
 	var out: Array[Vector3] = []
@@ -650,9 +653,8 @@ func _view(dt: float, dist: float, speed: float, close: bool) -> void:
 	var rush := maxf(_burst, sin(_kick * PI) * 0.8)
 	var phone := tall or ui.size.y <= 480
 	var to: Array[Vector3]
-	if mode == "menu" and phone: to = _portrait(0, -dist - LEAD, 1)
-	elif mode == "end" and phone: to = _portrait(_dog_x, noha.position.z, -1)
-	elif mode == "menu": to = [Vector3(-1.9, 1.15, -dist - LEAD - 2.3), Vector3(-0.05, 1.02, -dist - LEAD + 0.3)]
+	if mode == "menu": to = _portrait(0, -dist - LEAD, 1, GREETING)
+	elif mode == "end" and phone: to = _portrait(_dog_x, noha.position.z, -1, LOOKING_BACK)
 	elif close:
 		var face := noha.bone_at("head").origin
 		to = [face + Vector3(0.32, 0.02, 2.5 if tall else 1.75), face + Vector3(0.05, -0.13, 0)]

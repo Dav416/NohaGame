@@ -70,7 +70,7 @@ open(TO + '/bake.mjs', 'w', encoding='utf-8').write(t)
 
 t = open(FROM + '/noha.py', encoding='utf-8').read()
 cut("            muzzle = smooth(-0.13", "            c = np.where(is_white[:, None], white * 0.8, c)", '''            muzzle = smooth(-0.10, -0.20, qz)
-            red = np.array([0.074, 0.032, 0.022]) * (0.75 + 0.5 * tone)
+            red = np.array([0.100, 0.042, 0.027]) * (0.75 + 0.5 * tone)
             tip = smooth(-0.195, -0.235, qz + 0.10 * np.maximum(0, -qy - 0.045))  # reddish around the nose and on the lips
             c = c * (1 - 0.75 * tip[:, None]) + red * 0.75 * tip[:, None]
             eye = np.linalg.norm(np.stack([np.abs(qx) - 0.0565, qy - 0.020, qz + 0.0725], 1), axis=1)
@@ -84,5 +84,7 @@ cut("            muzzle = smooth(-0.13", "            c = np.where(is_white[:, N
             is_white = rng.random(n) < np.clip(line + grey, 0, 0.9)
 ''')
 swap("c = np.where(is_white[:, None], white * 0.8, c)", "c = np.where(is_white[:, None], white * 0.5, c)")
-swap("c = brown * 0.82", "c = brown * 0.62")
+# Her brown, a little brighter and warmer than in the prototype; the white hairs stay as they were
+swap("np.array([0.030, 0.0125, 0.0080]) * (1 - tone) + np.array([0.074, 0.031, 0.0180]) * tone", "np.array([0.040, 0.0160, 0.0092]) * (1 - tone) + np.array([0.096, 0.0385, 0.0205]) * tone")
+swap("c = brown * 0.82", "c = brown * 0.80")
 open(TO + '/noha.py', 'w', encoding='utf-8').write(t)

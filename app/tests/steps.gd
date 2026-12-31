@@ -34,6 +34,10 @@ func _run() -> void:
 			var pixels: float = s.scale * s.scale * s.sharp * s.sharp
 			_is("%s: every step saves (%.2f)" % [name, pixels], pixels < last * 0.9)
 			last = pixels
+	for much: float in [1.0, 0.0]: # when she turns back and in the next run
+		mat.light_her(much)
+		for m: ShaderMaterial in [mat.liver, mat.matte(mat.liver), mat.light(mat.liver), mat.coat]:
+			_is("her light goes %s" % ("on" if much else "off"), (m.get_shader_parameter("color").x > 1.0) == (much > 0))
 	_is("low can be as sharp as the others", Quality.PRESETS.low[0].scale == 1.0)
 	var q := Quality.new(3, 4) # as a bad measure would leave it
 	for run in 3:

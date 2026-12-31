@@ -12,6 +12,7 @@ Tests: `node app/tools/parity.mjs` plays the same runs with the rules of both ve
 
 - S5. After trying it (changes S2 on purpose): "En calidad baja se difuminan o se ven bastante borrosos los arboles"; "hay efectos que tardan en aparecer por ejemplo hojas en el piso, arboles más pulidos"; "compilando los shaders la primera vez que se inicia el juego"; hearts "que se vean como estos [...] preferible como la imagen 1".
 - S6. Her face (changes S2 on purpose): "mejorar el diseño de la cara de noha, se parece más a la silueta que tiene la moneda", after four photos from the front; "Ella tiene las orejas totalmente cafés , no le pongas blanco"; "la pupila es mucho más grande y el color ambar queda en un anillo alrededor de la pupila"; brows "no que sean de color si no levantar un poco la piel ahí".
+- S7. Her brown and the main screen: "la cara de noha es un café oscuro, quiero que sea un poco más brillante, no mucho, más bien su color café en general"; "lo noté cuando al final del juego voltea la cara"; "al abrir el juego pueda verse noha más de frente y en esa pantalla principal se ve desde abajo es mejor si la vieramos más desde arriba".
 
 ## Tasks
 
@@ -28,6 +29,8 @@ Tests: `node app/tools/parity.mjs` plays the same runs with the rules of both ve
 - [x] T9 (S6) Wide skull, eyes that look ahead, square muzzle, big liver nose, broad brown ears. Inline. Only in the app: app/tools/noha takes the tools of the prototype and changes the head. Checked with pictures from the front, the side and behind, still and running, in the three levels. Approved by the user. Commits 84bf108, 4e688cf.
 
 - [x] T10 (S2, S5) Review commit by commit, and what it found that reaches the player. Inline. app/tests/keeps.gd, and new cases in steps.gd and touch.gd, seen failing first.
+
+- [x] T11 (S7) Brighter brown, light on her at the end, and the menu from the front and above. Inline. Checked with pictures in the three levels, in the snow, upright, lying and wide; new case in steps.gd. The ring of her eyes is lighter too. Approved by the user.
 
 ## Log
 
@@ -50,3 +53,7 @@ Tests: `node app/tools/parity.mjs` plays the same runs with the rules of both ve
 - L14 (2026-12-30), user, on the face: "Asi quedó súper, se parece mucho, vamos a integrar lo que llevamos y con ello actualizamos documentación también y guardamos en engram también". Merged into main on this computer; pushing is still the user's decision. Open: T7 with version 0.2.0. The first commits of the app (70b8e5e to 799118e) had no native review: too big for one go.
 - L15 (2026-12-31), user: "Hagámosla commit por commit, dividamola en secciones para que veamos que todo marcha bien". Every commit of the app approved by the native review, none with a blocker; e0a7221 is only guides and needs none. The sound (999905e) was too big and went in four parts, in a copy.
 - L16, corrected from its notes, after seeing each one fail: the song started over after every pause; records were saved over their only copy; a quality step that failed in a run was tried again; a very slow phone was measured for too long; the back button did nothing at the end of a run; calls stayed on screen for whoever asks for less motion. Left as they are, only in tools: weak errors of the build scripts, temporary Chrome profiles, and random variants in the sound test.
+
+- L17 (2026-12-31), user, after trying the APK: the words of S7. Cause of the dark face: the coat of the head was baked at 62 % of the brown of the body, and at the end she turns with the sun behind her. A brighter coat was not enough there, so her materials are lit as she turns. Version 0.2.1.
+- L18 (2026-12-31), user: "sí está mejor, pero el color del pelaje no deja que el color del anillo del ojo se vea bien ya que quedaron del mismo color, ponle ese anillo del ojo más clarito". The ring is now a honey amber, about twice as bright; brighter than that it turned yellow and she looked scared. Version 0.2.2.
+- L19 (2026-12-31), user, on 0.2.2: "perfecto, asi esta bien, integremos esta parte". Merged into main on this computer; pushing is still of the user.
