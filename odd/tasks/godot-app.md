@@ -25,7 +25,7 @@ Tests: `node app/tools/parity.mjs` plays the same runs with the rules of both ve
 
 - [x] T8 (S5) Distances, sharper low level, quality that climbs again, first launch with its progress, glass hearts. Inline. app/tests/steps.gd seen failing first (20), now passes; touch test 29 of 29.
 
-- [x] T9 (S6) Wide skull, eyes that look ahead, square muzzle, big liver nose, broad brown ears. Inline. Only in the app: app/tools/noha takes the tools of the prototype and changes the head. Checked with pictures from the front, the side and behind, still and running, in the three levels.
+- [x] T9 (S6) Wide skull, eyes that look ahead, square muzzle, big liver nose, broad brown ears. Inline. Only in the app: app/tools/noha takes the tools of the prototype and changes the head. Checked with pictures from the front, the side and behind, still and running, in the three levels. Approved by the user. Commits 84bf108, 4e688cf.
 
 ## Log
 
@@ -45,3 +45,4 @@ Tests: `node app/tools/parity.mjs` plays the same runs with the rules of both ve
 - L11 (2026-12-30), user: "también quiero mejorar el diseño de la cara de noha, se parece más a la silueta que tiene la moneda, te paso imagenes de como se ve realmente de frente", with four photos. They are private and stay out of the repository. Later: "Ella tiene las orejas totalmente cafés , no le pongas blanco". No white was painted there: the gleam of the sun on the hair read as white, so the ears lost it.
 - L12, learned: the prototype's bake.mjs stops at `models` because the budget still names the valley, no longer a model; sculpt.py skips it. An ear wider than the old one must hang whole from its bones, or it breaks along the inner edge when it flies.
 - L13 (2026-12-30), user: "revisando la cara en las fotos si nos enfocamos en los ojos de Noha la pupila es mucho más grande y el color ambar queda en un anillo alrededor de la pupila, eso es lo que le da la mirada dulce, probemos con esos ajustes". Then: "También le hace falta unas cejas , pero en éste caso no que sean de color si no levantar un poco la piel ahí par hacerle la forma". The lids hid the ring above and below, so the eye is rounder too. The forehead filled the place of the brows, so it went back and the brows stand out about 9 to 18 thousandths of her height; the coat of the head shines less, or the sun paints them grey.
+- L14 (2026-12-30), user, on the face: "Asi quedó súper, se parece mucho, vamos a integrar lo que llevamos y con ello actualizamos documentación también y guardamos en engram también". Merged into main on this computer; pushing is still the user's decision. Open: T7 with version 0.2.0. The first commits of the app (70b8e5e to 799118e) had no native review: too big for one go.

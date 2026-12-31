@@ -1,6 +1,6 @@
 # La app nativa (Godot)
 
-La carpeta `app/` es el juego de `prototipo/` hecho en Godot 4, sin webview. Es una réplica: mismo diseño, jugabilidad y sonidos. **Si algo se ve distinto, manda el prototipo.**
+La carpeta `app/` es el juego de `prototipo/` hecho en Godot 4, sin webview. Partió como una réplica: mismo diseño, jugabilidad y sonidos. **Si algo se ve distinto, manda el prototipo**, salvo lo que se cambió a pedido: ver [En qué se aparta del prototipo](#en-qué-se-aparta-del-prototipo).
 
 ## Instalarla en un celular
 
@@ -45,10 +45,10 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 
 - **Nada aparece de golpe:** las hojas crecen y los árboles se completan con la distancia, en todos los niveles. Antes, en los pasos livianos de Media, las hojas aparecían a 8 metros.
 - **Calidad baja más nítida:** empieza a resolución completa y también se enfoca. Solo se reduce si el celular no puede.
-- **La calidad vuelve a subir:** si la medición inicial sale mal, cada partida fluida recupera un paso.
+- **La calidad se corrige sola:** si la medición inicial sale mal, cada partida fluida recupera un paso. Cada cambio se guarda en el momento.
 - **Primera vez:** prepara los shaders y mide el celular con el avance a la vista. Después lo recuerda, hasta que cambie la versión del juego o del controlador gráfico.
 - **Sin tirón al pasar el récord:** las letras de los avisos y de la celebración se preparan durante la carga.
-- **La cara de Noha:** se esculpió según fotos suyas de frente y la silueta de la moneda. El prototipo conserva la anterior.
+- **La cara de Noha:** se esculpió según fotos suyas de frente y la silueta de la moneda, y está aprobada. Pupila grande con el ámbar como un anillo, cejas en relieve y no pintadas, y orejas totalmente cafés. El prototipo conserva la cara anterior.
 - **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
 
 Para rehacer a Noha después de cambiar `app/tools/noha/sculpt.py` o antes de la primera vez que se usen `build_assets.gd` y `build_colors.gd` (necesita Blender 4.5 y tarda unos tres minutos):
@@ -63,7 +63,7 @@ godot --headless --path app -s res://setup/build_colors.gd -- noha_color
 
 ## Qué falta comprobar
 
-- **En el Redmi:** fluidez, sonido real, vibración y bordes de la pantalla. En la computadora no se puede medir.
+- **La 0.2.0 en el Redmi:** fluidez (sobre todo en Media, que ahora dibuja más hojas y árboles), que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
 - **Letra:** la app usa la del celular, como el navegador. Se comparó con la de Windows.
 
 Antes de publicar hay que confirmar el nombre del paquete (`com.nohagame.paseo`), que después no se puede cambiar, y firmar con una llave propia.

@@ -2,7 +2,9 @@
 
 Juego 3D para el navegador. Un duende saca a pasear a Noha, una braco alemán con muchísima fuerza. El paseo empieza tranquilo, hasta que ella ve una ardilla y lo arrastra por todo el parque.
 
-Es un prototipo: hoy tiene un paisaje (un parque en la montaña) y dos modos sin final, **Libre** y **Competitivo**, donde el reto es superar tu propio récord.
+Hoy tiene dos paisajes (un parque en otoño y un bosque nevado) y dos modos sin final, **Libre** y **Competitivo**, donde el reto es superar tu propio récord.
+
+Hay dos versiones: el **prototipo** para el navegador, en `prototipo/`, que es lo que explica esta página, y la **app para Android** hecha en Godot, en `app/`: ver [la app nativa](docs/APP.md).
 
 El estado de cada etapa, lo que viene y cómo retomar el desarrollo están en el [plan por etapas](docs/PLAN.md). La investigación está en dos documentos: [optimización, realismo y paisajes](docs/OPTIMIZACION.md), y [online, pantalla dividida y tiendas](docs/ONLINE.md).
 
