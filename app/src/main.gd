@@ -573,11 +573,13 @@ func _react() -> void:
 				world.burst(game.x, 0.4, z - 0.3)
 				ui.hurt()
 				_vibrate([60])
-			"creak": sound.danger("creak")
+			"creak":
+				var what := _danger("").look
+				sound.danger("creak" if what == "falling" else what)
 			"animal": sound.danger(_danger("cross").look)
 			"thud":
-				var tree := _danger("fall")
-				sound.danger("thud")
+				var tree := _danger("")
+				sound.danger("smash" if tree.type == "drop" else "thud")
 				_shake = maxf(_shake, 0.45)
 				for l: int in tree.lanes:
 					for i in 6: world.puff(Rules.LANES[l] + (randf() - 0.5) * 1.3, 0.08, -tree.z + (randf() - 0.5), 0.5, 1.5)
@@ -655,12 +657,12 @@ func _react() -> void:
 				_end_t = 0
 				_fall = Ending.Slide.new(game.speed, Ending.drag(game.speed, game.dist, game.rows))
 
-## The nearest danger of a type, or the one he has just run into.
+## The nearest danger of a type, or of those that take life when none is given, or the one he has just run into.
 func _danger(type: String, hit := false) -> Rules.Row:
 	var best: Rules.Row = null
 	for r in game.rows:
-		if not (r.hit if hit else r.type == type and r.told): continue
-		if r.type in ["fall", "slip", "cross"] and (not best or absf(r.z - game.dist) < absf(best.z - game.dist)): best = r
+		if not (r.hit if hit else r.told and (r.type == type or type == "" and r.type in ["fall", "roll", "drop"])): continue
+		if r.type in Rules.DANGER_TYPES and (not best or absf(r.z - game.dist) < absf(best.z - game.dist)): best = r
 	return best
 
 static func _nearest(x: float) -> int:

@@ -61,7 +61,7 @@ func _seen(metres: float, type: String, look: String, ahead: float) -> Vector2:
 	var before := await _photo()
 	var row: Rules.Row
 	var z := game.dist + game.speed * ahead
-	if type: row = game.put_danger(z, type, look, [0, 1, 2] if look == "puddle" else [1], 1)
+	if type: row = game.put_danger(z, type, look, [0, 1, 2] if look in ["puddle", "lamppost"] else [1], 1)
 	else:
 		row = Rules.Row.new()
 		row.look = look

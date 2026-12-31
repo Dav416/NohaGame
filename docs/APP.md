@@ -121,7 +121,7 @@ godot --headless --path app -s res://setup/build_assets.gd -- dangers
 
 ## Qué falta comprobar
 
-- **La 0.6.1 en el Redmi:** si la dificultad de los peligros es la justa. Los seis paisajes y sus cambios ya se probaron ahí, sin tirones. Falta también que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
+- **La 0.7.0 en el Redmi:** los peligros del pueblo, la montaña y la noche, y si ahora esos paisajes se sienten tan llenos como los otros tres. Los seis paisajes y sus cambios ya se probaron ahí, sin tirones. Falta también que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
 - **Letra:** la app usa la del celular, como el navegador. Se comparó con la de Windows.
 
 Antes de publicar hay que confirmar el nombre del paquete (`com.nohagame.paseo`), que después no se puede cambiar, y firmar con una llave propia.

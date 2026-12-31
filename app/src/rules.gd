@@ -39,12 +39,16 @@ const BONE_REACH := [0.65, 0.8] # seconds from the obstacle before a piece to th
 const BONE_TRAP := 0.6 # seconds from one of the first pieces to the obstacle that closes its lane
 const YANK_EVERY := [2.0, 1.0] # least groups between pulls, at the start and at the end
 const YANK_CHANCE := [0.55, 0.7]
-## The dangers of each landscape, one of its own and an animal, as [type, look]. "fall": closes lanes and takes life. "slip" and "cross" take his balance; they can be jumped.
+## The dangers of each landscape, one of its own and an animal, as [type, look]. "fall": closes lanes and takes life. "roll", towards him, and "drop", across the path, take life too, but can be jumped. "slip" and "cross" take his balance; they can be jumped.
 const DANGERS := {
 	"autumn": [["fall", "falling"], ["cross", "duck"]],
 	"snow": [["slip", "ice"], ["cross", "fox"]],
 	"spring": [["slip", "puddle"], ["cross", "frog"]],
+	"village": [["roll", "barrel"], ["cross", "hen"]],
+	"mountain": [["fall", "boulder"], ["cross", "goat"]],
+	"night": [["drop", "lamppost"], ["cross", "raccoon"]],
 }
+const DANGER_TYPES := ["fall", "slip", "cross", "roll", "drop"]
 const DANGER_FROM := 150.0 # metres before the first one
 const DANGER_BEFORE := 3 # obstacles that come before it in its chain, at most
 const DANGER_EVERY := [45.0, 40.0] # least metres from one to the next, and how many more there can be
@@ -295,13 +299,15 @@ func _add_danger(z: float, kinds: Array) -> void:
 		if free != 1: dir = signi(free - 1)
 		lanes = [1 + dir] if free != 1 else [1 + dir, 1]
 	elif type == "slip" and (_chance() < 0.5 or kinds[_last_danger][1] == "puddle"): lanes = [0, 1, 2]
+	elif type == "drop": lanes = [0, 1, 2]
+	elif type == "roll": lanes = [1, free] if free != 1 else [1, 1 + dir]
 	put_danger(z, type, kinds[_last_danger][1], lanes, dir)
 	if type == "fall": free = 1 - dir if lanes.size() == 2 else 1
 	_next_danger = z + DANGER_EVERY[0] + DANGER_EVERY[1] * _chance()
 	for i in 1 if _chance() < 0.5 else 2:
 		var next := _pick_move(last)
 		var gap := 0.0
-		if i == 0 and type != "fall":
+		if i == 0 and type in ["slip", "cross"]:
 			gap = STUMBLE + FOOTING
 			if type == "slip": z += _metres(z, SLICK)
 		z += _metres(z, maxf(gap, _link(z, last, next)))
@@ -536,12 +542,12 @@ func _advance(dt: float) -> void:
 		if row.type == "bone" and not row.told and dist > row.from - speed * 1.4:
 			row.told = true
 			events.append("smell")
-		if row.type in ["fall", "slip", "cross"]:
+		if row.type in DANGER_TYPES:
 			if not row.told and dist > row.from:
 				row.told = true
 				if row.type == "cross": row.lanes = [lane]
-				if row.type != "slip": events.append("creak" if row.type == "fall" else "animal")
-			if row.type == "fall" and not row.down and dist > row.set_at:
+				if row.type != "slip": events.append("animal" if row.type == "cross" else "creak")
+			if row.type in ["fall", "drop"] and not row.down and dist > row.set_at:
 				row.down = true
 				events.append("thud")
 		if dist > row.z + row.depth:
@@ -555,7 +561,7 @@ func _advance(dt: float) -> void:
 			continue
 		if row.hit or safe > 0 or dist < row.z - row.depth: continue
 		if not touching: continue
-		if row.type == "low" and y > CLEAR_HEIGHT: continue
+		if row.type in ["low", "roll", "drop"] and y > CLEAR_HEIGHT: continue
 		if row.type == "high" and duck > 0: continue
 		if row.type == "slip" or row.type == "cross":
 			if yank or stumble > 0 or y > (0.0 if row.type == "slip" else CLEAR_HEIGHT): continue

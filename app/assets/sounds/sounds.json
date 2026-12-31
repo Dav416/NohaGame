@@ -131,6 +131,13 @@
   "danger_slide": 0.42,
   "danger_duck": 0.42,
   "danger_fox": 0.36,
-  "danger_frog": 0.42
+  "danger_frog": 0.42,
+  "danger_barrel": 0.62,
+  "danger_boulder": 0.68,
+  "danger_lamppost": 0.42,
+  "danger_smash": 0.62,
+  "danger_hen": 0.42,
+  "danger_goat": 0.42,
+  "danger_raccoon": 0.4
  }
 }

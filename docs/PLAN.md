@@ -22,7 +22,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 | Etapa | Qué trae | Estado |
 |---|---|---|
 | 5. Inmunidad visible, camino parejo e instrucciones | El enano brilla al estar inmune, un camino que no depende de la vida y una ventana que enseña a jugar | Terminada |
-| 6. Peligros nuevos | Lo que cae, resbala o se atraviesa según el paisaje, en competitivo | Otoño, nieve y lago listos para probar (0.6.1); faltan pueblo, montaña y noche |
+| 6. Peligros nuevos | Lo que cae, resbala o se atraviesa según el paisaje, en competitivo | Los seis paisajes listos para probar (0.7.0) |
 | 7. Croquetas | Se ganan al terminar cada paseo, según los metros, y se acumulan | Hecha en la app, aprobada por ahora |
 | 8. Medallas, trofeos y salón | Metas por metros y la vista para verlas | Hecha en la app; el salón está aprobado, y las metas, por confirmar |
 
@@ -151,17 +151,17 @@ Solo en la app y en competitivo, con la misma dificultad para todos. Lo que cae 
 | Otoño | Árbol que cae | Pato | Para probar (0.6.1) |
 | Nieve | Hielo | Zorro | Para probar (0.6.1) |
 | Lago | Charco | Rana | Para probar (0.6.1) |
-| Pueblo | Barril que rueda | Gallina | Pendiente |
-| Alta montaña | Rocas que ruedan | Cabra | Pendiente |
-| Parque de noche | Farol que cae | Mapache | Pendiente |
+| Pueblo | Barriles que ruedan | Gallina | Para probar (0.7.0) |
+| Alta montaña | Rocas que caen por la ladera | Cabra | Para probar (0.7.0) |
+| Parque de noche | Farol que cae | Mapache | Para probar (0.7.0) |
 
 - [x] Ninguno aparece durante un jalón de Noha.
 - [x] Aspecto, sonidos y animaciones, aprobados en el Redmi con la 0.6.0.
 - [x] Van en medio de una cadena: después de resbalar siempre hay algo que esquivar, y se llega a tiempo si se reacciona enseguida.
 - [x] Los animales ocupan un carril, salen de golpe y se cruzan en el carril donde está el jugador.
 - [x] Pruebas de reglas, vista, sonido y costo de dibujo: [APP.md](APP.md#peligros-por-paisaje).
-- [ ] Dificultad aprobada jugando en el Redmi.
-- [ ] Pueblo, alta montaña y parque de noche.
+- [ ] Dificultad aprobada jugando en el Redmi: otoño, nieve y lago ya (0.6.1); faltan los otros tres.
+- [x] Pueblo, alta montaña y parque de noche: los barriles y el farol se saltan; las rocas se esquivan.
 - [ ] Repetir las mediciones de las metas del competitivo.
 
 ### 7. Croquetas

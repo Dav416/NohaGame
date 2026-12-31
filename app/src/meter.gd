@@ -4,7 +4,6 @@ class_name Meter extends Label
 
 const SLOW := 25.0 # ms: a frame that is seen to stick
 const FAR := 45.0 # metres at which a danger is already drawn
-const TYPES := ["fall", "slip", "cross"]
 
 var _all := {} # "plain" or the danger: [frames, ms, slow ones, the worst]
 var _minutes: Array = [] # [frames, ms] of each minute: it tells whether the phone gets slower as it warms up
@@ -27,7 +26,7 @@ func clear() -> void:
 func frame(ms: float, game: Rules, seconds: float) -> void:
 	var seen := "plain"
 	for r in game.rows:
-		if r.type in TYPES and r.z - game.dist < FAR and r.z > game.dist - 4:
+		if r.type in Rules.DANGER_TYPES and r.z - game.dist < FAR and r.z > game.dist - 4:
 			seen = r.look
 			break
 	var a: Array = _all.get_or_add(seen, [0, 0.0, 0, 0.0])

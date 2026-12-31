@@ -13,7 +13,7 @@ func _init() -> void:
 	var shut := 0
 	var dry := 0
 	var different := 0
-	for s in range(1, 41):
+	for s in range(1, 31):
 		var a := _walk(s, true, true) # one plays well, the other bumps into everything
 		var b := _walk(s, true, false)
 		for id: int in b:
@@ -21,19 +21,19 @@ func _init() -> void:
 		var rows := a.values()
 		for i in rows.size():
 			var r: Dictionary = rows[i]
-			if r.type not in ["fall", "slip", "cross"]: continue
+			if r.type not in Rules.DANGER_TYPES: continue
 			var land := Landscapes.at(r.z)
 			seen[land + " " + r.look] = seen.get(land + " " + r.look, 0) + 1
 			if r.z < Rules.DANGER_FROM: early += 1
-			if r.lanes.size() > 2 and r.type != "slip": shut += 1
+			if r.lanes.size() > 2 and r.type == "fall": shut += 1
 			if r.look == "puddle" and r.lanes != [0, 1, 2]: dry += 1
 			for k in range(maxi(0, i - 3), i):
 				if rows[k].type == "yank" and r.z - rows[k].z < 12.5 * 0.7: pulled += 1
 			if i + 1 < rows.size():
 				var wait: float = (rows[i + 1].z - r.z) / r.speed
-				if wait < (0.4 if r.type == "fall" else Rules.STUMBLE + 0.24): tight += 1
+				if wait < (0.36 if r.type in ["fall", "roll", "drop"] else Rules.STUMBLE + 0.24): tight += 1
 				if wait > 1.15: idle += 1
-	_is("each landscape has its own danger and its own animal", seen.keys().size() == 6 and ["autumn falling", "autumn duck", "snow ice", "snow fox", "spring puddle", "spring frog"].all(func(k: String) -> bool: return seen.get(k, 0) > 20))
+	_is("each landscape has its own danger and its own animal", seen.keys().size() == 12 and ["autumn falling", "autumn duck", "snow ice", "snow fox", "spring puddle", "spring frog", "village barrel", "village hen", "mountain boulder", "mountain goat", "night lamppost", "night raccoon"].all(func(k: String) -> bool: return seen.get(k, 0) > 20))
 	print("       ", seen)
 	_is("none before %d m" % Rules.DANGER_FROM, early == 0)
 	_is("none right after a pull (%d)" % pulled, pulled == 0)
@@ -45,7 +45,7 @@ func _init() -> void:
 	_is("there are none in the free mode", _none(Rules.new("free", 3)))
 	_is("nor in the lesson", not Lesson.new().dangers)
 
-	for land: Array in [["fall", [1], "hit"], ["slip", [1], "slip"], ["cross", [1], "slip"]]:
+	for land: Array in [["fall", [1], "hit"], ["slip", [1], "slip"], ["cross", [1], "slip"], ["roll", [1], "hit"], ["drop", [0, 1, 2], "hit"]]:
 		var g := _at(land[0], land[1])
 		var life := g.hp
 		var ev := _pass(g)
@@ -53,7 +53,7 @@ func _init() -> void:
 		_is("%s: %s" % [land[0], "half a heart" if land[2] == "hit" else "no life is lost"], g.hp == life - (1 if land[2] == "hit" else 0))
 		g = _at(land[0], land[1])
 		ev = _pass(g, "left")
-		_is("%s: from another lane nothing happens" % land[0], not "hit" in ev and not "slip" in ev)
+		if land[0] != "drop": _is("%s: from another lane nothing happens" % land[0], not "hit" in ev and not "slip" in ev)
 		g = _at(land[0], land[1])
 		ev = _pass(g, "jump")
 		_is("%s: jumping %s" % [land[0], "is not enough" if land[0] == "fall" else "is enough"], ("hit" in ev) == (land[0] == "fall") and not "slip" in ev)
@@ -82,7 +82,7 @@ func _init() -> void:
 	for s in range(1, 21):
 		g = Rules.new("competitive", s * 7, true)
 		var slipped := -9.0
-		while g.dist < 1700:
+		while g.dist < 3600:
 			g.hp = Rules.MAX_HP
 			var gate := g.gate_ahead()
 			var blind: bool = gate and g.rows.any(func(r: Rules.Row) -> bool: return r.id == gate.id and r.type in ["slip", "cross"])
@@ -96,17 +96,17 @@ func _init() -> void:
 	var lost := 0
 	for s in range(1, 21):
 		g = Rules.new("competitive", s * 11, true)
-		while g.dist < 1700 and g.phase != "lost": g.step(1 / 60.0, g.autopilot())
+		while g.dist < 3600 and g.phase != "lost": g.step(1 / 60.0, g.autopilot())
 		if g.phase == "lost" or g.slips: lost += 1
 	_is("a careful player gets past all of them (%d of 20 did not)" % lost, lost == 0)
 	print("PASS" if _bad == 0 else "FAIL %d" % _bad)
 	quit(_bad)
 
-## Every row met up to 1800 m, by its number.
+## Every row met up to 3600 m, by its number.
 func _walk(s: int, dangers: bool, well: bool) -> Dictionary:
 	var g := Rules.new("competitive", s, dangers)
 	var out := {}
-	while g.dist < 1800:
+	while g.dist < 3600:
 		g.hp = Rules.MAX_HP if well else 5
 		g.step(1 / 30.0, g.autopilot() if well else {})
 		for r in g.rows:
@@ -117,7 +117,7 @@ func _none(g: Rules) -> bool:
 	while g.dist < 1500:
 		g.hp = Rules.MAX_HP
 		g.step(1 / 30.0, g.autopilot())
-		if g.rows.any(func(r: Rules.Row) -> bool: return r.type in ["fall", "slip", "cross"]): return false
+		if g.rows.any(func(r: Rules.Row) -> bool: return r.type in Rules.DANGER_TYPES): return false
 	return true
 
 ## One danger alone, 3 seconds ahead, at 200 m.

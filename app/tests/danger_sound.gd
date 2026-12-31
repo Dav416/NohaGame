@@ -36,7 +36,7 @@ func _run() -> void:
 	s.crash()
 	var crash: float = _pieces(await _hear(1.5)).max()
 	print("SOUND the run %.3f, a crash %.3f" % [usual, crash])
-	for what: String in ["creak", "thud", "slide", "splash"] + Creature.KINDS.keys():
+	for what: String in ["creak", "thud", "slide", "splash", "barrel", "boulder", "lamppost", "smash"] + Creature.KINDS.keys():
 		s.danger(what)
 		var p := _pieces(await _hear(1.4))
 		var most: float = p.max()
@@ -84,9 +84,9 @@ func _when() -> void:
 			game.safe = 0
 			game.hp = Rules.MAX_HP
 			game.yank = null
-			game.put_danger(game.dist + game.speed * 2.4, one[0], one[1], [1], 1)
+			game.put_danger(game.dist + game.speed * 2.4, one[0], one[1], [0, 1, 2] if one[0] == "drop" else [1], 1)
 			for k in 200: main._tick(1 / 60.0, true)
-			var want: Array = { "fall": ["creak", "thud"], "slip": ["slide" if one[1] == "ice" else "splash"], "cross": [one[1]] }[one[0]]
+			var want: Array = { "roll": ["barrel"], "drop": ["lamppost", "smash"], "fall": ["creak" if one[1] == "falling" else one[1], "thud"], "slip": ["slide" if one[1] == "ice" else "splash"], "cross": [one[1]] }[one[0]]
 			_is("%s asks for %s: %s" % [one[1], want, spy.heard], want.all(func(w: String) -> bool: return w in spy.heard) and spy.heard.all(func(w: String) -> bool: return w in want))
 	main.free()
 

@@ -45,7 +45,7 @@ func _put(metres: float, type: String, look: String) -> Node3D:
 	if not look: return null
 	var row: Rules.Row
 	var z := game.dist + game.speed * 0.5 # near, where it covers the most
-	if type: row = game.put_danger(z, type, look, [0, 1, 2] if type == "slip" else [1], 1)
+	if type: row = game.put_danger(z, type, look, [0, 1, 2] if type in ["slip", "drop"] else [1], 1)
 	else:
 		row = Rules.Row.new()
 		row.look = look

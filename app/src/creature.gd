@@ -6,6 +6,9 @@ const KINDS := {
 	"fox": { "size": 1.12, "limbs": [["foxFore", Vector3(0.068, 0.42, -0.205), 0.75, 0.0], ["foxHind", Vector3(0.066, 0.435, 0.235), 0.75, 0.5]], "tail": ["foxTail", Vector3(0, 0.49, 0.345)], "pace": 0.95, "hops": 0.05 },
 	"duck": { "size": 1.75, "limbs": [["duckFoot", Vector3(0.052, 0.143, 0.03), 0.8, 0.0]], "wing": ["duckWing", Vector3(0.112, 0.285, -0.06)], "pace": 2.2, "hops": 0.0 },
 	"frog": { "size": 1.95, "limbs": [["frogHind", Vector3(0.105, 0.115, 0.145), 0.0, 0.0], ["frogFore", Vector3(0.100, 0.135, -0.125), 0.0, 0.0]], "pace": 0.62, "hops": 0.42 },
+	"hen": { "size": 1.6, "limbs": [["henFoot", Vector3(0.050, 0.143, 0.02), 0.85, 0.0]], "wing": ["henWing", Vector3(0.108, 0.295, -0.06)], "pace": 2.2, "hops": 0.03 },
+	"goat": { "size": 1.05, "limbs": [["goatFore", Vector3(0.082, 0.545, -0.225), 0.7, 0.0], ["goatHind", Vector3(0.080, 0.545, 0.250), 0.7, 0.5]], "pace": 0.8, "hops": 0.10 },
+	"raccoon": { "size": 1.4, "limbs": [["raccoonFore", Vector3(0.072, 0.210, -0.165), 0.8, 0.0], ["raccoonHind", Vector3(0.080, 0.210, 0.165), 0.8, 0.5]], "tail": ["raccoonTail", Vector3(0, 0.300, 0.265)], "pace": 1.3, "hops": 0.05 },
 }
 
 var kind: String
@@ -63,9 +66,9 @@ func update(dt: float, t: float, from: int, x: float, come: float, hit: bool) ->
 		o.rotation.x = sin(f + TAU * l[2][3] + (PI if l[1] > 0 else 0.0)) * l[2][2] * _going
 	var body := sin(f) * _going
 	match kind:
-		"duck":
+		"duck", "hen":
 			rotation.z = 0.14 * body # it waddles
 			var flap := 0.25 * _going * absf(body) + (0.9 + 0.7 * sin(t * 45) if hit else 0.0)
 			for w: Array in _wings: w[0].rotation.z = w[1] * flap
-		"fox": _tail.rotation = Vector3(-0.25 * _going + 0.12 * alert, 0.22 * sin(t * 3.1) + 0.18 * body, 0)
+		"fox", "raccoon": _tail.rotation = Vector3(-0.25 * _going + 0.12 * alert, 0.22 * sin(t * 3.1) + 0.18 * body, 0)
 		"frog": rotation.x = 0.35 * cos(f / 2) * signf(sin(f / 2)) * _going
