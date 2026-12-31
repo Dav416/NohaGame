@@ -223,14 +223,29 @@ const noise = () => rnd() * 2 - 1, fall = (t, from, slow) => (t < from ? 0 : Mat
   const c = low(), a = ring(), b = ring(); let next = 0.02, push = 0, note = 200;
   record('danger_boulder', 1.25, 0.68, (t) => { if (t >= next) { next = t + mix(0.19, 0.07, t) * (0.6 + 0.8 * rnd()); push = 0.6 + rnd(); note = 150 + 170 * rnd(); } const x = push * noise(); push *= 0.9965; return 0.9 * a(x, note, 3) + 0.45 * b(x, note * 3.1, 4) + 1.5 * c(noise(), 95) * ss(0, 0.15, t) * (1 - ss(0.9, 1.25, t)); });
 }
-{ // iron that bends
-  const a = ring(), b = ring(), c = ring(); let turn = 0;
-  record('danger_lamppost', 1.15, 0.42, (t) => { turn += (mix(118, 74, t) * (1 + 0.05 * Math.sin(2 * Math.PI * 7 * t)) + 10 * noise()) / RATE; const x = ((turn % 1) * 2 - 1) * ss(0, 0.06, t) * (1 - ss(0.85, 1.15, t)) * (0.55 + 0.45 * vn(t * 16, 2, 2)); return a(x, 540 - 120 * t, 14) + 0.7 * b(x, 1270 - 260 * t, 18) + 0.35 * c(x, 2480, 16); });
+/** Adds to b a tap from second `at` on: tones that die away, as [hz, how loud, seconds that it lasts]. */
+function tap(b, at, loud, tones) {
+  for (const [hz, much, slow] of tones) { const start = Math.round(at * RATE), long = Math.min(b.length - start, Math.round(slow * 7 * RATE)), turn = rnd() * 6.28; for (let i = 0; i < long; i++) b[start + i] += loud * much * Math.sin(turn + (2 * Math.PI * hz * i) / RATE) * Math.exp(-i / RATE / slow) * Math.min(1, i / 12); }
 }
-{ // the iron against the stone, and the glass that breaks
-  const a = low(), b = low(), bells = [417, 978, 1630, 2790].map((hz) => [hz, 0.16 - hz / 26000]), chips = [...Array(16).keys()].map(() => [0.02 + 0.5 * rnd() * rnd(), 2600 + 4200 * rnd(), rnd()]);
-  record('danger_smash', 0.9, 0.62, (t) => 1.2 * a(noise(), 380) * fall(t, 0, 0.06) + Math.sin(2 * Math.PI * 62 * t) * fall(t, 0, 0.10) + 0.22 * bells.reduce((n, [hz, slow]) => n + Math.sin(2 * Math.PI * hz * t) * fall(t, 0, slow), 0) + 0.30 * chips.reduce((n, [at, hz, k]) => n + (t > at ? k * Math.sin(2 * Math.PI * hz * (t - at)) * fall(t, at, 0.035) : 0), 0) + 0.45 * (noise() - b(noise(), 3000)) * fall(t, 0.005, 0.05));
+{ // iron that gives way: it sticks and slips, each time sooner, and the hollow post answers
+  const a = ring(), b = ring(), c = ring(), d = low(); let next = 0.01, push = 0, slip = 0;
+  record('danger_lamppost', 1.15, 0.42, (t) => {
+    if (t >= next) { next = t + mix(0.030, 0.0085, ss(0, 1, t)) * (0.55 + 0.9 * rnd()); push = (0.4 + 0.9 * rnd()) * (rnd() < 0.12 ? 0.1 : 1); slip = 1; }
+    const x = push * (0.35 + 0.65 * noise()) * slip; slip *= 0.985; const on = (0.75 + 0.25 * ss(0, 0.8, t)) * (1 - ss(0.98, 1.15, t));
+    return on * (a(x, 233 + 25 * t, 7) + 1.3 * b(x, 641 + 70 * t, 14) + 1.5 * c(x, 1490 + 120 * t, 18) + 0.5 * d(x, 160));
+  });
 }
+{ // the hollow post hits the stone and bounces, and the glass of its lamp bursts: a crack, and then dozens of pieces that fall and hop
+  const b = new Float32Array(Math.round(1.35 * RATE)), dull = low(), high = low(), higher = low();
+  for (const [at, loud] of [[0, 1], [0.175, 0.32], [0.275, 0.13]]) tap(b, at, loud, [[58, 1.3, 0.060], [97, 0.8, 0.045], [186, 0.42, 0.070], [513, 0.20, 0.050], [1004, 0.10, 0.032], [1661, 0.05, 0.020]]);
+  for (let i = 0; i < b.length; i++) { const t = i / RATE, n = noise(); b[i] += 1.5 * dull(n, 420) * fall(t, 0, 0.022) + 1.05 * (n - high(n, 2400)) * fall(t, 0.012, 0.020) * ss(0.010, 0.013, t) + 0.34 * (n - higher(n, 3600)) * fall(t, 0.02, 0.085) * ss(0.015, 0.03, t) * (rnd() < 0.35 ? 2 : 0.3); }
+  for (let n = 0; n < 85; n++) {
+    let at = 0.014 - 0.19 * Math.log(1 - 0.985 * rnd()); const hz = 2300 * Math.pow(3.1, rnd()), size = Math.pow(rnd(), 1.6), slow = 0.006 + 0.026 * size; let loud = (0.07 + 0.20 * size) * Math.exp(-at / 0.42), hop = 0.05 + 0.07 * rnd();
+    for (let k = 0; k < 3 && at < 1.2; k++) { tap(b, at, loud, [[hz, 1, slow], [hz * 1.73, 0.6, slow * 0.6], [hz * 2.61, 0.35, slow * 0.4]]); at += hop; hop *= 0.55; loud *= 0.45; }
+  }
+  record('danger_smash', 1.35, 0.39, (t) => Math.tanh(1.1 * (b[Math.round(t * RATE)] ?? 0)) * (1 - ss(1.1, 1.35, t)));
+}
+seed = 566240991; // from here on they stay as they were approved, whatever changes above
 { // clucks, the last one longer and higher
   const a = ring(), b = ring(), at = [[0, 0.07, 430], [0.13, 0.07, 450], [0.27, 0.27, 640]]; let turn = 0;
   record('danger_hen', 0.6, 0.42, (t) => { const one = at.find(([from, long]) => t >= from && t <= from + long), u = one ? (t - one[0]) / one[1] : 0, on = one ? Math.pow(Math.sin(Math.PI * Math.pow(u, 0.55)), 1.2) : 0; turn += ((one ? one[2] : 400) * (1 + 0.22 * Math.sin(Math.PI * u)) * (1 + 0.02 * noise())) / RATE; const x = (((turn % 1) * 2 - 1) + 0.25 * noise()) * on; return 0.25 * x + a(x, 1350, 4) + 0.6 * b(x, 2700, 5); });

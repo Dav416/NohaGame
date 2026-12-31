@@ -359,7 +359,7 @@ func _warm_up(first: bool) -> void:
 		back.call(rich)
 		for i in Character.VERSIONS.size():
 			var v: String = Character.VERSIONS[i]
-			world.scenery((i % Landscapes.ROUTE.size() + 1) * Landscapes.EVERY) # in the middle of each change, with the pictures of both landscapes
+			world.scenery(((done - World.THINGS) % Landscapes.ROUTE.size() + 1) * Landscapes.EVERY) # in the middle of each change, with the pictures of both landscapes: every one of them, see tests/warm.gd
 			noha.wear(v)
 			gnome.wear(v)
 			ui.loading(0.2 + 0.75 * done / all, first)

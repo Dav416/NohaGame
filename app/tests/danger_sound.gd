@@ -33,8 +33,10 @@ func _run() -> void:
 	s.sing(false)
 	s.wind(0)
 	await _hear(1.6)
-	s.crash()
-	var crash: float = _pieces(await _hear(1.5)).max()
+	var crash := 0.0 # the loudest of the four, not one of them by chance
+	for i in 4:
+		s._play("crashes", "crash_%d" % i)
+		crash = maxf(crash, _pieces(await _hear(1.5)).max())
 	print("SOUND the run %.3f, a crash %.3f" % [usual, crash])
 	for what: String in ["creak", "thud", "slide", "splash", "barrel", "boulder", "lamppost", "smash"] + Creature.KINDS.keys():
 		s.danger(what)

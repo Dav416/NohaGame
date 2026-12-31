@@ -114,6 +114,9 @@ godot --headless --path app -s res://setup/build_assets.gd -- dangers
 | `tests/danger_sight.gd` | Que se distingan a tiempo, comparados con los obstáculos ya aprobados |
 | `tests/danger_sound.gd` | Que cada uno suene cuando le toca, por encima del viento y la música, y sin saturar |
 | `tests/danger_cost.gd` | Cuánto suma cada uno al dibujo |
+| `tests/warm.gd` | Que la carga dibuje una vez cada cambio de paisaje, para que nada se prepare a media carrera |
+
+**En el Redmi (0.7.0, 31/12/2026, Media, escala 60 %):** 43 a 44 cuadros por segundo, parejo por minuto. Las rocas son lo que más pesa: 40 a 41 mientras se ven. Hubo un tirón de 728 ms entre los 2663 y los 3216 m: la carga no preparaba los dos últimos cambios de paisaje. Corregido en la 0.7.1; falta confirmarlo ahí.
 
 **En el Redmi (0.6.0, 31/12/2026, unos 17 minutos en Media, escala 60 %):** 43 a 44 cuadros por segundo sin peligros a la vista y 41 a 47 con ellos, sin bajar con los minutos de cada paseo y sin tirones. Se calienta algo después de un buen rato. Media ya está ahí en su último paso.
 
@@ -121,7 +124,7 @@ godot --headless --path app -s res://setup/build_assets.gd -- dangers
 
 ## Qué falta comprobar
 
-- **La 0.7.0 en el Redmi:** los peligros del pueblo, la montaña y la noche, y si ahora esos paisajes se sienten tan llenos como los otros tres. Los seis paisajes y sus cambios ya se probaron ahí, sin tirones. Falta también que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
+- **La 0.7.1 en el Redmi:** el sonido nuevo del farol, y que al llegar a la noche ya no haya tirón (hay que pasar de los 3000 m). Falta también que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
 - **Letra:** la app usa la del celular, como el navegador. Se comparó con la de Windows.
 
 Antes de publicar hay que confirmar el nombre del paquete (`com.nohagame.paseo`), que después no se puede cambiar, y firmar con una llave propia.

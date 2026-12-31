@@ -492,7 +492,7 @@ func _make_danger(g: Node3D, row: Rules.Row) -> void:
 	elif row.type == "drop":
 		var post := Node3D.new()
 		post.position = Vector3(row.dir * 3.05, 0.1, 0)
-		post.scale = Vector3(1.7, 1.32, 1.7)
+		post.scale = Vector3(1.7, 1.62, 1.7) # lying there it goes from kerb to kerb
 		_solid(post, "post", mat.lamp)
 		_add(post, Shapes.get_mesh("globe"), mat.glow, Stage.ACTORS)
 		g.add_child(post)
@@ -537,7 +537,9 @@ func _move_danger(g: Node3D, row: Rules.Row, dist: float, dt: float) -> void:
 			under.position = Vector3(o.position.x, 0.03, 0)
 			under.visible = k > 0
 		return
-	if row.type == "drop": g.get_child(0).get_child(1).visible = k < 1 # it breaks, and goes out once
+	if row.type == "drop":
+		g.get_child(0).position.x = row.dir * lerpf(3.05, 2.62, smoothstep(0.35, 1, k)) # its foot gives way too
+		for o: Node3D in g.get_child(0).find_children("", "MeshInstance3D", false, false).slice(1): o.visible = k < 1 # the glass breaks, and goes out once
 	# It creaks and leans a little, and then goes faster and faster. The dark grows on the lanes it is going to close
 	var fall := maxf(0, (k - 0.35) / 0.65)
 	var after := (dist - row.set_at) * 0.35
