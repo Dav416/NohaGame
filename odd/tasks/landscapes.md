@@ -26,7 +26,7 @@ Branch `feat/landscapes`. One merge at the end, after the user approves; push is
 - [x] T9 (S8) Stone village, prepared and not connected. Inline. See L17.
 - [x] T10 (S8) High mountain, prepared and not connected. Inline. See L17.
 - [x] T11 (S8) Park at night, prepared and not connected. Inline. See L17.
-- [ ] T12 (S1-S4) High mountain made again, after L22. Built, waits for the approval of the user. Inline. Branch feat/mountain.
+- [x] T12 (S1-S4) High mountain made again, after L22. Approved, see L24. Commit fcf367d. Inline. Branch feat/mountain.
 - [ ] T13 (S1, S3) The six landscapes in the route of a trial APK. Built (0.5.0), waits for the measure on the Redmi. Inline.
 
 ## Log
@@ -54,3 +54,4 @@ Branch `feat/landscapes`. One merge at the end, after the user approves; push is
 - L21 (2026-12-31), the user, after playing 0.3.0 on the Redmi (Medium): "el mundo nuevo del lago está chévere, no se sintieron jalones". The whole message is in L8 of rewards-and-tutorial.md. The three prepared landscapes are still to be seen.
 - L22 (2026-12-31), the user, after seeing pictures of the three prepared landscapes: "Los paisajes están muy bonitos, cumplen menos el de la montaña se ve muy feito, ese hay que mejorarlo." Village and night are approved by their pictures; the mountain is made again.
 - L23 (2026-12-31), the mountain made again: an outcrop of slabs, two pines bent by the wind, golden grass with alpine flowers, a meadow with stones, and the backdrop lit from the side with its highest peak almost ahead. ROUTE has the six landscapes, version 0.5.0 (code 10), as a trial. Checks: steps.gd 47 (its list of the route was that of three landscapes and was changed), keeps.gd, rewards.gd and lesson.gd pass, touch.gd menu 21, run 26, lesson 9, npm test 116/116. sight.gd: lowest of the mountain 25.1, before 23.2. Drawn by the processor, Medium: from 39.4 (mountain) to 42.3 ms (snow), all the same within the noise; pictures 299 MB. The card was not measured: WSL hung twice. Not measured on the Redmi: memory and stalls at the borders. Next: the user approves the mountain and measures.
+- L24 (2026-12-31), the user, on the pictures of the new mountain: "Me gusta el diseño, voy a probar el juego." The look is approved; T13 waits for what they find on the Redmi with 0.5.0.
