@@ -13,6 +13,10 @@ func _init() -> void:
 	var rigs := {}
 	var only := "noha" in OS.get_cmdline_user_args()
 	if only: rigs = JSON.parse_string(FileAccess.get_file_as_string("res://assets/rigs.json"))
+	if not FileAccess.file_exists(here + "build/noha/noha.json"):
+		push_error("Noha is missing: run app/tools/noha/noha.sh first")
+		quit(1)
+		return
 	for pack: String in ["noha"] if only else ["park", "props", "noha", "gnome"]:
 		var from := here + "build/noha/" if pack == "noha" else models
 		var about: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(from + pack + ".json"))

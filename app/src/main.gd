@@ -326,7 +326,9 @@ func _warm_up(first: bool) -> void:
 func _tune(ms: float) -> void:
 	if quality == null or mode != "play" or _hidden: return
 	var before := quality.seconds
-	if quality.frame(ms) and not fixed: _apply(Quality.PRESETS[preset][quality.step])
+	if quality.frame(ms) and not fixed:
+		_apply(Quality.PRESETS[preset][quality.step])
+		_note() # now, for the player may close the game before another run
 	if quality.seconds == before or not args.has("log"): return
 	print("FPS %d scenery %d%% %s %d" % [roundi(1000 / quality.average), roundi(stage.scale * 100), preset, floori(game.dist)])
 

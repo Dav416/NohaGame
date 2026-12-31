@@ -10,6 +10,10 @@ func _init() -> void:
 	var names := OS.get_cmdline_user_args() if OS.get_cmdline_user_args() else PackedStringArray(NAMES)
 	var jobs: Array[Thread] = []
 	for name in names:
+		if name == "noha_color" and not FileAccess.file_exists("res://build/noha/noha_color.webp"):
+			push_error("Noha is missing: run app/tools/noha/noha.sh first")
+			quit(1)
+			return
 		var t := Thread.new()
 		t.start(_smaller.bind(Image.load_from_file((ProjectSettings.globalize_path("res://build/noha/") if name == "noha_color" else from) + name + ".webp")))
 		jobs.append(t)

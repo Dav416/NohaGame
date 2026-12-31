@@ -4,7 +4,7 @@
 #   godot --headless --path app -s res://setup/build_assets.gd -- noha && godot --headless --path app -s res://setup/build_colors.gd -- noha_color
 # WORK_FOLDER is better inside Linux: the result is left in app/build/noha.
 # The prototype is only read. BLENDER says where the program is.
-set -e
+set -eo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mkdir -p "$1" && cd "$1" && pwd)
 PROTOTYPE=${PROTOTYPE:-$HERE/../../../prototipo}

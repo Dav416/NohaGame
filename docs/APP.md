@@ -51,7 +51,7 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 - **La cara de Noha:** se esculpió según fotos suyas de frente y la silueta de la moneda. El prototipo conserva la anterior.
 - **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
 
-Para rehacer a Noha después de cambiar `app/tools/noha/sculpt.py` (necesita Blender 4.5 y tarda unos tres minutos):
+Para rehacer a Noha después de cambiar `app/tools/noha/sculpt.py` o antes de la primera vez que se usen `build_assets.gd` y `build_colors.gd` (necesita Blender 4.5 y tarda unos tres minutos):
 
 ```bash
 bash app/tools/noha/noha.sh ~/noha-face
