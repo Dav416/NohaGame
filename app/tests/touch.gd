@@ -1,6 +1,6 @@
 extends SceneTree
-## Plays with a finger, from the menu to the end of a run: every button, the settings, what is remembered and the back button. In two halves, to make each one short. It needs a window: without one nothing is drawn, and the load waits for that.
-##   godot --path app --resolution 393x800 -s res://tests/touch.gd -- --seed=7 --fixed --quality=low --dpr=1 --part=menu     (or --part=run)
+## Plays with a finger, from the menu to the end of a run: every button, the settings, what is remembered and the back button. In three parts, to make each one short. It needs a window: without one nothing is drawn, and the load waits for that.
+##   godot --path app --resolution 393x800 -s res://tests/touch.gd -- --seed=7 --fixed --quality=low --dpr=1 --part=menu     (or --part=run, or --part=lesson)
 ## The memory of this computer's game is put back at the end.
 
 var _main: Node3D
@@ -16,7 +16,9 @@ func _run() -> void:
 	if FileAccess.file_exists(Store.FILE) and not FileAccess.file_exists(KEPT): DirAccess.rename_absolute(Store.FILE, KEPT)
 	DirAccess.remove_absolute(Store.FILE)
 	var run := "--part=run" in OS.get_cmdline_user_args()
-	if not run: Store.new().write("noha-muted", "1")
+	var lesson := "--part=lesson" in OS.get_cmdline_user_args()
+	if run: Store.new().write("noha-guide", "1")
+	elif not lesson: Store.new().write("noha-muted", "1")
 	root.size = Vector2i(393, 800)
 	_main = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(_main)
@@ -28,6 +30,7 @@ func _run() -> void:
 	await _wait(0.2)
 	if not _ui._ready_now: _is("the game loads", false)
 	elif run: await _play()
+	elif lesson: await _learn()
 	else: await _menu()
 	_main.queue_free()
 	DirAccess.remove_absolute(Store.FILE)
@@ -48,9 +51,10 @@ func _menu() -> void:
 	_is("the other mode is chosen and remembered", _main.kind == "competitive" and _main.store.read("noha-mode") == "competitive")
 	_is("the panel tells about it", _ui._text.text.contains("Se acelera"))
 	await _tap(_ui._more[0])
-	_is("how to play opens", _ui.guide_open())
-	await _tap(_ui._guide.foot.get_child(0))
-	_is("and closes, and is remembered", not _ui.guide_open() and _main.store.read("noha-guide") == "1")
+	_is("how to play is a walk that teaches", _main.mode == "play" and _main.game is Lesson and _ui.coach.visible)
+	_back()
+	await _tap(_ui._more[2])
+	_is("and can be left", _main.mode == "menu" and not _ui.coach.visible)
 	await _tap(_ui._more[3])
 	_is("the hall opens, with nothing won", _ui.hall_open() and not _ui._hall._blocks.free[2][0].won and _ui._hall._have.text.contains(" 0 "))
 	_back()
@@ -87,6 +91,41 @@ func _letters() -> int:
 	for f: RID in Look.font(800).get_rids():
 		for s: Vector2i in server.font_get_size_cache_list(f): n += server.font_get_glyph_list(f, s).size()
 	return n
+
+## The first time: every gesture of the tutorial, made with a finger when the time slows down.
+func _learn() -> void:
+	await _tap(_ui._go)
+	_is("the first walk teaches", _main.game is Lesson and _ui.coach.visible and not _ui._metres.visible)
+	var asked: Array[String] = []
+	var from := Time.get_ticks_msec()
+	while _main.game is Lesson and Time.get_ticks_msec() - from < 80000:
+		await process_frame
+		if not _main.game is Lesson: break
+		var l: Lesson = _main.game
+		var what := l.asks()
+		if what == "": continue
+		if asked.is_empty() or asked[-1] != what:
+			asked.append(what)
+			if what == "jump":
+				_main._pause()
+				_is("the pause hides the words", _main.mode == "pause" and not _ui.coach.visible and _ui._text.text == "Tutorial")
+				await _tap(_ui._go)
+				_is("and they come back", _main.mode == "play" and _ui.coach.visible)
+		if what in ["left", "right"] or l.slow() < 1:
+			await _swipe(Vector2(200, 480), { "jump": Vector2(3, -90), "duck": Vector2(3, 90) }.get(what, Vector2(90 * l.way(), 4)))
+	_is("it taught everything", asked.size() == Lesson.STEPS.size())
+	_is("and then the real walk starts, from 0 m", _main.mode == "play" and not _main.game is Lesson and _main.game.dist < 20 and _ui._metres.visible and not _ui.coach.visible)
+	_is("it is remembered", _main.store.read("noha-guide") == "1")
+	_is("and gave no metres and no kibble", _main.records.best("free") == 0 and _main.rewards.treats == 0)
+	_back()
+	await _tap(_ui._more[2])
+	await _tap(_ui._go)
+	_is("the next walk is a usual one", not _main.game is Lesson)
+	_back()
+	await _tap(_ui._more[2])
+	await _tap(_ui._more[0])
+	await _tap(_ui.coach._skip)
+	_is("the tutorial can be skipped", _main.mode == "play" and not _main.game is Lesson)
 
 func _play() -> void:
 	await _tap(_ui._go)

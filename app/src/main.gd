@@ -1,6 +1,6 @@
 extends Node3D
 ## The game: joins the rules with what is seen and heard. See prototipo/src/main.js.
-## For tests, after `--`: --at=seconds [--dist=metres] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--treats=n] [--do=guide|settings|hall|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
+## For tests, after `--`: --at=seconds [--dist=metres] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--lesson=step, and stops at the last moment of it] [--touch] [--treats=n] [--do=settings|hall|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
 
 const LEAD := 2.3 # metres between the walker and the dog
 const GREETING := Vector3(0.62, -0.62, 2.6) # where the camera of the menu looks: almost straight at her face, and down on her
@@ -61,6 +61,8 @@ var _snap := true
 var _cam := Vector3.ZERO
 var _aim := Vector3.ZERO
 var _swipes := Swipes.new()
+var _slow := 1.0 # the time of the tutorial
+var _taught := -1.0 # seconds that the last words of the tutorial stay
 var _last := 0
 var _owed := 0.0
 var _pace := 16.7
@@ -99,6 +101,7 @@ func _ready() -> void:
 	calm = ui.calm
 	ui.rewards = rewards
 	ui.records = records
+	if args.has("touch"): ui.coach.touch = true
 	add_child(ui)
 	_connect()
 	stage = Stage.new()
@@ -112,6 +115,8 @@ func _ready() -> void:
 func _connect() -> void:
 	ui.gone.connect(_go)
 	ui.left.connect(_leave)
+	ui.lesson_asked.connect(_teach)
+	ui.coach.skipped.connect(_graduate)
 	ui.paused.connect(_pause)
 	ui.settings_closed.connect(_listen)
 	ui.mode_chosen.connect(func(k: String) -> void:
@@ -165,18 +170,23 @@ func _load() -> void:
 		_freeze()
 		return
 	if args.has("demo"): _start()
-	elif store.read("noha-guide") == "" and not args.has("seed") and not fixed: ui.open_guide()
 	_last = Time.get_ticks_usec()
 	set_process(true)
 
 ## A frozen moment, to compare it with the same one of the prototype.
 func _freeze() -> void:
 	var at := float(args.at)
-	if at > 0:
+	if args.has("lesson"):
+		_teach()
+		for i in 6000:
+			_tick(1 / 60.0, true)
+			if game.asks() == args.lesson and (game.slow() < 1 or args.lesson in ["left", "right"]): break
+		at = 0
+	elif at > 0:
 		_start()
 		if args.has("dist"): game.dist = float(args.dist)
 	var t := 0.0
-	while t < maxf(at, 4.0 if args.has("ui") else 0.5): # with the screens, the time the camera of the menu takes to settle
+	while not args.has("lesson") and t < maxf(at, 4.0 if args.has("ui") else 0.5): # with the screens, the time the camera of the menu takes to settle
 		_tick(1 / 60.0, true)
 		if mode == "end": mode = "play"
 		t += 1 / 60.0
@@ -202,7 +212,6 @@ func _freeze() -> void:
 		stage.frame()
 	if not args.has("ui"): ui.visible = false
 	match args.get("do", ""):
-		"guide": ui.open_guide()
 		"settings": ui._open_settings()
 		"hall": ui.open_hall()
 		"pause": _pause()
@@ -353,7 +362,7 @@ func _about() -> String:
 	var best := records.best(kind)
 	return KINDS[kind][1] + (" Tu récord: %d m." % best if best else "")
 ## The walk before the chase does not count: anyone could leave there.
-func _broke() -> bool: return game.phase != "walk" and floori(game.dist) > _record
+func _broke() -> bool: return not game is Lesson and game.phase != "walk" and floori(game.dist) > _record
 ## Called also when pausing or leaving, so closing the game does not lose the record.
 func _keep() -> void:
 	if not args.has("demo") and not args.has("at") and _broke() and records.beat(game.mode, game.dist): store.write("noha-records", records.save())
@@ -389,20 +398,55 @@ func _crumbs(n: int) -> void:
 func _call(text: String) -> void:
 	if _clock >= _party: ui.call_out(text)
 
-func _start() -> void:
+func _start() -> void: _set_out(false)
+
+## The first walk teaches how to play, and so does "Cómo jugar". Its metres are not kept, and nobody can fall.
+func _teach() -> void:
+	sound.start()
+	_set_out(true)
+
+## Done, or skipped: the real walk.
+func _graduate() -> void:
+	store.write("noha-guide", "1")
+	_start()
+
+func _learn() -> void:
+	var l: Lesson = game
+	ui.coach.way = l.way()
+	for e in game.events:
+		match e:
+			"asked":
+				ui.coach.ask(l.asks(), l.step_now)
+				ui.hearts(game.hp) # the bone needs that half is missing
+			"good":
+				ui.coach.rest(true)
+				if l.step_now not in [5, 6]: # those already say something of their own
+					_call("¡Eso es!")
+					sound.treat(1)
+			"again":
+				ui.coach.rest(false)
+				_call("¡Otra vez!")
+			"taught":
+				ui.coach.bye()
+				_taught = 2.6
+
+func _set_out(lesson: bool) -> void:
 	if quality and quality.rest() and not fixed: _apply(Quality.PRESETS[preset][quality.step])
 	if quality: _note()
 	_runs += 1
-	game = Rules.new(kind, int(args.seed) if args.has("seed") else 1 + (int(Time.get_unix_time_from_system() * 1000) + _runs * 7919) % 100000)
-	_record = int(args.get("record", 0)) if args.has("at") else records.best(kind)
+	_slow = 1
+	_taught = -1
+	if lesson: game = Lesson.new()
+	else: game = Rules.new(kind, int(args.seed) if args.has("seed") else 1 + (int(Time.get_unix_time_from_system() * 1000) + _runs * 7919) % 100000)
+	_record = 0 if lesson else int(args.get("record", 0)) if args.has("at") else records.best(kind)
 	_beaten = false
-	_prize = rewards.run(kind)
+	_prize = null if lesson else rewards.run(kind)
 	world.mark(_record)
 	world.reset()
 	_clear()
 	mode = "play"
 	_party = 0
-	ui.play(_record > 0)
+	ui.play(_record > 0, lesson)
 	ui.hearts(game.hp)
 	_dress()
 
@@ -433,6 +477,8 @@ func _go() -> void:
 	if mode == "pause":
 		mode = "play"
 		ui.hide_panel()
+		ui.coach.visible = game is Lesson
+	elif store.read("noha-guide") == "" and not args.has("demo"): _teach()
 	else: _start()
 
 func _pause() -> void:
@@ -442,7 +488,9 @@ func _pause() -> void:
 	ui.gift(null, rewards)
 	sound.pause(true)
 	_swipes.clear()
-	ui.panel("Pausa", "%s · %d m%s" % [KINDS[kind][0], floori(game.dist), " · " + RECORD if _broke() else ""], "Seguir", mode)
+	ui.coach.visible = false
+	if game is Lesson: ui.panel("Pausa", "Tutorial", "Seguir", mode)
+	else: ui.panel("Pausa", "%s · %d m%s" % [KINDS[kind][0], floori(game.dist), " · " + RECORD if _broke() else ""], "Seguir", mode)
 
 ## Silence with the game out of sight and in the pause, but not while the settings play their samples.
 func _listen() -> void: sound.pause(_hidden or (not ui.settings_open() and mode == "pause"))
@@ -469,7 +517,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		var action := _swipes.move(e.index, e.position)
 		if action and mode == "play": _press[action] = true
 	elif e is InputEventKey and e.pressed and not e.echo:
-		if ui.settings_open() or ui.guide_open() or ui.hall_open():
+		if ui.settings_open() or ui.hall_open():
 			if e.keycode == KEY_ESCAPE: ui.close_sheet()
 		elif e.keycode in [KEY_P, KEY_ESCAPE]:
 			if mode == "pause": _go()
@@ -581,11 +629,18 @@ func _dog_plan(dt: float) -> void:
 	_dog_x += _dog_dx * dt
 
 func _tick(dt: float, by_itself := false) -> void:
+	if mode == "play" and game is Lesson:
+		_slow = Character.damp(_slow, game.slow(), 16, dt) # it waits for him at the last moment
+		if _taught > 0:
+			_taught -= dt
+			if _taught <= 0: _graduate()
+		dt *= _slow
 	_clock += dt
 	if mode == "play":
 		game.step(dt, game.autopilot() if (by_itself or args.has("demo")) and not _hands_off else _press)
 		_press = {}
 		_react()
+		if game is Lesson: _learn()
 		_overtake()
 	var over := game.phase == "lost"
 	var end := Ending.at(_end_t + dt - _fall.stops) if over else {}
