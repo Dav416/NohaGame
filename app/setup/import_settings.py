@@ -1,0 +1,14 @@
+"""How Godot has to import each picture, so that shaders read the same as in the prototype. Run it after the first import, and import again."""
+import glob, os, re
+
+HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
+HALF = {'path_normal': 768, 'path_rough': 768, 'bark_normal': 512, 'noha_normal': 1024}  # relief at half its size, as phones had it
+PREMULTIPLIED = {'valley', 'winter', 'pines', 'autumn'}
+SMOOTH = {'valley', 'winter', 'sky'}  # always seen at about their own size
+for path in glob.glob(HERE + '/*.import') + glob.glob(HERE + '/ui/*.import'):
+    name, ui = os.path.basename(path).split('.')[0], os.sep + 'ui' + os.sep in path
+    if name == 'rigs': continue
+    want = {'compress/mode': 0, 'mipmaps/generate': name not in SMOOTH, 'process/fix_alpha_border': ui, 'process/premult_alpha': name in PREMULTIPLIED, 'process/size_limit': HALF.get(name, 0), 'detect_3d/compress_to': 0}
+    text = open(path, encoding='utf-8').read()
+    for key, value in want.items(): text = re.sub(re.escape(key) + '=.*', f'{key}={str(value).lower()}', text)
+    open(path, 'w', encoding='utf-8').write(text)

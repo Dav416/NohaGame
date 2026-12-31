@@ -1,7 +1,7 @@
 // Opens a page of this repository in Chrome, without a window, and keeps what the page sends back.
 // node app/tools/studio.mjs <page> <folder for the files> [width] [height] [device pixel ratio]
 // The page saves a file with fetch('/save?name=...', { method: 'POST', body }) and says it has finished with name=done.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -14,7 +14,12 @@ const [page, folder, width = 1280, height = 720, ratio = 1] = process.argv.slice
 fs.mkdirSync(OUT, { recursive: true });
 
 let chrome;
-const finish = (code) => { chrome?.kill(); server.close(); process.exit(code); };
+const PROFILE = `noha-studio-${process.pid}`; // one of its own each time, so that only the Chrome opened here is closed
+function finish(code) {
+  chrome?.kill(); // from WSL this does not reach the Windows process
+  if (CHROME.startsWith('/mnt/c')) spawnSync('powershell.exe', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter "name='chrome.exe'" | Where-Object { $_.CommandLine -like '*${PROFILE} *' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`], { stdio: 'ignore' });
+  process.exit(code);
+}
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (req.method === 'POST' && url.pathname === '/save') {
@@ -31,6 +36,6 @@ const server = http.createServer((req, res) => {
   if (!file.startsWith(ROOT + path.sep) || !type) return res.writeHead(404).end();
   fs.readFile(file, (err, data) => (err ? res.writeHead(404).end() : res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' }).end(data)));
 }).listen(PORT, () => {
-  chrome = spawn(CHROME, ['--headless=new', '--no-first-run', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--hide-scrollbars', '--user-data-dir=C:\\Windows\\Temp\\noha-studio', `--window-size=${width},${height}`, `--force-device-scale-factor=${ratio}`, `http://localhost:${PORT}/${page}`], { stdio: 'ignore' });
+  chrome = spawn(CHROME, ['--headless=new', '--no-first-run', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--hide-scrollbars', `--user-data-dir=${CHROME.startsWith('/mnt/c') ? 'C:\\Windows\\Temp\\' : '/tmp/'}${PROFILE}`, `--window-size=${width},${height}`, `--force-device-scale-factor=${ratio}`, `http://localhost:${PORT}/${page}`], { stdio: 'ignore' });
 });
-setTimeout(() => { console.log('TOO LONG'); finish(1); }, 100000);
+setTimeout(() => { console.log('TOO LONG'); finish(1); }, 60000);
