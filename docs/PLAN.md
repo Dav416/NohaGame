@@ -2,6 +2,8 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
+**La app nativa:** el juego ya existe también como app de Android hecha en Godot, en `app/`. Es una réplica del prototipo y falta probarla en el Redmi: ver [APP.md](APP.md).
+
 **Ahora:** está en marcha la etapa 4 y ya hay dos paisajes, aprobados y medidos en el Redmi: el **otoño**, rehecho con árboles como imágenes y el suelo cubierto de hojas, y el **bosque de pinos nevado**, que aparece a los 600 m. Media va a 59 fps en el Redmi, sin cuadros tardíos al cambiar de paisaje. **Lo que sigue:** el lago en primavera, a los 1200 m. Las etapas 1, 2 y 5 están terminadas; de la 3 queda lo que está en [Para retomar](#para-retomar).
 
 ## Etapas
@@ -45,7 +47,8 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo y el bosque nevado también. Sigue el **lago en primavera**, a los 1200 m, con pinos y flores, con la misma receta: árboles, fondo y suelo como imágenes hechas en Blender 4.5. Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
+2. **Probar la app en el Redmi.** Instalar `app/build/noha.apk` y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar).
+3. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo y el bosque nevado también. Sigue el **lago en primavera**, a los 1200 m, con pinos y flores, con la misma receta: árboles, fondo y suelo como imágenes hechas en Blender 4.5. Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
 
 Cuando se retome el rendimiento:
 
