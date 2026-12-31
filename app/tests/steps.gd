@@ -48,6 +48,16 @@ func _run() -> void:
 	_is("what was too much is undone", q.rest() and q.step == 2)
 	_play(q, 20, 16.7)
 	_is("and not tried again", not q.rest() and q.step == 2)
+	q = Quality.new(1, 4)
+	_play(q, 20, 16.7)
+	q.rest() # goes up to 0
+	_play(q, 4, 40); _play(q, 16, 16.7) # too much for this phone, and it comes down in the run
+	q.rest()
+	_play(q, 20, 16.7)
+	_is("a step that failed in a run is not tried again", not q.rest() and q.step == 1)
+	var draws := [0]
+	Quality.drawing_time(func() -> void: draws[0] += 1; OS.delay_msec(100), func() -> void: pass, 0)
+	_is("a very slow phone is not measured for long (%d drawings)" % draws[0], draws[0] <= 16)
 	var missing := ""
 	for m in RegEx.create_from_string("\"(¡[^\"%]+!)\"").search_all(FileAccess.get_file_as_string("res://src/main.gd")):
 		if not Screens.SAID.contains(m.get_string(1)) and not m.get_string(1) in ["¡Nuevo récord!", "¡Al suelo!"]: missing += m.get_string(1)

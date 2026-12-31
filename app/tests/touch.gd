@@ -121,6 +121,13 @@ func _play() -> void:
 	await _wait(0.2)
 	_is("falls, and the panel comes", _main.mode == "end" and _ui._panel.visible and _ui._record)
 	_is("the record is remembered", Records.new(_main.store.read("noha-records")).best("free") == floori(_main.game.dist))
+	_back()
+	_is("the back button leaves from there too", _main.mode == "menu")
+	_ui.calm = true # for whoever asked for less motion
+	_ui.call_out("¡Una ardilla!")
+	await _wait(1.6)
+	_is("a call goes away without motion too", not _ui._call.visible)
+	_ui.calm = false
 	await _tap(_ui._go)
 	_is("another try, now with something to beat", _main.mode == "play" and _ui._bar.visible and _main.game.hp == 6)
 

@@ -40,6 +40,7 @@ var on := true
 var paused := true # until the first tap, as in a browser
 var _music := true
 var _trying := false
+var _begun := false
 var _volumes := {}
 var _gains := {}
 var _sounds := {}
@@ -148,13 +149,13 @@ func start() -> void: pause(false)
 func pause(p_paused := paused) -> void:
 	paused = p_paused
 	var stop := paused or not on
-	if not stop:
+	if not stop and not _begun: # only once: what is paused does not count as playing, and would start over
+		_begun = true
 		for name: String in _lanes:
-			if not _lanes[name].playing:
-				_lanes[name].play()
-				_voices[name] = _lanes[name].get_stream_playback()
+			_lanes[name].play()
+			_voices[name] = _lanes[name].get_stream_playback()
 		for p: AudioStreamPlayer in _loops.values():
-			if not p.playing: p.play()
+			p.play()
 	for p: AudioStreamPlayer in _lanes.values() + _loops.values(): p.stream_paused = stop
 func toggle(p_on: bool) -> void:
 	on = p_on
