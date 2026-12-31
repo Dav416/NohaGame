@@ -6,19 +6,18 @@ class_name Quality
 
 const PRESETS := {
 	"low": [
+		{ "scale": 1.0, "detail": 1, "sharp": 1.0, "look": "light" },
 		{ "scale": 0.85, "detail": 1, "sharp": 1.0, "look": "light" },
-		{ "scale": 0.7, "detail": 0, "sharp": 1.0, "look": "light" },
-		{ "scale": 0.55, "detail": 0, "sharp": 1.0, "look": "light" },
-		{ "scale": 0.5, "detail": 0, "sharp": 0.9, "look": "light" },
-		{ "scale": 0.45, "detail": 0, "sharp": 0.8, "look": "light" },
+		{ "scale": 0.72, "detail": 1, "sharp": 1.0, "look": "light" },
+		{ "scale": 0.6, "detail": 1, "sharp": 1.0, "look": "light" },
+		{ "scale": 0.55, "detail": 0, "sharp": 0.9, "look": "light" },
+		{ "scale": 0.5, "detail": 0, "sharp": 0.8, "look": "light" },
 		{ "scale": 0.4, "detail": 0, "sharp": 0.7, "look": "light" },
 	],
 	"medium": [
 		{ "scale": 1.0, "detail": 3, "sharp": 1.0, "look": "normal" },
-		{ "scale": 1.0, "detail": 2, "sharp": 1.0, "look": "normal" },
-		{ "scale": 1.0, "detail": 1, "sharp": 1.0, "look": "normal" },
-		{ "scale": 0.85, "detail": 1, "sharp": 1.0, "look": "normal" },
-		{ "scale": 0.7, "detail": 1, "sharp": 1.0, "look": "normal" },
+		{ "scale": 0.85, "detail": 2, "sharp": 1.0, "look": "normal" },
+		{ "scale": 0.72, "detail": 1, "sharp": 1.0, "look": "normal" },
 		{ "scale": 0.6, "detail": 1, "sharp": 1.0, "look": "normal" },
 	],
 	"high": [
@@ -35,7 +34,7 @@ const MANY := 6
 
 var step: int
 var steps: int
-var best: int
+var best := 0 # the measure of the load may be wrong, so any step can be reached again
 var average := 0.0
 var seconds := 0
 var _stuck := false
@@ -51,7 +50,6 @@ var _changed := false
 func _init(p_step: int, p_steps: int) -> void:
 	step = p_step
 	steps = p_steps
-	best = p_step
 
 func _fresh() -> void:
 	_sum = 0
@@ -147,7 +145,7 @@ func rest() -> bool:
 		_trial = { "before": avg }
 		step += 1
 		return true
-	if was >= 10 and slow == 0 and step > best:
+	if was >= 10 and slow * 10 <= was and step > best:
 		_climbed = true
 		step -= 1
 		return true

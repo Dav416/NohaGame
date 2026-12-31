@@ -2,7 +2,8 @@ uniform sampler2D map : filter_linear, repeat_disable;
 uniform vec2 texel;
 uniform float blur = 0.;
 uniform float aspect = 1.;
-uniform int style = 0; // 0 normal; 1 light, not sharpened; 2 rich, with the light of the sun spilling over
+uniform bool crisp = true; // sharpened
+uniform int style = 0; // 0 normal; 1 light; 2 rich, with the light of the sun spilling over
 uniform vec3 sun; // where it is on the screen, and how much we face it
 uniform sampler2D glow3 : filter_linear, repeat_disable; // smaller copies of the picture, already blurred
 uniform sampler2D glow4 : filter_linear, repeat_disable;
@@ -16,7 +17,7 @@ vec3 developed(vec2 u) {
 	vec2 s = d * blur * edge;
 	float k = smoothstep(0., .25, edge * step(.0001, blur));
 	vec3 raw = c;
-	if (style != 1 && k < 1.) {
+	if (crisp && k < 1.) {
 		vec3 around = (seen(u + vec2(texel.x, 0.)) + seen(u - vec2(texel.x, 0.)) + seen(u + vec2(0., texel.y)) + seen(u - vec2(0., texel.y))) * .25;
 		c = clamp(c + (c - around) * .45, min(c, around) * .86, max(c, around) * 1.12);
 	}

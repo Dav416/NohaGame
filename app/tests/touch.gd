@@ -76,9 +76,26 @@ func _menu() -> void:
 	await _tap(_ui._tune)
 	_is("the speaker of the menu turns the music off and on", middle != before and _ui.humming == before)
 
+## How many drawings of letters there are, of every size and thickness.
+func _letters() -> int:
+	var server := TextServerManager.get_primary_interface()
+	var n := 0
+	for f: RID in Look.font(800).get_rids():
+		for s: Vector2i in server.font_get_size_cache_list(f): n += server.font_get_glyph_list(f, s).size()
+	return n
+
 func _play() -> void:
 	await _tap(_ui._go)
 	_is("goes out for a walk", _main.mode == "play" and _ui._hud.visible and not _ui._panel.visible)
+	var made := _letters()
+	for said in Screens.SAID.split("! "):
+		_ui.call_out(said.trim_suffix("!") + "!")
+		await process_frame
+	_ui.triumph(_main.RECORD)
+	for i in 3: await process_frame
+	_is("no letter is made in the middle of a run (%d more)" % (_letters() - made), _letters() == made)
+	_ui.quiet()
+	_ui._triumph.visible = false
 	await _wait(4.5)
 	var lane: int = _main.game.lane
 	await _swipe(Vector2(200, 500), Vector2(-90 if lane > 0 else 90, 4))

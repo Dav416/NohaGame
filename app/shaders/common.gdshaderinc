@@ -60,13 +60,15 @@ float at_shadow(sampler2D m, vec3 at, vec2 more) {
 float live_shade(sampler2D m, vec3 at, float lit, bool quick) {
 	at.z -= .0004;
 	if (moving < .5 || lit < .004 || at.x < 0. || at.x > 1. || at.y < 0. || at.y > 1. || at.z > 1.) return lit; // under a tree there is no light left to take away
-	if (quick) return lit * at_shadow(m, at, vec2(0.));
+	vec2 edge = min(at.xy, 1. - at.xy);
+	float gone = 1. - smoothstep(0., .1, min(edge.x, edge.y)); // towards the end of the map they fade, so that none comes out of nowhere
+	if (quick) return lit * max(at_shadow(m, at, vec2(0.)), gone);
 	vec2 r = 3. * shadow_texel, h = r * .5;
 	float s = at_shadow(m, at, -r) + at_shadow(m, at, vec2(r.x, -r.y)) + at_shadow(m, at, vec2(-r.x, r.y)) + at_shadow(m, at, r) + at_shadow(m, at, vec2(0.));
 	if (s > 4.5) return lit;
-	if (s < .5) return 0.; // all agree: only the edge of a shadow needs the rest
-	return lit * (s + at_shadow(m, at, vec2(0., -r.y)) + at_shadow(m, at, vec2(-r.x, 0.)) + at_shadow(m, at, vec2(r.x, 0.)) + at_shadow(m, at, vec2(0., r.y))
-		+ at_shadow(m, at, -h) + at_shadow(m, at, vec2(h.x, -h.y)) + at_shadow(m, at, vec2(-h.x, h.y)) + at_shadow(m, at, h)) / 13.;
+	if (s < .5) return lit * gone; // all agree: only the edge of a shadow needs the rest
+	return lit * max(gone, (s + at_shadow(m, at, vec2(0., -r.y)) + at_shadow(m, at, vec2(-r.x, 0.)) + at_shadow(m, at, vec2(r.x, 0.)) + at_shadow(m, at, vec2(0., r.y))
+		+ at_shadow(m, at, -h) + at_shadow(m, at, vec2(h.x, -h.y)) + at_shadow(m, at, vec2(-h.x, h.y)) + at_shadow(m, at, h)) / 13.);
 }
 
 // Snow on the path: whole at the edges, and trodden towards the middle, where it only stays between the stones. c: colour of the stones.

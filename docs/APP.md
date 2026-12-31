@@ -32,12 +32,25 @@ Con el SDK configurado, Godot a veces no se cierra al terminar. Cuando el regist
 |---|---|---|
 | Reglas | `node app/tools/parity.mjs` | 63.061 líneas idénticas |
 | Sonido | `godot --headless --path app -s res://tests/sound.gd` | Diferencia máxima de 0,8 dB |
-| Uso con el dedo | `app/tests/touch.gd`, en dos partes | 28 de 28 |
+| Uso con el dedo | `app/tests/touch.gd`, en dos partes | 29 de 29 |
 | Pantallas | `app/tools/screens.sh` y `app/tools/compare.html` | Ver abajo |
 
 El comando completo de cada prueba está al principio de su archivo.
 
 **Pantallas:** se comparan fotos de las dos versiones en vertical, horizontal y tablet. Las quietas (pausa, ajustes, menú) difieren entre un 1 % y un 4 % de los píxeles, casi todo por el borde de las letras y la respiración de Noha. En las de movimiento la diferencia es mayor porque las fotos no caen en el mismo instante.
+
+## En qué se aparta del prototipo
+
+A pedido, después de probarla en el Redmi (versión 0.2.0):
+
+- **Nada aparece de golpe:** las hojas crecen y los árboles se completan con la distancia, en todos los niveles. Antes, en los pasos livianos de Media, las hojas aparecían a 8 metros.
+- **Calidad baja más nítida:** empieza a resolución completa y también se enfoca. Solo se reduce si el celular no puede.
+- **La calidad vuelve a subir:** si la medición inicial sale mal, cada partida fluida recupera un paso.
+- **Primera vez:** prepara los shaders y mide el celular con el avance a la vista. Después lo recuerda, hasta que cambie la versión del juego o del controlador gráfico.
+- **Sin tirón al pasar el récord:** las letras de los avisos y de la celebración se preparan durante la carga.
+- **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
+
+`godot --headless --path app -s res://tests/steps.gd` comprueba las distancias y los pasos de calidad.
 
 ## Qué falta comprobar
 

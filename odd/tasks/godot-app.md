@@ -10,6 +10,8 @@ Tests: `node app/tools/parity.mjs` plays the same runs with the rules of both ve
 - S3. "no webviews app nativa debe ser tal cual como esta ahora".
 - S4. The tools (Godot 4.8, templates, JDK 17, Android SDK) live in standard places of the user, outside the repo, so that other projects can use them. The licence of the Android SDK was accepted with the permission of the user.
 
+- S5. After trying it (changes S2 on purpose): "En calidad baja se difuminan o se ven bastante borrosos los arboles"; "hay efectos que tardan en aparecer por ejemplo hojas en el piso, arboles más pulidos"; "compilando los shaders la primera vez que se inicia el juego"; hearts "que se vean como estos [...] preferible como la imagen 1".
+
 ## Tasks
 
 - [x] T1 (S2) Rules, records, swipes, ending, mixer: same numbers, checked run by run against the JavaScript. Inline.
@@ -20,6 +22,8 @@ Tests: `node app/tools/parity.mjs` plays the same runs with the rules of both ve
 - [x] T6 (S1, S3) APK for Android, and pictures of both versions side by side. Inline. Signed for tests, 93 MB; what was packed starts by itself. How to build: docs/APP.md.
 - [ ] T7 (S1, S2) Try it on the Redmi: speed, real sound, vibration, edges of the screen. Waits for the user.
 
+- [x] T8 (S5) Distances, sharper low level, quality that climbs again, first launch with its progress, glass hearts. Inline. app/tests/steps.gd seen failing first (20), now passes; touch test 29 of 29.
+
 ## Log
 
 - L1 (2026-12-30), user: "Lo primero que vamos a hacer es lo siguiente, vamos a crear un directorio app y vamos a replicar tal cual esta sin cambiar nada  la aplicación para movil nativa con godot 4, no vamos a cambiar diseño, jugabilidad ni sonidos, debes hacerla identica una replica exacta, no webviews app nativa debe ser tal cual como esta ahora"
@@ -28,3 +32,10 @@ Tests: `node app/tools/parity.mjs` plays the same runs with the rules of both ve
 - L4 (2026-12-30), evidence: rules, 63061 lines the same; sound, 0.8 dB at most; touch test, 27 of 27; still screens, 1 to 4 % of pixels different (edges of letters, breathing of the dog).
 - L5, learned: a picture loaded inside `_draw` must be kept, or Godot shows a white box. Headless Chrome hardly draws frames, so the references move the time by hand. Without a window Godot never says it has drawn, and the load waits for that. Export needs build-tools 36.1.0 and android-36.
 - L6 (2026-12-30), user, on the Redmi (Android 16): the app closed on opening ("Noha encontró un error"). The trace ends in the sound thread, inside the mixing of an AudioStreamWAV. Cause: Godot reads one frame past the end of a loop (godotengine/godot#124849) and the four loops ended exactly where their data did. Fix: the start of each loop is kept after its end. The touch test checks it, seen failing first; now 28 of 28, sound still 0.8 dB at most. Waits for the user to try it again.
+- L7 (2026-12-30), user, on the Redmi: "Funciona bien, aunque noto lo siguiente:
+- En calidad baja se difuminan o se ven bastante borrosos los arboles.
+- Se deja jugar en calidad media pero veo que hay efectos que tardan en aparecer por ejemplo hojas en el piso, arboles más pulidos o como el renderizado final ya practiamente sale cuando avanzas como si tardara y cargara ya cuando uno esta terminando de correr por esa parte del camino.
+- Ya que estamos en una app nativa de movil podríamos mejorar bastante el rendimiento y calidad compilando los shaders la primera vez que se inicia el juego como lo suelen hacer otros juegos." Then: "también quiero mejorar los corazones que se vean como estos [Image #1], [Image #2], preferible como la imagen 1".
+- L8, evidence: with an empty cache every shader was already compiled during the load and none in the first 200 m, so what came late was the drawing distance: leaves from 8 m in the light steps of medium, whole stretches of trees from 84 m. The measure of the load could also leave the quality low for good. A later launch measures nothing. The hearts are drawn by us, not taken from the pictures of the user. Not seen on the phone yet.
+- L9 (2026-12-30), user: "también noté que al pasar los banderines del record y salga la celebración de nuevo record, el juego se traba". Cause: the blurred shadows of the big golden letters were made in that very frame. Here that frame took 134 ms against 37 of an ordinary one; made during the load, 40 ms. The other calls stopped it a little too, the first time. The touch test checks that no letter is made during a run: 29 of 29.
+- L10 (2026-12-30), user, on the first glass hearts: "no me gusta la forma de los corazones, me gusta el color y el brillo que tiene pero no la forma, toma de ejemplo este [Image #3]", "o este [Image #4]". Now the outline has round lobes, curved sides and a blunt tip, and it is blown up like a balloon; same colour and shine.

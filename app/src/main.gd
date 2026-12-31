@@ -115,8 +115,11 @@ func _connect() -> void:
 
 func _load() -> void:
 	mat = Materials.new(stage.shade.get_texture())
+	var first := not fixed and store.read("noha-ready") != _machine()
+	ui.loading(0.05, first)
+	await get_tree().process_frame
 	var rigs: Dictionary = (load("res://assets/rigs.json") as JSON).data
-	ui.loading(0.5)
+	ui.loading(0.1, first)
 	await get_tree().process_frame
 	world = World.new(stage, mat)
 	add_child(world)
@@ -125,18 +128,20 @@ func _load() -> void:
 	add_child(noha)
 	add_child(gnome)
 	stage.dress(world, world.floor)
-	ui.loading(0.9)
+	ui.loading(0.2, first)
 	game = Rules.new("free", 5)
 	mode = "menu"
 	stage.scale = float(args.fixed) if args.get("fixed", "").is_valid_float() else 1.0
 	world.quality(1 if fixed else 3)
 	_resize()
 	_tick(0.001)
-	if not args.has("at"): await _warm_up()
+	if not args.has("at"): await _warm_up(first)
 	if fixed:
 		quality = Quality.new(0, 1)
 		if preset: _apply(Quality.PRESETS[preset][0].merged({ "scale": stage.scale }, true))
-	else: await _calibrate()
+	elif first or not _recall():
+		await _calibrate()
+		store.write("noha-ready", _machine())
 	_snap = true
 	_tick(0.001)
 	ui.kind = kind
@@ -220,6 +225,7 @@ func _resize() -> void:
 	get_viewport().scaling_3d_scale = ratio / _dpr
 	stage.resize(Vector2i((Vector2(window.size) / _dpr * ratio).floor()))
 	ui.arrange(Vector2(window.size) / _dpr, _dpr)
+	if ui._ready_now: ui.prepare(RECORD) # turned on its side, the letters have another size
 
 ## The simpler characters are only for the run: in the menu and after a fall the camera comes close.
 func _dress() -> void:
@@ -274,23 +280,48 @@ func _calibrate() -> void:
 	quality = Quality.new(chosen, Quality.PRESETS[preset].size())
 	_measuring = false
 	_apply(Quality.PRESETS[preset][chosen])
+	_note()
 	ui.busy(false)
 	ui.show_quality(preset)
 	_last = Time.get_ticks_usec()
 
+## This version of the game on this graphics chip. While it is the same, what was prepared and measured the first time still holds: Godot keeps the shaders on the disk.
+func _machine() -> String: return "%s %s %s" % [ProjectSettings.get_setting("application/config/version"), RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()]
+## Remembers the step of the level, so that the next time it starts there without measuring.
+func _note() -> void:
+	if not fixed and not args.has("quality"): store.write("noha-step", "%s %d" % [preset, quality.step])
+## Goes back to that step. False when there is none for the level the player wants.
+func _recall() -> bool:
+	var p := store.read("noha-step").split(" ")
+	if p.size() != 2 or not Quality.PRESETS.has(p[0]) or not p[1].is_valid_int() or preset not in ["", p[0]]: return false
+	preset = p[0]
+	quality = Quality.new(clampi(int(p[1]), 0, Quality.PRESETS[preset].size() - 1), Quality.PRESETS[preset].size())
+	_apply(Quality.PRESETS[preset][quality.step])
+	ui.show_quality(preset)
+	return true
+
 ## Draws one of everything once, so nothing has to be prepared in the middle of a run.
-func _warm_up() -> void:
+func _warm_up(first: bool) -> void:
 	var back := world.warm_up(camera.global_position - camera.global_basis.z * 6)
 	var snow := Vector4(0, 1e5, 0.5, 0)
+	var all := World.THINGS + 2.0 * Character.VERSIONS.size() # each one is a shader or a few
+	for i in World.THINGS:
+		back.call("next")
+		ui.loading(0.2 + 0.75 * i / all, first)
+		await RenderingServer.frame_post_draw
+	var done := World.THINGS
 	for rich: bool in [true, false]:
 		back.call(rich)
 		RenderingServer.global_shader_parameter_set("snow", snow)
 		for v: String in Character.VERSIONS:
 			noha.wear(v)
 			gnome.wear(v)
+			ui.loading(0.2 + 0.75 * done / all, first)
+			done += 1
 			await RenderingServer.frame_post_draw
 	back.call(null)
 	_dress()
+	await ui.prepare(RECORD)
 
 func _tune(ms: float) -> void:
 	if quality == null or mode != "play" or _hidden: return
@@ -341,6 +372,7 @@ func _call(text: String) -> void:
 
 func _start() -> void:
 	if quality and quality.rest() and not fixed: _apply(Quality.PRESETS[preset][quality.step])
+	if quality: _note()
 	_runs += 1
 	game = Rules.new(kind, int(args.seed) if args.has("seed") else 1 + (int(Time.get_unix_time_from_system() * 1000) + _runs * 7919) % 100000)
 	_record = int(args.get("record", 0)) if args.has("at") else records.best(kind)

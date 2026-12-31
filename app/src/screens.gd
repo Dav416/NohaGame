@@ -305,7 +305,35 @@ func _draw_panel() -> void:
 	if _record: _shaded(_panel, "coin_panel", _coin_panel, 84)
 var _coin_panel := Rect2()
 
-func loading(k: float) -> void: say("Cargando… %d%%" % roundi(k * 100), _go.words.text)
+## Letters that come up in the middle of a run, and the pictures of the marker. The blur of their shadows is made of many layers of letters:
+## making them when they are needed stopped the game, most of all with a new record. They are made here, almost invisible, and again when the screen changes.
+const SAID := "¡Una ardilla! ¡Último trozo! ¡Huele un hueso! ¡Medio corazón! ¡Perdiste un trozo! ¡Te engañó! ¡Acelera! ¡Más rápido! ¡Tirón! ¡La frenaste!"
+var _made := ""
+func prepare(record: String) -> void:
+	var now := "%s %s %s %s" % [_call.px, _triumph_words.px, _title.px, _metres.px]
+	if now == _made: return
+	_made = now
+	for name: String in ["coin_triumph", "coin_panel", "heart_0", "heart_1", "heart_2", "bone_0", "bone_1", "bone_2", "bone_3", "piece_0", "piece_1", "piece_2", "tug"]: Look.picture(name)
+	var all: Array[Control] = []
+	for one: Array in [[_call, SAID], [_triumph_words, record], [_title, record + "¡Al suelo! Pausa"], [_metres, "0123456789 m"]]:
+		var like: Look.Words = one[0]
+		var seen := ""
+		for c: String in one[1]:
+			if not seen.contains(c): seen += c
+		var w := Look.Words.new(seen, like.px, like.weight)
+		w.spacing = like.spacing
+		w.shadows = like.shadows if one[0] != _title else [[4, 18, Color.BLACK], [6, 16, Color.BLACK], [3, 2, Color.BLACK]]
+		w.gold = one[0] == _triumph_words
+		w.modulate.a = 0.01
+		add_child(w)
+		w.fit(1e5)
+		all.append(w)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	for w in all: w.queue_free()
+
+func loading(k: float, first := false) -> void:
+	say(("Preparando el juego por primera vez… %d%%" if first else "Cargando… %d%%") % roundi(k * 100), _go.words.text)
 func say(text: String, button: String) -> void:
 	_text.text = text
 	_go.words.text = button

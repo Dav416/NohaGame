@@ -84,7 +84,7 @@ func dress(parent: Node3D, floor: Array[MeshInstance3D]) -> void:
 func _all(key: String, value: Variant) -> void:
 	for m in _looks: m.set_shader_parameter(key, value)
 
-## light: the scenery is not sharpened, which reads it four more times for every pixel, and what moves casts no shadow.
+## light: what moves casts no shadow, and in its last steps the scenery is not sharpened, which reads it four more times for every pixel.
 ## rich: smooth edges, and the light of the sun spills over the picture. Call resize or set_scale afterwards.
 func look(name: String) -> void:
 	if name == style: return
@@ -109,6 +109,7 @@ func set_scale(value: float) -> void:
 	for i in 5: _halves[i].size = Vector2i(maxi(2, s.x >> (i + 1)), maxi(2, s.y >> (i + 1)))
 	_all("texel", Vector2(1.0 / s.x, 1.0 / s.y))
 	_all("aspect", float(s.x) / s.y)
+	_all("crisp", not still or scale >= 0.6)
 
 func aspect() -> float: return float(_size.x) / _size.y
 

@@ -9,6 +9,8 @@ const HALF := 2.5 # half the width of the path
 const FLAG_WIDE := 5.8
 const FLAG_TOP := 4.75
 const LONG := 20.0 # metres of each stretch of trees
+const TREES := 130.0 # metres ahead that always have trees, whatever the stretch. They come out little by little just before
+const ROWS := 95.0 # and obstacles, which grow over the first metres
 
 ## Metres around and up and down that the light has in each landscape.
 const EVENING := { "fog": Vector4(0.80, 0.60, 0.46, 0.0085), "glow": Vector3(1, 0.72, 0.42), "dust": Vector3(0.85, 0.62, 0.42) }
@@ -33,7 +35,6 @@ var _flakes: MultiMeshInstance3D
 var _rays: MultiMeshInstance3D
 var _rows := {}
 var _cold := -1.0
-var _reach := 126.0
 var _texel := 26 / 1280.0
 var _box := Rect2()
 var _blobs: Array[MeshInstance3D] = []
@@ -258,7 +259,7 @@ func _light() -> void:
 	var to := Vector2.ZERO
 	for x: float in [-2.9, 2.9]:
 		for y: float in [0, 4.6]:
-			for z: float in [8, -21]:
+			for z: float in [8, -30]:
 				var at := Vector2(Vector3(x, y, z).dot(SUN_RIGHT), Vector3(x, y, z).dot(SUN_UP))
 				from = from.min(at)
 				to = to.max(at)
@@ -338,7 +339,6 @@ func _make_row(row: Rules.Row) -> Node3D:
 		_solid(g, "branchTreeLeaves", mat.tree_leaves)
 		_solid(g, "branch", mat.prop)
 		_foot(g, 5.6, 1.5, mat.below)
-		if row.id % 2: g.scale.x = -1
 	else:
 		for lane: int in row.lanes:
 			var o := Node3D.new()
@@ -460,7 +460,7 @@ func _place(stretches: Array, dist: float, name: String) -> void:
 	var first := floori((dist - 9) / LONG)
 	for i in range(first, first + n):
 		var k := posmod(i, n)
-		stretches[k].visible = i * LONG - dist < _reach and Landscapes.at(i * LONG) == name
+		stretches[k].visible = i * LONG - dist < TREES + LONG and Landscapes.at(i * LONG) == name
 		stretches[k].position.z = (k - i) * LONG
 
 func scenery(dist: float) -> void:
@@ -476,9 +476,11 @@ func update(dt: float, dist: float, rows: Array[Rules.Row], actors: Array[Vector
 	scenery(dist)
 	var live := {}
 	for row in rows:
-		if row.type == "yank" or row.gone or row.z < dist - 1.4 or row.z > dist + 95: continue
+		if row.type == "yank" or row.gone or row.z < dist - 1.4 or row.z > dist + ROWS: continue
 		live[row.id] = true
 		if not _rows.has(row.id): _rows[row.id] = _make_row(row)
+		var grown := clampf((dist + ROWS - row.z) / 12, 0.02, 1)
+		_rows[row.id].scale = Vector3(-grown if row.look == "branch" and row.id % 2 else grown, grown, grown)
 		if row.look == "bone":
 			var b: Node3D = _rows[row.id].get_child(0)
 			b.position.y = 1.2 + 0.09 * sin(time * 4)
@@ -519,8 +521,9 @@ func quality(level: int, p_rich := false) -> void:
 	rich = p_rich
 	for g: Node3D in _rows.values(): _finish(g)
 	floor[0].material_override = mat.tiles if rich else mat.path
-	_reach = [84, 84, 108, 126, 146][level]
-	for m in _small: m.visible_instance_count = 180 * [2, 2, 2, 3, 5][level] # whole 20 m stretches, nearest first
+	var tiles := 3 if level == 0 else 5
+	for m in _small: m.visible_instance_count = 180 * tiles # whole 20 m stretches, nearest first
+	mat.drift.set_shader_parameter("reach", tiles * 20.0 - 32) # what is always covered, also just before the ground jumps ahead
 	_texel = 26.0 / [1024, 1024, 1024, 1280, 2560][level]
 	var size := Vector2i(ceili(_box.size.x / _texel), ceili(_box.size.y / _texel))
 	if size.x == stage.shade.size.x: return
@@ -530,7 +533,9 @@ func quality(level: int, p_rich := false) -> void:
 	RenderingServer.global_shader_parameter_set("shadow_box", Vector4(_box.position.x, _box.position.y, _box.size.x, _box.size.y))
 	RenderingServer.global_shader_parameter_set("shadow_texel", Vector2.ONE / Vector2(size))
 
-## One of everything in front of the camera, so that nothing has to be prepared in the middle of a run. Returns what puts it all back.
+## One of everything in front of the camera, so that nothing has to be prepared in the middle of a run.
+## Returns what goes on with it: "next" shows one more thing, true and false put on and take off the reflections, and null puts it all back.
+const THINGS := 15 # that warm_up shows
 func warm_up(at: Vector3) -> Callable:
 	var all: Array[Node3D] = []
 	var looks: Array[String] = ["log", "branch", "bench", "rock", "bin", "tree", "pile", "bone"]
@@ -538,12 +543,15 @@ func warm_up(at: Vector3) -> Callable:
 		var row := Rules.Row.new()
 		row.id = -1 - i; row.look = looks[i]; row.lanes = [1]; row.depth = 1
 		all.append(_make_row(row))
-	var shown: Array[Node3D] = [squirrel, _flag, _puffs[0].node, _flakes, _rays, _drift]
 	for o: Node3D in all + ([squirrel, _flag, _puffs[0].node] as Array[Node3D]): o.position = at
-	for o in shown: o.visible = true
-	_confetti.visible = true
+	var shown: Array[Node3D] = [_flakes, _rays, _drift, squirrel, _flag, _puffs[0].node, _confetti]
+	shown.append_array(all)
+	for o in shown: o.visible = false
 	for k: Node3D in trees + pines: k.visible = true
 	return func(p_rich: Variant) -> void:
+		if p_rich is String: # the next thing, so that the wait can be told
+			if shown: shown.pop_front().visible = true
+			return
 		if p_rich != null: # with and without reflections
 			rich = p_rich
 			for o in all: _finish(o)
