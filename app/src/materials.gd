@@ -23,7 +23,17 @@ var shadows: Texture2D ## the map of what moves: see Stage
 var coat: ShaderMaterial; var liver: ShaderMaterial; var ear: ShaderMaterial; var nose: ShaderMaterial; var eye: ShaderMaterial; var mouth: ShaderMaterial; var tongue: ShaderMaterial; var strap: ShaderMaterial; var vest: ShaderMaterial
 var coat_cloth: ShaderMaterial; var hat: ShaderMaterial; var pants: ShaderMaterial; var leather: ShaderMaterial; var boots: ShaderMaterial; var skin: ShaderMaterial; var hair: ShaderMaterial
 var fur: ShaderMaterial; var bark: ShaderMaterial; var stone: ShaderMaterial; var curb: ShaderMaterial; var bin: ShaderMaterial; var lamp: ShaderMaterial; var leash: ShaderMaterial; var ivory: ShaderMaterial; var tiles: ShaderMaterial
-var path: ShaderMaterial; var ground: ShaderMaterial; var prop: ShaderMaterial; var foot: ShaderMaterial; var below: ShaderMaterial; var tree_leaves: ShaderMaterial; var drift: ShaderMaterial; var broad: ShaderMaterial; var pines: ShaderMaterial; var glow: ShaderMaterial
+var path: ShaderMaterial; var ground: ShaderMaterial; var prop: ShaderMaterial; var foot: ShaderMaterial; var below: ShaderMaterial; var tree_leaves: ShaderMaterial; var drift: ShaderMaterial; var glow: ShaderMaterial
+## Pictures of each landscape, all loaded beforehand: what is far and what covers the ground. See Landscapes.LOOKS
+var far := {}
+var soils := {}
+var trees := {} ## material of each grove
+## What the light of each landscape does to the trees of the others, which are seen from it near the border.
+var tints := {
+	"autumn": { "autumn": Vector3(1, 1, 1), "snow": Vector3(0.84, 0.92, 1.06), "spring": Vector3(0.98, 1.02, 1.04) },
+	"pines": { "autumn": Vector3(1, 0.84, 0.72), "snow": Vector3(1, 1, 1), "spring": Vector3(1.03, 1, 0.94) },
+	"spring": { "autumn": Vector3(1.04, 0.88, 0.72), "snow": Vector3(0.86, 0.93, 1.05), "spring": Vector3(1, 1, 1) },
+}
 var depth: ShaderMaterial; var depth_both: ShaderMaterial; var depth_leaves: ShaderMaterial
 
 static func picture(name: String) -> Texture2D:
@@ -71,18 +81,31 @@ func _init(p_shadows: Texture2D) -> void:
 	_recipes.erase(ivory) # it always looks the same
 
 	path = scenery("path", { "map": picture("path_color"), "relief": picture("path_normal"), "park": _park, "shadows": shadows })
-	ground = scenery("soil", { "map": picture("fallen"), "park": _park })
+	for name in Landscapes.ROUTE:
+		var look: Dictionary = Landscapes.LOOKS[name]
+		if not far.has(look.land): far[look.land] = picture(look.land)
+		if not soils.has(look.soil): soils[look.soil] = picture(look.soil)
+	ground = scenery("soil", { "park": _park })
 	prop = scenery("prop", { "map": picture("props"), "park": _park })
 	foot = scenery("foot", {})
 	below = scenery("foot", { "dark": 0.45 })
 	tree_leaves = scenery("plant_frost", { "map": picture("leaf") })
 	drift = scenery("plant_drift", { "map": picture("leaf"), "park": _park })
-	broad = scenery("tree", { "map": picture("autumn"), "sizes": Vector3(600, 248, 248 / 102.4), "evening": Vector3(1, 1, 1), "winter": Vector3(0.84, 0.92, 1.06), "reach": World.TREES })
-	pines = scenery("tree", { "map": picture("pines"), "sizes": Vector3(512, 512, 2.5), "evening": Vector3(1, 0.84, 0.72), "winter": Vector3(1, 1, 1), "reach": World.TREES })
+	tints.village = { "village": Vector3.ONE, "autumn": Vector3(1.75, 1.4, 1.05), "snow": Vector3(1.5, 1.4, 1.3), "spring": Vector3(1.7, 1.55, 1.3), "mountain": Vector3(1.7, 1.55, 1.35), "night": Vector3(0.62, 0.70, 0.85) } # its picture is of the blue hour
+	var sheets := { "autumn": ["autumn", Vector3(600, 248, 248 / 102.4)], "pines": ["pines", Vector3(512, 512, 2.5)], "spring": ["spring", Vector3(512, 512, 2.5)], "rocks": ["rocks", Vector3(512, 512, 2.5)] }
+	for name in Landscapes.ROUTE:
+		var kind: String = Landscapes.LOOKS[name].trees
+		if kind == "village":
+			trees.village = scenery("house", { "map": picture("village"), "reach": World.TREES })
+			trees.hedges = scenery("tree", { "map": picture("spring"), "sizes": sheets.spring[1], "reach": World.TREES })
+		elif not trees.has(kind): trees[kind] = scenery("tree", { "map": picture(sheets[kind][0]), "sizes": sheets[kind][1], "reach": World.TREES })
 	glow = scenery("plain", { "color": Vector3(3.2, 2.1, 1.0) })
 	depth = scenery("depth", {})
 	depth_both = scenery("depth_both", {})
 	depth_leaves = scenery("depth_leaves", { "map": picture("leaf") })
+
+## Those that are not in the table take what is left of the painted light.
+func tint(grove: String, landscape: String) -> Vector3: return tints.get(grove, {}).get(landscape, Landscapes.LOOKS[landscape].get("dim", Vector3.ONE))
 
 ## A material of its own with one of the shaders of the scenery.
 static func scenery(shader: String, values: Dictionary) -> ShaderMaterial:

@@ -4,8 +4,7 @@ render_mode unshaded, fog_disabled, cull_disabled;
 #include "common.gdshaderinc"
 uniform sampler2D map : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 sizes; // pixels across of the tall ones and of the small ones, and metres that a small one covers
-uniform vec3 evening; // tint it takes in each light, so that it still belongs when it is seen from the next landscape
-uniform vec3 winter;
+uniform vec3 tint = vec3(1.); // what it takes from the light of now, so that it still belongs when it is seen from the next landscape
 uniform float reach = 130.; // metres where the first of each tree is seen: it fills in as it comes closer
 varying vec2 vAt;
 varying vec3 vToneDepth; // and how much of it is missing
@@ -22,5 +21,5 @@ void vertex() {
 void fragment() {
 	vec4 t = texture(map, up(vAt), -.5);
 	if (t.a < mix(.42, 1.01, vToneDepth.z)) discard;
-	ALBEDO = (misty(t.rgb / t.a * vToneDepth.x * mix(evening, winter, snow.z), vToneDepth.y));
+	ALBEDO = (misty(t.rgb / t.a * vToneDepth.x * tint, vToneDepth.y));
 }

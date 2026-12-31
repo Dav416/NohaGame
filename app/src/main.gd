@@ -1,6 +1,6 @@
 extends Node3D
 ## The game: joins the rules with what is seen and heard. See prototipo/src/main.js.
-## For tests, after `--`: --at=seconds [--dist=metres] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--lesson=step, and stops at the last moment of it] [--touch] [--treats=n] [--do=settings|hall|badge|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
+## For tests, after `--`: --at=seconds [--dist=metres] [--route=landscape,landscape...] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--lesson=step, and stops at the last moment of it] [--touch] [--treats=n] [--do=settings|hall|badge|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
 
 const LEAD := 2.3 # metres between the walker and the dog
 const GREETING := Vector3(0.62, -0.62, 2.6) # where the camera of the menu looks: almost straight at her face, and down on her
@@ -72,6 +72,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var p := a.trim_prefix("--").split("=", true, 1)
 		args[p[0]] = p[1] if p.size() > 1 else ""
+	if args.has("route"): Landscapes.ROUTE.assign(String(args.route).split(","))
 	get_tree().quit_on_go_back = false
 	set_process(false)
 	fixed = args.has("fixed") or args.has("at")
@@ -330,7 +331,6 @@ func _recall() -> bool:
 ## Draws one of everything once, so nothing has to be prepared in the middle of a run.
 func _warm_up(first: bool) -> void:
 	var back := world.warm_up(camera.global_position - camera.global_basis.z * 6)
-	var snow := Vector4(0, 1e5, 0.5, 0)
 	var all := World.THINGS + 2.0 * Character.VERSIONS.size() # each one is a shader or a few
 	for i in World.THINGS:
 		back.call("next")
@@ -339,8 +339,9 @@ func _warm_up(first: bool) -> void:
 	var done := World.THINGS
 	for rich: bool in [true, false]:
 		back.call(rich)
-		RenderingServer.global_shader_parameter_set("snow", snow)
-		for v: String in Character.VERSIONS:
+		for i in Character.VERSIONS.size():
+			var v: String = Character.VERSIONS[i]
+			world.scenery((i % Landscapes.ROUTE.size() + 1) * Landscapes.EVERY) # in the middle of each change, with the pictures of both landscapes
 			noha.wear(v)
 			gnome.wear(v)
 			ui.loading(0.2 + 0.75 * done / all, first)
