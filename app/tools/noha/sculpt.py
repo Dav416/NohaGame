@@ -24,14 +24,15 @@ cut("  const headF = (x, y, z) => {", "  const jawF =", """  // A wide skull, ey
   const headF = (x, y, z) => {
     const X = Math.abs(x);
     let d = el(x, y, z, [0, 0.006, 0.016], [0.091, 0.073, 0.106]);
-    d = smin(d, el(X, y, z, [0.049, -0.032, -0.014], [0.040, 0.046, 0.064]), 0.04); d = smin(d, el(X, y, z, [0.045, 0.051, -0.050], [0.032, 0.017, 0.028]), 0.05);
+    d = smin(d, el(X, y, z, [0.049, -0.032, -0.014], [0.040, 0.046, 0.064]), 0.04); d = smin(d, el(X, y, z, [0.044, 0.047, -0.040], [0.034, 0.020, 0.028]), 0.04);
     d = smin(d, rc(x, y, z, [0, -0.002, -0.085], [0, -0.004, -0.225], 0.045, 0.036), 0.045); d = smin(d, el(X, y, z, [0.026, -0.034, -0.165], [0.031, 0.045, 0.086]), 0.03);
     d = smin(d, el(X, y, z, [0.023, -0.040, -0.222], [0.026, 0.036, 0.033]), 0.022); d = smin(d, el(x, y, z, [0, -0.034, -0.222], [0.036, 0.034, 0.034]), 0.02); d = smin(d, rc(x, y, z, [0, -0.022, 0.045], [0, -0.058, 0.115], 0.072, 0.062), 0.06);
     d = smax(d, -rc(x, y, z, [0, 0.070, -0.085], [0, 0.092, 0.02], 0.004, 0.006), 0.03); // furrow of the forehead
     d = smax(d, -rc(x, y, z, [0, -0.020, -0.268], [0, -0.066, -0.262], 0.0010, 0.0016), 0.005); // under the nose
     const a = X - EYE[0], b = y - EYE[1], c = z - EYE[2], u = a * cy + c * sy, w = a * sy - c * cy, far = Math.hypot(a, b, c);
     d = smin(d, far - ER - 0.0036, 0.022); // lids
-    const lean = b + 0.10 * u, open = (Math.hypot(u / 0.0176, lean / (lean > 0 ? 0.0120 : 0.0108)) - 1) * 0.011;
+    d = smin(d, rc(X, y, z, [0.036, 0.0535, -0.0790], [0.069, 0.0465, -0.0630], 0.0090, 0.0070), 0.024); // brows: a fold of skin, higher towards the middle
+    const lean = b + 0.10 * u, open = (Math.hypot(u / 0.0176, lean / (lean > 0 ? 0.0138 : 0.0146)) - 1) * 0.011;
     return smax(d, -Math.max(open, -w), 0.0025);
   };
 """)
@@ -73,8 +74,8 @@ cut("            muzzle = smooth(-0.13", "            c = np.where(is_white[:, N
             tip = smooth(-0.195, -0.235, qz + 0.10 * np.maximum(0, -qy - 0.045))  # reddish around the nose and on the lips
             c = c * (1 - 0.75 * tip[:, None]) + red * 0.75 * tip[:, None]
             eye = np.linalg.norm(np.stack([np.abs(qx) - 0.0565, qy - 0.020, qz + 0.0725], 1), axis=1)
-            ring = smooth(0.034, 0.024, eye)[:, None]
-            c = c * (1 - 0.7 * ring) + np.array([0.115, 0.048, 0.026]) * 0.7 * ring
+            ring = (smooth(0.034, 0.024, eye) * (0.55 + 0.45 * smooth(0.026, 0.012, qy)))[:, None]  # reddish lids, more so the lower one
+            c = c * (1 - 0.85 * ring) + np.array([0.150, 0.056, 0.030]) * 0.85 * ring
             # A thin line from the top of the head, that opens in grey hair over the bridge of the nose
             wide = 0.0022 + 0.0245 * smooth(-0.085, -0.165, qz)
             line = smooth(1.5, 0.5, np.abs(qx + 0.005 * (noise(p * 26) - 0.5)) / wide) * (qy > 0.0)

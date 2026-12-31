@@ -2,9 +2,9 @@ class_name Materials
 ## Every material of the game: the same recipes as in prototipo/src/materials.js, for shaders/pbr.gdshaderinc and the shaders of the scenery.
 
 const EYE := """vec3 q = (p - HEAD) / HSC; float sd = sign(q.x); vec3 e = normalize(q - vec3(sd * .0565, .0200, -.0725));
-	float r = acos(clamp(dot(e, normalize(vec3(sd * .22, .0, -1.))), -1., 1.)) / 1.05;
+	float r = acos(clamp(dot(e, normalize(vec3(sd * .36, .0, -1.))), -1., 1.)) / 1.05;
 	vec3 ir = mix(vec3(.085, .031, .006), vec3(.215, .086, .017), vn(vec3(e.xy * 22., 1.)));
-	vec3 c = mix(vec3(.004), ir, smoothstep(.40, .47, r)); c = mix(c, vec3(.015, .006, .004), smoothstep(.82, .95, r));
+	vec3 c = mix(vec3(.004), ir, smoothstep(.53, .59, r)); c = mix(c, vec3(.015, .006, .004), smoothstep(.78, .88, r));
 	dc = mix(c, vec3(.030, .015, .011), smoothstep(1., 1.1, r));"""
 const WOOL := "float w = sin(p.x * 480. + p.z * 480.) * sin(p.y * 480.), n = vn(p * 14.) * .6 + vn(p * 31.) * .4, z = FINE(vn(p * 260.), .005); w = (FINE(w * .5 + .5, .008) - .5) * 2.; H = w * .0005 + z * .0011 + n * .004; dc *= .55 + .75 * n + .25 * z;"
 ## The same wool from where the camera runs: the weave is thinner than a pixel, so only its average colour is left
@@ -42,10 +42,10 @@ func _init(p_shadows: Texture2D) -> void:
 
 	# Noha's coat is grown and baked in Blender: tools/noha.py
 	coat = _pbr("#fff", { "rough": 0.58, "maps": "noha", "rim": 0.5 })
-	liver = _pbr("#fff", { "rough": 0.52, "maps": "noha", "normal": 0.4, "rim": 0.45 })
+	liver = _pbr("#fff", { "rough": 0.68, "maps": "noha", "normal": 0.4, "rim": 0.25 })
 	ear = _pbr("#fff", { "rough": 0.85, "maps": "noha", "normal": 0.25, "rim": 0.12, "through": 0.35, "double": true }) # brown all over: any gleam on them reads as white hair
 	nose = _pbr("#43261e", { "rough": 0.36, "reflect": 0.6, "glsl": "float c = vn(p * 480.); H = c * .0004; dc *= .75 + .4 * c;" })
-	eye = _pbr("#fff", { "rough": 0.06, "reflect": 1.3, "glsl": EYE })
+	eye = _pbr("#fff", { "rough": 0.10, "reflect": 0.9, "glsl": EYE })
 	mouth = _pbr("#3a1216", { "rough": 0.5 })
 	tongue = _pbr("#c4545c", { "rough": 0.38, "through": 0.22, "rim": 0.25, "glsl": "float k = vn(p * 620.); H = k * .00012; dc *= (.86 + .22 * vn(p * 45.)) * (.94 + .12 * k); dc = mix(dc * vec3(.55, .42, .45), dc, smoothstep(.10, .20, -(p.z - HEAD.z) / HSC)); RG = .8 + .5 * k;" })
 	strap = _pbr("#15161a", { "rough": 0.65, "rim": 0.5 })
