@@ -1,6 +1,6 @@
 extends Node3D
 ## The game: joins the rules with what is seen and heard. See prototipo/src/main.js.
-## For tests, after `--`: --at=seconds [--dist=metres] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--lesson=step, and stops at the last moment of it] [--touch] [--treats=n] [--do=settings|hall|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
+## For tests, after `--`: --at=seconds [--dist=metres] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--lesson=step, and stops at the last moment of it] [--touch] [--treats=n] [--do=settings|hall|badge|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
 
 const LEAD := 2.3 # metres between the walker and the dog
 const GREETING := Vector3(0.62, -0.62, 2.6) # where the camera of the menu looks: almost straight at her face, and down on her
@@ -214,6 +214,9 @@ func _freeze() -> void:
 	match args.get("do", ""):
 		"settings": ui._open_settings()
 		"hall": ui.open_hall()
+		"badge":
+			ui.open_hall()
+			ui._hall._blocks.free[2][int(args.get("badge", 0))].tapped.emit()
 		"pause": _pause()
 		"end": # falls, and the panel has time to come and settle
 			if mode == "menu": _start()

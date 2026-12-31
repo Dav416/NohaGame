@@ -633,6 +633,7 @@ static func _put(o: Control, x: float, y: float) -> void: o.set_meta("at", Vecto
 func settings_open() -> bool: return _settings.visible
 ## Closes the page that is open. False when there was none.
 func close_sheet() -> bool:
+	if _hall.visible and _hall.put_away(): return true
 	for s: Sheet in [_settings, _hall]:
 		if s.visible:
 			s.close()
@@ -662,6 +663,11 @@ class Hall extends Sheet:
 	var _title := Look.Words.new("Medallas y trofeos", 32, 700)
 	var _have := Look.Words.new("", 18, 800, Look.AMBER)
 	var _bits: TextureRect
+	var _near := Control.new()
+	var _near_words: Array[Look.Words] = [Look.Words.new("", 24, 800), Look.Words.new("", 16, 500, Look.PALE)]
+	var _near_card := Rect2()
+	var _badge: Badge
+	var _best: Records
 	var _blocks := {} # mode: [heading, what comes next, its Badges]
 	var _done := Look.Tap.new("Listo", 17, 800, Color.WHITE, Look.pill(Look.ORANGE, 24))
 	static func picture(mode: String, i: int) -> String: return "%s_%s_%s" % [Rewards.GOALS[mode][i].kind, Rewards.metal(mode, i), mode]
@@ -678,13 +684,52 @@ class Hall extends Sheet:
 			body.add_child(block[1])
 			for i in Rewards.GOALS[mode].size():
 				var b := Badge.new(picture(mode, i), Rewards.GOALS[mode][i])
+				b.tapped.connect(func() -> void: _look_at(b, mode))
 				body.add_child(b)
 				block[2].append(b)
 			_blocks[mode] = block
 		_done.tapped.connect(close)
 		foot.add_child(_done)
 		fill = _fill
+		_near.mouse_filter = MOUSE_FILTER_STOP
+		_near.visible = false
+		_near.draw.connect(_draw_near)
+		_near.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed: put_away())
+		for w in _near_words:
+			w.centred = true
+			w.balanced = true
+			_near.add_child(w)
+		add_child(_near)
+	## One of them, large, with what it gives. A tap anywhere puts it away.
+	func _look_at(b: Badge, mode: String) -> void:
+		_badge = b
+		var record := _best.best(mode)
+		_near_words[0].text = Rewards.title(b.goal)
+		_near_words[1].text = "%s. %s" % [HEADS[mode], ("Te dio %s croquetas." if b.won else "Da %s croquetas. Te faltan " + Rewards.number(maxi(1, b.goal.at - record)) + " m.") % Rewards.number(Rewards.prize(b.goal))]
+		_near.size = size
+		var wide := minf(320, size.x - 48)
+		var tall := minf(220, size.y * 0.42)
+		var words := _near_words[0].fit(wide - 40) + 6 + _near_words[1].fit(wide - 40)
+		_near_card = Rect2((size.x - wide) / 2, (size.y - tall - words - 68) / 2, wide, tall + words + 68)
+		_near_words[0].position = _near_card.position + Vector2(20, 24 + tall + 16)
+		_near_words[1].position = _near_words[0].position + Vector2(0, _near_words[0].size.y + 6)
+		_near.accessibility_name = "%s. %s" % [_near_words[0].text, _near_words[1].text]
+		_near.visible = true
+		_near.queue_redraw()
+	## False when none was open.
+	func put_away() -> bool:
+		var was := _near.visible
+		_near.visible = false
+		return was
+	func _draw_near() -> void:
+		_near.draw_rect(Rect2(Vector2.ZERO, _near.size), Color("#1a0f08", 0.7))
+		_near.draw_style_box(Look.pill(Look.EARTH.darkened(0.25), 24, 2, Look.AMBER if _badge.won else Look.EARTH), _near_card)
+		var tall := _near_words[0].position.y - _near_card.position.y - 40
+		_near.draw_texture_rect(Look.picture(_badge.picture), Rect2(_near_card.get_center().x - tall / 2.4, _near_card.position.y + 24, tall / 1.2, tall), false, Color.WHITE if _badge.won else Color(0, 0, 0, 0.55))
 	func show_all(all: Rewards, best: Records) -> void:
+		_best = best
+		put_away()
 		_have.text = "Tienes %s croquetas" % Rewards.number(all.treats)
 		for mode: String in _blocks:
 			var goal := all.next(mode)
@@ -693,7 +738,11 @@ class Hall extends Sheet:
 			if goal.is_empty(): said += "¡Ganaste todo lo de este modo!"
 			else: said += "Te faltan %s m para %s %s." % [Rewards.number(maxi(1, goal.at - record)), "la" if goal.kind == "medal" else "el", Rewards.title(goal).to_lower()]
 			_blocks[mode][1].text = said
-			for b: Badge in _blocks[mode][2]: b.show_won(all.has(mode, b.goal.at))
+			var count := 0
+			for b: Badge in _blocks[mode][2]:
+				b.show_won(all.has(mode, b.goal.at))
+				if b.won: count += 1
+			_blocks[mode][0].text = "%s · %d de %d" % [HEADS[mode], count, _blocks[mode][2].size()]
 	func _fill(wide: float, small: bool, short: bool) -> Array:
 		_title.px = 24 if short else 28 if small else 32
 		Screens._put(_title, 0, 0)
@@ -720,14 +769,14 @@ class Hall extends Sheet:
 		return [y, 56.0]
 
 ## A medal or a trophy with its metres below: in the dark until it is won.
-class Badge extends Control:
+class Badge extends Look.Tap:
 	var goal: Dictionary
 	var won := false
-	var _picture: String
-	func _init(picture: String, p_goal: Dictionary) -> void:
-		_picture = picture
+	var picture: String
+	func _init(p_picture: String, p_goal: Dictionary) -> void:
+		super()
+		picture = p_picture
 		goal = p_goal
-		mouse_filter = MOUSE_FILTER_IGNORE
 	func show_won(on: bool) -> void:
 		won = on
 		accessibility_name = "%s, %s" % [Rewards.title(goal), "ganado" if on else "por ganar"]
@@ -736,7 +785,7 @@ class Badge extends Control:
 		var high := 80.0
 		var r := Rect2((size.x - high / 1.2) / 2, 0, high / 1.2, high)
 		if not won: draw_style_box(Look.pill(Color(1, 1, 1, 0.07), 14), Rect2((size.x - 76) / 2, -4, 76, high + 6))
-		draw_texture_rect(Look.picture(_picture), r, false, Color.WHITE if won else Color(0, 0, 0, 0.55))
+		draw_texture_rect(Look.picture(picture), r, false, Color.WHITE if won else Color(0, 0, 0, 0.55))
 		var f := Look.font(700 if won else 500)
 		var said := "%s m" % Rewards.number(goal.at)
 		draw_string(f, Vector2((size.x - f.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) / 2, high + 20), said, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Look.CREAM if won else Color(Look.PALE, 0.75))

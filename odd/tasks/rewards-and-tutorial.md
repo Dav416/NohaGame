@@ -15,8 +15,9 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 
 - [x] T1 (S1, S3) Kibble. Inline.
 - [x] T2 (S2, S3) Medals, trophies and their hall. Inline.
-- [ ] T3 (S4, S5) Guided tutorial instead of the page of instructions. Inline.
-- [ ] T4 Documents, and the user plays it.
+- [x] T3 (S4, S5) Guided tutorial instead of the page of instructions. Inline.
+- [x] T4 (S2) The hall complete: how many of each mode, and each one up close. Inline.
+- [ ] T5 The user plays it and approves the numbers and the words.
 
 ## Log
 
@@ -24,3 +25,6 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 - L2 (2026-12-31), the user, while T1 was being made: "puedes avanzar en algo también y es que en lugar de tener un menú de instrucciones, hacer un un tutorial corto guiado donde la app le muestre al usuario como jugar y qu el usuario debe seguir es decir por ejemplo muevete a la izquierda, derecha y que el usuario lo haga, birncar, esquivar, coger los huesos , etc. y que no cuente los metros mientras el usuario acaba esa parte, esto seria la primera vez que el usuario ingresa"
 - L3, why stages 7 and 8: they need neither the lake nor the Redmi. Stage 6 (new dangers) changes the rules and how hard the game is, so it waits for the user. The goals may move after stage 6: they are data.
 - L4, decisions: kibble is also given when leaving from the pause, as the plan proposes, and nothing before the chase starts. Records from before win their medals, with their prizes, the first time. Checks: rewards.gd 23, touch.gd menu and run pass, pictures upright and lying down.
+- L5 (2026-12-31), the user: "Y si acabas esto puedes seguir con el salón de premios es decir trofeos y medallas"
+- L6, the tutorial (app/src/lesson.gd) is the rules of the game with an empty path where each obstacle comes from a lesson. It takes only the gesture it asks for, time almost stops at the last moment to act, a miss is asked again, and nobody loses. The page of instructions was removed. It can be skipped with "Omitir", and leaving it halfway shows it again next time. Whoever already closed the old page does not get it by itself: it is in "Cómo jugar", which is no longer in the pause because it would lose the run.
+- L7, checks on feat/tutorial: rewards.gd, lesson.gd, steps.gd and the parity of the rules (63061 lines the same) pass; touch.gd passes in its three parts, menu, run and lesson. Not tried on a phone nor with a person who has never played.
