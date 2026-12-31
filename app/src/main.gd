@@ -374,6 +374,7 @@ func _warm_up(first: bool) -> void:
 ## How the run is going on this phone, for trial builds.
 func _measured(ms: float) -> void:
 	if mode == "play" and not _hidden and not stage.kept: _meter.frame(ms, game, game.t)
+	elif mode in ["menu", "end"]: _meter.rest(ms)
 	var show := mode in ["pause", "end"]
 	if show and not _meter.visible: _meter.text = _meter.report("%s %s, escala %d %%, %d m" % [ProjectSettings.get_setting("application/config/version", ""), preset, roundi(stage.scale * 100), floori(game.dist)])
 	_meter.visible = show
