@@ -2,7 +2,7 @@
 
 Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el modo libre y retador en el competitivo. El cambio se hace por etapas, para que el juego crezca de manera uniforme y siempre se pueda jugar.
 
-**La app nativa:** el juego ya existe también como app de Android hecha en Godot, en `app/`. Partió como réplica del prototipo y ya lo mejora en calidad, carga, corazones y la cara de Noha, aprobada el 30/12/2026. Su versión actual es la 0.8.0: ver [APP.md](APP.md).
+**La app nativa:** el juego ya existe también como app de Android hecha en Godot, en `app/`. Partió como réplica del prototipo y ya lo mejora en calidad, carga, corazones y la cara de Noha, aprobada el 30/12/2026. Su versión actual es la 0.8.1: ver [APP.md](APP.md).
 
 **Ahora:** la app tiene seis paisajes, y en competitivo cada uno trae su peligro y su animal. Todo está aprobado en el Redmi, donde Media va a unos 44 cuadros por segundo, sin tirones. Las etapas 1, 2, 5 y 6 están terminadas, y la 7 y la 8, hechas en la app. **Lo que sigue:** la tienda y la colección (etapa 9). De la 3 queda lo que está en [Para retomar](#para-retomar).
 
@@ -47,7 +47,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Instalar la app 0.8.0 en el Redmi** y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar). El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
+2. **Instalar la app 0.8.1 en el Redmi** y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar). El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
 3. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo, el bosque nevado y el lago en primavera también. El pueblo, la alta montaña y el parque de noche también: los seis paisajes están conectados y aprobados en la 0.5.1, que en el Redmi corre sin tirones. La versión web se queda con dos paisajes: actualizarla quedó para mucho después (decidido el 31/12/2026). Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
 
 Cuando se retome el rendimiento:

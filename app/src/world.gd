@@ -43,6 +43,7 @@ var _leash := ArrayMesh.new()
 var _flag := Node3D.new()
 var _cloth: ShaderMaterial
 var _sign: Banner
+var _sewn: Array = [] # the last flag that was painted: [metres, picture]
 var _confetti: MultiMeshInstance3D
 var _party := 9.0 # seconds since it began
 var _party_from := 0.0
@@ -592,7 +593,9 @@ func _pennant() -> void:
 	_sign = Banner.new()
 	add_child(_sign)
 	_cloth = Materials.scenery("cloth", {})
-	_sign.painted.connect(func(picture: Texture2D) -> void: _cloth.set_shader_parameter("map", picture))
+	_sign.painted.connect(func(picture: Texture2D, metres: int) -> void:
+		_sewn = [metres, picture]
+		if goalpost == metres: _cloth.set_shader_parameter("map", picture))
 	_add(_flag, Shapes.get_mesh("cloth"), _cloth, Stage.ACTORS)
 	_add(_flag, Shapes.get_mesh("beam"), gold, Stage.ACTORS).position.y = FLAG_TOP
 	_add(_flag, Shapes.plane(HALF * 2, 0.36, true), Materials.scenery("plain", { "color": Vector3(0.75, 0.02, 0.02) }), Stage.ACTORS).position.y = 0.025
@@ -604,7 +607,11 @@ func mark(metres: int) -> void:
 	goalpost = metres
 	_flag.position = Vector3(0, 0, -metres)
 	_flag.visible = false
-	if metres: _sign.paint(metres)
+	if _sewn and _sewn[0] == metres: _cloth.set_shader_parameter("map", _sewn[1])
+	elif metres: _sign.paint(metres)
+## Paints the flag of the next run while there is time, for it takes several frames. The one of this run stays as it is.
+func sew(metres: int) -> void:
+	if metres: await _sign.paint(metres)
 func _wave(dist: float, t: float) -> void:
 	var ahead := goalpost - dist
 	_flag.visible = goalpost > 0 and ahead > -5 and ahead < 125

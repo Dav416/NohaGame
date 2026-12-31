@@ -332,7 +332,7 @@ func prepare(record: String) -> void:
 	var now := "%s %s %s %s" % [_call.px, _triumph_words.px, _title.px, _metres.px]
 	if now == _made: return
 	_made = now
-	for name: String in ["coin_triumph", "coin_panel", "heart_0", "heart_1", "heart_2", "bone_0", "bone_1", "bone_2", "bone_3", "piece_0", "piece_1", "piece_2", "tug"]: Look.picture(name)
+	for name: String in ["coin_triumph", "coin_panel", "coin_face", "goal", "treat", "heart_0", "heart_1", "heart_2", "bone_0", "bone_1", "bone_2", "bone_3", "piece_0", "piece_1", "piece_2", "tug"]: Look.picture(name)
 	var all: Array[Control] = []
 	for one: Array in [[_call, SAID], [_triumph_words, record], [_title, record + "¡Al suelo! Pausa"], [_metres, "0123456789 m"]]:
 		var like: Look.Words = one[0]

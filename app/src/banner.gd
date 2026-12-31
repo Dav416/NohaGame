@@ -1,7 +1,7 @@
 class_name Banner extends SubViewport
 ## Draws the banner of the record, with its metres and Noha's coin, and hands it over as a picture.
 
-signal painted(picture: Texture2D)
+signal painted(picture: Texture2D, metres: int)
 
 const W := 1024.0
 const H := 376.0
@@ -28,9 +28,12 @@ func paint(metres: int) -> void:
 	await RenderingServer.frame_post_draw
 	if _says != metres: return
 	var i := get_texture().get_image()
-	i.fix_alpha_edges()
-	i.generate_mipmaps() # it is seen from very far away
-	painted.emit(ImageTexture.create_from_image(i))
+	var task := WorkerThreadPool.add_task(func() -> void:
+		i.fix_alpha_edges()
+		i.generate_mipmaps()) # it is seen from very far away
+	while not WorkerThreadPool.is_task_completed(task): await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	if _says == metres: painted.emit(ImageTexture.create_from_image(i), metres)
 
 ## The outline, `d` pixels inside the edge: a cloth with a rounded tongue in the middle.
 static func _shape(d: float) -> PackedVector2Array:

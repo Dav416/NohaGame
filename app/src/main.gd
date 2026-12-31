@@ -129,7 +129,8 @@ func _connect() -> void:
 	ui.mode_chosen.connect(func(k: String) -> void:
 		kind = k
 		store.write("noha-mode", k)
-		ui.say(_about(), "Salir a pasear"))
+		ui.say(_about(), "Salir a pasear")
+		world.sew(records.best(kind)))
 	ui.quality_chosen.connect(func(k: String) -> void:
 		preset = k
 		store.write("noha-quality", k)
@@ -172,6 +173,7 @@ func _load() -> void:
 	_tick(0.001)
 	ui.kind = kind
 	ui.panel("Noha", _about(), "Salir a pasear", "menu")
+	world.sew(records.best(kind))
 	ui.ready_to_play(not fixed)
 	if args.has("at"):
 		_freeze()
@@ -399,6 +401,7 @@ func _keep() -> void:
 ## The panel after a run, with the coin and in gold when it was the furthest.
 func _finish(title: String, text: String, button: String) -> void:
 	var metres := floori(game.dist)
+	world.sew(records.best(kind)) # while he reads the panel, and not on setting out
 	ui.gift(_prize, rewards)
 	if _broke(): ui.panel(RECORD, "Llegaste a %d m. %s" % [metres, "Superaste tu récord de %d m." % _record if _record else "Es tu primer récord."], button, mode, true)
 	else: ui.panel(title, text, button, mode)

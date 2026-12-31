@@ -34,6 +34,12 @@ func _run() -> void:
 	_is("a save never writes over the only copy", "first" in old.get_as_text())
 	old.close()
 	_is("and leaves the new one", Store.new().read("noha-records") == "second" and not FileAccess.file_exists(FILE + ".new"))
+	var same := Store.new()
+	DirAccess.remove_absolute(FILE)
+	same.write("noha-records", "second")
+	_is("what is already kept is not written again", not FileAccess.file_exists(FILE))
+	same.write("noha-records", "third")
+	_is("and what changes is", Store.new().read("noha-records") == "third")
 	# As the trial versions left it
 	var trial := Store.new()
 	trial.write("noha-trial", "0.3.0")
