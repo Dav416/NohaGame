@@ -1,37 +1,881 @@
 class_name Screens extends Control
-signal gone
-signal left
+## Everything that is not the park: the marker, the menu and the panels, how to play and the settings.
+## Places and sizes are those of prototipo/style.css, in its pixels; `small`, `short` and `lying` are its media queries.
+
+signal gone ## out for a walk, or back to it
+signal left ## out of a run
 signal paused
 signal mode_chosen(k: String)
 signal quality_chosen(k: String)
 signal defaults_asked
-var kind := "free"
-var humming := true
-func _init(_s: GameSound, _st: Store) -> void: pass
-func arrange(s: Vector2, _dpr: float) -> void: size = s
-func loading(_k: float) -> void: pass
-func say(_t: String, _b: String) -> void: pass
-func panel(_a: String, _b: String, _c: String, _m: String, _r := false) -> void: pass
-func ready_to_play(_q: bool) -> void: pass
-func open_guide() -> void: pass
-func hide_panel() -> void: pass
-func busy(_on: bool) -> void: pass
-func show_quality(_p: String) -> void: pass
-func triumph(_t: String) -> void: pass
-func call_out(_t: String) -> void: pass
-func play(_r: bool) -> void: pass
-func hearts(_hp: int) -> void: pass
-func menu() -> void: pass
-func settings_open() -> bool: return false
-func guide_open() -> bool: return false
-func close_sheet() -> bool: return false
-func set_sound(_on: bool) -> void: pass
-func hurt() -> void: pass
-func bone(_s: String, _n: int) -> void: pass
-func swell(_n: String) -> void: pass
-func lose_piece(_n: int) -> void: pass
-func tug(_d: int) -> void: pass
-func quiet() -> void: pass
-func progress(_k: float) -> void: pass
-func metres(_m: int) -> void: pass
-func room() -> Dictionary: return { "left": -0.9, "right": 0.9, "bottom": 1 - (2 * (572.0 - 8)) / 800, "top": 0.9 }
+signal settings_closed
+
+const PAD := Look.PAD
+
+var kind := "free": set = _set_kind
+var humming := true ## the speaker of the menu turns off the music there, and only there
+var calm := false
+var _sound: GameSound
+var _store: Store
+var _mixer: Mixer
+var _mode := "loading"
+var _ready_now := false
+var _small := true
+var _short := false
+var _lying := false
+var _edge := Rect2() # what the notch and the bars of the phone take from each side: left, top, right, bottom
+var _record := false
+var _clock := 0.0
+var _started := {} # when each effect started
+
+var _cover := ColorRect.new()
+var _hurt := ColorRect.new()
+# marker
+var _hud := Control.new()
+var _hearts := Control.new()
+var _hp := 6
+var _metres := Look.Words.new("0 m", 20)
+var _pause_button := Look.Tap.new("II", 14, 800, Look.CREAM, Look.pill(Color(0, 0, 0, 0.4), 22, 2, Look.CREAM))
+var _bar := Control.new()
+var _progress := 0.0
+var _bone := Control.new()
+var _bone_state := ""
+var _pieces := 0
+var _bone_alpha := 1.0
+var _call := Look.Words.new("", 30, 800)
+var _triumph := Control.new()
+var _triumph_words := Look.Words.new("", 46, 800)
+var _tug := TextureRect.new()
+var _tug_way := 0
+# panel
+var _panel := Control.new()
+var _title := Look.Words.new("Noha", 46, 700)
+var _text := Look.Words.new("Cargando…", 18)
+var _modes := Look.Choice.new({ "free": "Libre", "competitive": "Competitivo" })
+var _go := Look.Tap.new("Salir a pasear", 20, 800, Color.WHITE)
+var _more: Array[Look.Tap] = []
+var _tune := Look.Tap.new("", 0, 0, Look.CREAM, Look.pill(Color(0, 0, 0, 0.4), 22, 2, Look.CREAM))
+var _coin_at := Rect2()
+# sheets
+var _guide: Sheet
+var _settings: Sheet
+var _quality := Look.Choice.new({ "low": "Baja", "medium": "Media", "high": "Alta" })
+var _switch := Switch.new()
+var _rows := {}
+var _heads: Array = []
+var _volumes := Control.new()
+var _sampled := -1000
+
+func _init(sound: GameSound, store: Store) -> void:
+	_sound = sound
+	_store = store
+	_mixer = Mixer.new(store.read("noha-sound"))
+	mouse_filter = MOUSE_FILTER_IGNORE
+	calm = DisplayServer.accessibility_should_reduce_animation() == 1
+	_sound.on = store.read("noha-muted") != "1"
+	humming = store.read("noha-menu-quiet") != "1"
+	_cover.color = Look.DARK
+	_cover.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_cover)
+	_make_hud()
+	_make_panel()
+	_make_guide()
+	_make_settings()
+	_show_volumes()
+	accessibility_live = AccessibilityServer.LIVE_POLITE
+
+static func _layer(o: Control, draw: Callable) -> Control:
+	o.mouse_filter = MOUSE_FILTER_IGNORE
+	o.draw.connect(draw)
+	return o
+## Draws a picture that was made with room for its shadow: `r` is the picture itself, and `at` how wide it was thought.
+static func _shaded(on: Control, name: String, r: Rect2, thought: float) -> void: on.draw_texture_rect(Look.picture(name), r.grow(PAD * r.size.x / thought), false)
+
+# ---------- the marker
+
+func _make_hud() -> void:
+	_hud.mouse_filter = MOUSE_FILTER_IGNORE
+	_hud.visible = false
+	add_child(_hud)
+	var red := ShaderMaterial.new() # box-shadow: inset 0 0 150px 40px
+	red.shader = Shader.new()
+	red.shader.code = """shader_type canvas_item;
+uniform vec2 size = vec2(1.);
+float much(float x) { x *= .0133333; float s = sign(x), a = abs(x); return .5 + .5 * s * (1. - exp(-1.2 * a * a - .777 * a - .0 )); }
+void fragment() { vec2 p = UV * size, a = p - 40., b = size - 40. - p; COLOR = vec4(.702, .0706, .0392, .8 * (1. - much(a.x) * much(b.x) * much(a.y) * much(b.y)) * COLOR.a); }"""
+	_hurt.material = red
+	_hurt.mouse_filter = MOUSE_FILTER_IGNORE
+	_hurt.visible = false
+	add_child(_hurt)
+	move_child(_hurt, 1)
+	_hud.add_child(_layer(_hearts, func() -> void:
+		var w := _hearts.size.x / 3.0 - 4
+		for i in 3: _shaded(_hearts, "heart_%d" % clampi(_hp - i * 2, 0, 2), Rect2(i * (w + 6), 0, w, w * 30 / 32), 26)))
+	_hud.add_child(_layer(_bar, _draw_bar))
+	_metres.shadows = [[2, 6, Color(0, 0, 0, 0.667)]]
+	_hud.add_child(_metres)
+	_hud.add_child(_layer(_bone, _draw_bone))
+	_pause_button.words.shadows = [[2, 6, Color(0, 0, 0, 0.667)]]
+	_pause_button.accessibility_name = "Pausa"
+	_pause_button.tapped.connect(paused.emit)
+	_hud.add_child(_pause_button)
+
+	_call.centred = true
+	_call.shadows = [[3, 14, Color(0, 0, 0, 0.733)]]
+	_call.visible = false
+	add_child(_call)
+	_triumph.visible = false
+	_triumph_words.centred = true
+	_triumph_words.line = 1.15
+	_triumph_words.spacing = -0.03
+	_triumph_words.gold = true
+	_triumph_words.shadows = [[6, 16, Color(0, 0, 0, 0.667)], [3, 2, Color("#5a1206")]]
+	_triumph.add_child(_triumph_words)
+	add_child(_layer(_triumph, _draw_triumph))
+	_tug.texture = Look.picture("tug")
+	_tug.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_tug.mouse_filter = MOUSE_FILTER_IGNORE
+	_tug.visible = false
+	add_child(_tug)
+
+func _draw_bar() -> void:
+	var w := _bar.size.x
+	_bar.draw_style_box(Look.pill(Color(0, 0, 0, 0.4), 8, 2, Look.CREAM), Rect2(0, 0, w, 16))
+	var long := (w - 4) * _progress
+	if long > 0.5: # squeezed as a whole, as the prototype does to repaint nothing
+		var above := PackedVector2Array()
+		var below := PackedVector2Array()
+		for x: float in [0.0, 0.4, 1.5, 3.0, 6.0, w - 10, w - 7, w - 5.5, w - 4.4, w - 4]: # cut by the round ends of the bar
+			var at := minf(x, long)
+			var near := clampf(6 - minf(at, w - 4 - at), 0, 6)
+			var high := sqrt(36 - near * near)
+			above.append(Vector2(2 + at, 8 - high))
+			below.append(Vector2(2 + at, 8 + high))
+			if x >= long: break
+		for i in above.size() - 1:
+			var one := Look.AMBER.lerp(Look.ORANGE, (above[i].x - 2) / long)
+			var two := Look.AMBER.lerp(Look.ORANGE, (above[i + 1].x - 2) / long)
+			_bar.draw_primitive(PackedVector2Array([above[i], above[i + 1], below[i + 1], below[i]]), PackedColorArray([one, two, two, one]), PackedVector2Array())
+	_bar.draw_texture_rect(Look.picture("goal"), Rect2(w - 2 + 22, 2 + 6 - 31 * 0.6, 22, 31), false)
+	_shaded(_bar, "coin_face", Rect2(2 + long - 26, 8 - 26, 52, 52), 52)
+
+func _draw_bone() -> void:
+	var w := _bone.size.x
+	_shaded(_bone, "bone_%d" % _pieces, Rect2(0, 0, w, w * 41 / 86), 88)
+	var t := _since("piece") / 0.75
+	if t >= 1: return
+	t = Look.ease_in(t)
+	var k := t / 0.25 if t < 0.25 else (t - 0.25) / 0.75
+	var u := w / 86
+	var at := Vector2(-3, -7) * k if t < 0.25 else Vector2(-3, -7).lerp(Vector2(-9, 46), k)
+	_bone.draw_set_transform((Vector2(3, 3) + at) * u, deg_to_rad(-6 * k if t < 0.25 else lerpf(-6, -40, k)))
+	_bone.draw_texture_rect(Look.picture("piece_%d" % _pieces), Rect2(-3 * u, -3 * u, w, w * 41 / 86), false, Color(1, 1, 1, 1 if t < 0.25 else 1 - k))
+
+func _draw_triumph() -> void:
+	var t := _since("triumph")
+	var turn := cos(TAU * Look.ease_out(fmod(t, 0.75) / 0.75)) if t < 1.5 and not calm else 1.0
+	var c := _coin_at
+	_triumph.draw_set_transform(c.get_center(), 0, Vector2(turn if absf(turn) > 0.01 else 0.01, 1))
+	_shaded(_triumph, "coin_triumph", Rect2(-c.size / 2, c.size), 72)
+
+func _since(what: String) -> float: return _clock - _started.get(what, -1000.0)
+func _mark(what: String) -> void: _started[what] = _clock
+
+func play(with_record: bool) -> void:
+	_mode = "play"
+	_hud.visible = true
+	_bar.visible = with_record
+	_metres.color = Look.CREAM
+	_metres.queue_redraw()
+	quiet()
+	_triumph.visible = false
+	hide_panel()
+	_place()
+func menu() -> void:
+	_hud.visible = false
+	quiet()
+	_triumph.visible = false
+func hearts(hp: int) -> void:
+	_hp = hp
+	_hearts.accessibility_name = "Vidas: %s de 3" % String.num(hp / 2.0, 1).trim_suffix(".0")
+	_hearts.queue_redraw()
+func metres(m: int) -> void:
+	var now := "%d m" % m
+	if now == _metres.text: return
+	_metres.text = now
+	_metres.size.x = _metres.across(now)
+	_metres.position.x = size.x - _edge.size.x - 74 - _metres.size.x
+func progress(k: float) -> void:
+	if k == _progress: return
+	_progress = k
+	_bar.queue_redraw()
+func bone(state: String, pieces: int) -> void:
+	if state == _bone_state and pieces == _pieces: return
+	_bone_state = state
+	_pieces = pieces
+	_bone.visible = state != ""
+	_bone.accessibility_name = "Hueso: en espera" if state == "rest" else "Hueso: %d de %d trozos" % [pieces, Rules.BONE_PIECES]
+	_bone.queue_redraw()
+func lose_piece(left_: int) -> void:
+	_pieces = left_
+	_mark("piece")
+func swell(what: String) -> void: _mark("swell " + what)
+func hurt() -> void: _mark("hurt")
+func call_out(text: String) -> void:
+	_call.text = text
+	_call.fit(size.x)
+	_call.accessibility_name = text
+	_mark("call")
+	_call.visible = true
+func triumph(text: String) -> void:
+	_metres.color = Color("#ffd34d")
+	_metres.queue_redraw()
+	_call.visible = false
+	_triumph_words.text = text
+	_mark("triumph")
+	_triumph.visible = true
+	_place()
+## The arrow of the pull: towards where she pulls, or 0 to hide it.
+func tug(way: int) -> void:
+	_tug_way = way
+	_tug.visible = way != 0
+	_tug.flip_h = way < 0
+	_mark("tug")
+func quiet() -> void:
+	_call.visible = false
+	tug(0)
+
+# ---------- the panel
+
+func _make_panel() -> void:
+	add_child(_layer(_panel, _draw_panel))
+	_title.centred = true
+	_title.line = 1
+	_title.spacing = -0.02
+	_title.shadows = [[4, 18, Color(0, 0, 0, 0.667)]]
+	_text.centred = true
+	_text.balanced = true
+	_modes.chosen.connect(func(k: String) -> void:
+		kind = k
+		mode_chosen.emit(k))
+	_go.box = Look.pill(Look.ORANGE, 27)
+	_go.box.shadow_color = Color(0, 0, 0, 0.25)
+	_go.box.shadow_size = 11
+	_go.box.shadow_offset = Vector2(0, 5)
+	_go.tapped.connect(gone.emit)
+	for one: Array in [["Cómo jugar", open_guide], ["Configuración", _open_settings], ["Salir", left.emit]]:
+		var t := Look.Tap.new(one[0], 17, 600)
+		t.underlined = true
+		t.tapped.connect(one[1])
+		_more.append(t)
+	for o: Control in [_title, _text, _modes, _go] + _more: _panel.add_child(o)
+	_tune.icon = Look.picture("loud")
+	_tune.accessibility_name = "Silenciar la música del menú"
+	_tune.tapped.connect(func() -> void:
+		if _heard(): _hum(false)
+		else:
+			_hum(true)
+			set_sound(true)
+			_unmute("music")
+			_sound.start())
+	add_child(_tune)
+
+func _set_kind(k: String) -> void:
+	kind = k
+	_modes.value = k
+func _hum(on: bool) -> void:
+	humming = on
+	_remember_no("noha-menu-quiet", on)
+func _remember_no(key: String, on: bool) -> void:
+	if on: _store.forget(key)
+	else: _store.write(key, "1")
+func _heard() -> bool: return humming and _sound.live() and _mixer.gain("music") > 0
+
+func _draw_panel() -> void:
+	const EARTH := Color("#1a0f08")
+	var s := _panel.size
+	var ink := PackedColorArray([Color(EARTH, 0), Color(EARTH, 0), Color(EARTH, 0.902), Color(EARTH, 0.902)])
+	var k := 0.26 * s.x if _lying else 0.38 * s.y
+	for r: Array in ([[Rect2(0, 0, k, s.y), 0], [Rect2(k, 0, s.x - k, s.y), 2]] if _lying else [[Rect2(0, 0, s.x, k), 0], [Rect2(0, k, s.x, s.y - k), 2]]):
+		var b: Rect2 = r[0]
+		var a: Color = ink[r[1]]
+		var z: Color = ink[2]
+		_panel.draw_polygon(PackedVector2Array([b.position, Vector2(b.end.x, b.position.y), b.end, Vector2(b.position.x, b.end.y)]), PackedColorArray([a, z, z, a] if _lying else [a, a, z, z]))
+	if _record: _shaded(_panel, "coin_panel", _coin_panel, 84)
+var _coin_panel := Rect2()
+
+func loading(k: float) -> void: say("Cargando… %d%%" % roundi(k * 100), _go.words.text)
+func say(text: String, button: String) -> void:
+	_text.text = text
+	_go.words.text = button
+	_place()
+func panel(title: String, text: String, button: String, mode: String, record := false) -> void:
+	_mode = mode
+	_record = record
+	_title.text = title
+	_title.gold = record
+	_title.shadows = [[6, 16, Color(0, 0, 0, 0.667)], [3, 2, Color("#5a1206")]] if record else [[4, 18, Color(0, 0, 0, 0.667)]]
+	_triumph.visible = false if mode == "pause" else _triumph.visible
+	_panel.visible = true
+	say(text, button)
+func hide_panel() -> void:
+	_panel.visible = false
+	if _cover.visible: _cover.visible = false
+func ready_to_play(_with_quality: bool) -> void:
+	_ready_now = true
+	_cover.visible = false
+	_sound.start()
+	_place()
+## Where the title starts, or the panel when it is at one side: the camera frames her in what is left. See Framing.
+func room() -> Dictionary:
+	if _lying: return { "left": -0.95, "right": 2 * _panel.position.x / size.x - 0.95, "bottom": -0.9, "top": 0.9 }
+	var top := _panel.position.y + (_coin_panel.position.y if _record else _title.position.y)
+	return { "left": -0.9, "right": 0.9, "bottom": 1 - 2 * (top - 8) / size.y, "top": 0.9 }
+
+# ---------- where everything goes
+
+func arrange(s: Vector2, dpr: float) -> void:
+	size = s
+	if OS.has_feature("mobile"):
+		var safe := Rect2(DisplayServer.get_display_safe_area())
+		var whole := s * dpr
+		if safe.has_area(): _edge = Rect2((safe.position / dpr).max(Vector2.ZERO), ((whole - safe.end) / dpr).max(Vector2.ZERO))
+	_small = s.x <= 640
+	_short = s.y <= 480
+	_lying = _short and s.x > s.y
+	for o: Control in [_cover, _hud, _hurt]:
+		o.position = Vector2.ZERO
+		o.size = s
+	(_hurt.material as ShaderMaterial).set_shader_parameter("size", s)
+	_place()
+
+func _place() -> void:
+	if size.x < 1: return
+	var top := _edge.position.y
+	var right := size.x - _edge.size.x
+	var vw := size.x / 100
+	var heart := clampf(3.4 * vw, 26, 42)
+	_hearts.position = Vector2(_edge.position.x + 22, 18 + top)
+	_hearts.size = Vector2(heart * 3 + 12, heart * 30 / 32)
+	_hearts.pivot_offset = Vector2(0, _hearts.size.y / 2)
+	_hearts.queue_redraw()
+	_metres.px = roundf(clampf(2.6 * vw, 20, 34))
+	_metres.size = Vector2(_metres.across(_metres.text), _metres.high())
+	_metres.position = Vector2(right - 74 - _metres.size.x, 16 + top)
+	_metres.queue_redraw()
+	_pause_button.place(Rect2(right - 18 - 44, 16 + top, 44, 44))
+	_bar.size = Vector2((70 * vw if _small else minf(38 * vw, 560)) + 4, 16)
+	_bar.position = Vector2((size.x - _bar.size.x) / 2, (82 if _small else 34) + top)
+	_bar.queue_redraw()
+	var bone_wide := clampf(9 * vw, 88, 124)
+	_bone.size = Vector2(bone_wide, bone_wide * 41 / 86)
+	_bone.position = Vector2(right - 18 - bone_wide, (122 if _small and _bar.visible else 70) + top)
+	_bone.pivot_offset = _bone.size / 2
+	_bone.visible = _bone_state != ""
+	_call.px = roundf(clampf(5.4 * vw, 30, 64))
+	_call.fit(size.x)
+	_call.position = Vector2(0, 0.24 * size.y)
+	_tug.size = Vector2(110 + 2 * PAD, 84 + 2 * PAD)
+
+	var coin := clampf(10 * vw, 72, 132)
+	_triumph_words.px = roundf(clampf(9 * vw, 46, 118))
+	if _small:
+		var h := _triumph_words.fit(size.x)
+		_triumph.size = Vector2(size.x, coin + 2 + h)
+		_coin_at = Rect2((size.x - coin) / 2, 0, coin, coin)
+		_triumph_words.position = Vector2(0, coin + 2)
+	else:
+		var gap := clampf(2 * vw, 10, 26)
+		var wide := minf(_triumph_words.across(_triumph_words.text) + 2, size.x - coin - gap)
+		var h := _triumph_words.fit(wide)
+		var high := maxf(coin, h)
+		_triumph.size = Vector2(size.x, high)
+		_coin_at = Rect2((size.x - coin - gap - wide) / 2, (high - coin) / 2, coin, coin)
+		_triumph_words.position = Vector2(_coin_at.end.x + gap, (high - h) / 2)
+	_triumph.position = Vector2(0, (122 if _small else 72) + top)
+	_triumph.pivot_offset = _triumph.size / 2
+
+	_tune.place(Rect2(right - 18 - 44, 16 + top, 44, 44))
+	_place_panel()
+	_guide.arrange(size, _edge, _small, _short)
+	_settings.arrange(size, _edge, _small, _short)
+
+func _place_panel() -> void:
+	var from := 24.0
+	var wide := size.x - 48
+	var y := 14.0 if _short else 30.0
+	if _lying:
+		wide = size.x * 0.58 - 24 - maxf(16, _edge.size.x)
+		y = 0
+	_coin_panel = Rect2()
+	if _record:
+		var c := 66.0 if _short else clampf(11 * size.x / 100, 84, 128)
+		_coin_panel = Rect2(from + (wide - c) / 2, y, c, c)
+		var f := Look.font(600)
+		y += c + (0 if _short else 6) + (26.1 - f.get_ascent(18) - f.get_descent(18)) / 2 + f.get_descent(18)
+	_title.px = 40.0 if _short else roundf(clampf(8 * size.x / 100, 46, 96))
+	_title.position = Vector2(from, y)
+	y += _title.fit(wide)
+	var gap := 4.0 if _short else 10.0
+	_text.position = Vector2(from, y + gap)
+	y += gap + _text.fit(wide)
+	_modes.visible = _ready_now and _mode != "pause"
+	_go.visible = _ready_now
+	if _modes.visible:
+		_modes.narrow = size.x <= 350
+		y += maxf(gap, 4 if _short else 12)
+		_modes.position = Vector2(from + (wide - _modes.arrange()) / 2, y)
+		y += 44 + (8 if _short else 16)
+	else: y += gap
+	if _go.visible:
+		var w := maxf(220, _go.wide(28))
+		var h := 48.0 if _short else 54.0
+		_go.place(Rect2(from + (wide - w) / 2, y, w, h))
+		y += h
+	y += 6 if _short else 12
+	var row: Array[Look.Tap] = []
+	for t in _more:
+		t.visible = _ready_now and (t != _more[2] or _mode == "pause")
+		if t.visible: row.append(t)
+	while row:
+		var line: Array[Look.Tap] = []
+		var across := 0.0
+		while row and (line.is_empty() or across + row[0].wide(16) <= wide):
+			across += row[0].wide(16)
+			line.append(row.pop_front())
+		var x := from + (wide - across) / 2
+		for t in line:
+			t.place(Rect2(x, y, t.wide(16), 44))
+			x += t.wide(16)
+		y += 44
+	if _lying:
+		_panel.position = Vector2(size.x * 0.42, 0)
+		_panel.size = Vector2(size.x * 0.58, size.y)
+		var down := 8 + maxf(0, (size.y - 16 - y) / 2)
+		for o: Control in [_title, _text, _modes, _go] + _more: o.position.y += down
+		_coin_panel.position.y += down
+	else:
+		y += (10 if _short else 30) + _edge.size.y
+		_panel.position = Vector2(0, size.y - y)
+		_panel.size = Vector2(size.x, y)
+	_panel.queue_redraw()
+
+func _process(dt: float) -> void:
+	_clock += dt
+	_tune.visible = _ready_now and _mode == "menu"
+	var icon := Look.picture("loud" if _heard() else "quiet")
+	if _tune.visible and _tune.icon != icon:
+		_tune.icon = icon
+		_tune.queue_redraw()
+	if _hurt.visible or _since("hurt") < 0.5:
+		var t := _since("hurt") / 0.5
+		_hurt.visible = t < 1
+		_hurt.color.a = 0.9 * (1 - t)
+	for one: Array in [["swell hearts", _hearts], ["swell bone", _bone]]:
+		var t := _since(one[0]) / 0.6
+		one[1].scale = Vector2.ONE * (1 + 0.35 * (1 - absf(t * 2 - 1)) if t < 1 else 1.0)
+	if _bone.visible:
+		_bone_alpha = move_toward(_bone_alpha, 0.4 if _bone_state == "rest" else 1.0, dt * 2)
+		_bone.modulate.a = _bone_alpha
+		if _since("piece") < 0.8: _bone.queue_redraw()
+	if _call.visible:
+		var t := _since("call") / 1.15
+		if t >= 1 and not calm: _call.visible = false
+		elif not calm:
+			_call.modulate.a = Look.steps([[0, 0], [0.15, 1], [0.7, 1], [1, 0]], t)
+			_call.scale = Vector2.ONE * Look.steps([[0, 0.7], [0.15, 1.06], [0.7, 1], [1, 1]], t)
+	if _triumph.visible:
+		var t := _since("triumph") / 3
+		if t >= 1: _triumph.visible = false
+		elif calm: _triumph.modulate.a = Look.steps([[0, 0], [0.1, 1], [0.85, 1], [1, 0]], t)
+		else:
+			_triumph.modulate.a = Look.steps([[0, 0], [0.09, 1], [0.84, 1], [1, 0]], t)
+			_triumph.scale = Vector2.ONE * Look.steps([[0, 0.3], [0.09, 1.14], [0.15, 0.97], [0.2, 1], [0.84, 1], [1, 1.05]], t)
+			_triumph.position.y = (122 if _small else 72) + _edge.position.y - 14 * Look.steps([[0, 0], [0.84, 0], [1, 1]], t)
+			_triumph.queue_redraw()
+	if _tug.visible:
+		var t := fmod(_since("tug") / 0.3, 2)
+		var way := 0.0 if calm else 16 * _tug_way * smoothstep(0, 1, 1 - absf(t - 1))
+		_tug.position = Vector2(size.x / 2 - 55 - PAD + way, 0.44 * size.y - PAD + 8.5)
+
+# ---------- sheets: a page over everything, that scrolls when it does not fit
+
+class Sheet extends Control:
+	signal closed
+	var body := Control.new()
+	var foot := Control.new()
+	var plate := Panel.new()
+	var scroll := ScrollContainer.new()
+	var most := 780.0
+	var fill: Callable ## (width, small, short) -> [height of the body, height of the footer without its space below]
+	func _init() -> void:
+		visible = false
+		mouse_filter = MOUSE_FILTER_STOP
+		add_child(plate)
+		plate.add_child(scroll)
+		plate.add_child(foot)
+		scroll.add_child(body)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+		body.mouse_filter = MOUSE_FILTER_PASS
+		foot.mouse_filter = MOUSE_FILTER_IGNORE
+	func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), Color("#1a0f08", 0.6))
+	func arrange(whole: Vector2, edge: Rect2, small: bool, short: bool) -> void:
+		size = whole
+		var wide := minf(most, whole.x)
+		var side := 20.0 if small else 32.0
+		var above := 22 + edge.position.y if small else 16.0 if short and most < 780 else 28.0
+		var below := (8.0 if short and most < 780 else 20.0) + edge.size.y
+		var highs: Array = fill.call(wide - side * 2, small, short)
+		var body_high: float = above + highs[0]
+		var foot_high: float = highs[1] + below
+		var high := whole.y if small else minf(whole.y, body_high + foot_high)
+		plate.add_theme_stylebox_override("panel", Look.pill(Look.SHEET, 0 if small else 26))
+		plate.position = Vector2((whole.x - wide) / 2, (whole.y - high) / 2)
+		plate.size = Vector2(wide, high)
+		var room := minf(body_high, high - foot_high)
+		scroll.position = Vector2.ZERO
+		scroll.size = Vector2(wide, room)
+		body.custom_minimum_size = Vector2(wide, body_high)
+		for o: Control in body.get_children(): # what fill() placed from the corner of the page
+			o.position = o.get_meta("at", Vector2.ZERO) + Vector2(side, above)
+		foot.position = Vector2(side, room)
+		foot.size = Vector2(wide - side * 2, foot_high)
+		queue_redraw()
+	func open() -> void:
+		scroll.scroll_vertical = 0
+		visible = true
+	func close() -> void:
+		visible = false
+		closed.emit()
+
+static func _put(o: Control, x: float, y: float) -> void: o.set_meta("at", Vector2(x, y))
+
+func settings_open() -> bool: return _settings.visible
+func guide_open() -> bool: return _guide.visible
+## Closes the page that is open. False when there was none.
+func close_sheet() -> bool:
+	for s: Sheet in [_settings, _guide]:
+		if s.visible:
+			s.close()
+			return true
+	return false
+func open_guide() -> void: _guide.open()
+
+func _make_guide() -> void:
+	_guide = Sheet.new()
+	_guide.most = 720
+	_guide.closed.connect(func() -> void: _store.write("noha-guide", "1"))
+	add_child(_guide)
+	var body := _guide.body
+	var title := Look.Words.new("Cómo jugar", 32, 700)
+	title.line = 1.1
+	title.spacing = -0.01
+	var about := Look.Words.new("Noha vio una ardilla y te arrastra por el parque. Esquiva lo que venga y llega lo más lejos que puedas.", 18)
+	about.pretty = true
+	body.add_child(title)
+	body.add_child(about)
+	var moves := []
+	for m: Array in [["move_side", "Cambiar de carril", "Desliza a los lados"], ["move_jump", "Saltar", "Desliza hacia arriba"], ["move_duck", "Agacharte", "Desliza hacia abajo"]]:
+		moves.append([_image(m[0], Vector2(64, 40)), Look.Words.new(m[1], 18, 900), Look.Words.new(m[2], 15, 500, Look.PALE)])
+		for i in [1, 2]:
+			moves[-1][i].centred = true
+			moves[-1][i].line = 1.3
+	var facts := []
+	for f: Array in [
+		["arrow", Vector2(36, 36), "Si Noha jala, frénala", "Una flecha muestra hacia dónde tira. Muévete hacia el lado contrario o te lanzará de costado. A veces engaña y cambia de lado."],
+		["heart_full", Vector2(38.4, 36), "Tienes tres corazones", "Cada golpe quita medio. Después brillas durante un segundo y nada te hace daño."],
+		["bone_small", Vector2(40, 40 * 41 / 86.0), "Los huesos curan", "Desde los 1000 m, si te falta vida, busca trozos de hueso. Tres trozos recuperan medio corazón, pero cada golpe te hace perder uno."],
+		["coin", Vector2(36, 36), "Supera tu récord", "El paseo no tiene final. Un estandarte rojo marca hasta dónde llegaste en cada modo."]]:
+		facts.append([_image(f[0], f[1]), Look.Words.new(f[2], 18, 600, Look.AMBER), Look.Words.new(f[3], 16, 500, Look.PALE)])
+		facts[-1][1].line = 1.3
+		facts[-1][2].pretty = true
+	for group: Array in moves + facts:
+		for o: Control in group: body.add_child(o)
+	var done := Look.Tap.new("Entendido", 17, 800, Color.WHITE, Look.pill(Look.ORANGE, 24))
+	done.tapped.connect(_guide.close)
+	_guide.foot.add_child(done)
+	_guide.fill = func(wide: float, small: bool, short: bool) -> Array:
+		title.px = 24 if short else 28 if small else 32
+		_put(title, 0, 0)
+		var y: float = title.fit(wide) + (4 if short else 8 if small else 18)
+		about.px = 16 if small or short else 18
+		_put(about, 0, y)
+		y += about.fit(minf(wide, 52 * about.across("0"))) + (10 if short else 14 if small else 20)
+		var gap := 6.0 if small else 12.0
+		var each := (wide - gap * 2) / 3
+		var most := 0.0
+		for i in 3:
+			var x := i * (each + gap)
+			_put(moves[i][0], x + (each - 64) / 2, y)
+			moves[i][1].px = 16 if small else 18
+			var down := 40.0 + (4 if small else 10)
+			_put(moves[i][1], x, y + down)
+			down += moves[i][1].fit(each)
+			_put(moves[i][2], x, y + down)
+			most = maxf(most, down + moves[i][2].fit(each))
+		y += most + (16 if short else 18 if small else 26)
+		var columns := 1 if small else 2
+		var between := 12.0 if small or short else 20.0
+		var beside := 28.0 if short else 32.0
+		var one := (wide - beside * (columns - 1)) / columns
+		for i in range(0, 4, columns):
+			most = 0
+			for c in columns:
+				var f: Array = facts[i + c]
+				var x := c * (one + beside)
+				_put(f[0], x + (40 - f[0].size.x) / 2, y + (36 - f[0].size.y) / 2)
+				_put(f[1], x + 54, y)
+				var down: float = f[1].fit(one - 54) + 3
+				f[2].px = 15 if small else 16
+				f[2].line = 1.4 if small else 1.45
+				_put(f[2], x + 54, y + down)
+				most = maxf(most, maxf(36, down + f[2].fit(one - 54)))
+			y += most + between
+		y += (6 if short else 14) - between
+		var above := 6.0 if short else 14.0
+		var high := 44.0 if short else 48.0
+		var w := wide if small else maxf(132, done.wide(26))
+		done.place(Rect2(wide - w, above, w, high))
+		return [y, above + high]
+
+static func _image(name: String, s: Vector2) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = Look.picture(name)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.size = s
+	r.mouse_filter = MOUSE_FILTER_IGNORE
+	return r
+
+# ---------- settings
+
+class Switch extends Control:
+	signal flipped(on: bool)
+	var on := true
+	var _knob := 1.0
+	var _down := false
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_PASS
+		accessibility_name = "Sonido"
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if not e.pressed and _down and Rect2(Vector2.ZERO, size).has_point(e.position): flipped.emit(not on)
+			_down = e.pressed
+	func _process(dt: float) -> void:
+		var to := 1.0 if on else 0.0
+		if _knob == to: return
+		_knob = move_toward(_knob, to, dt / 0.15)
+		queue_redraw()
+	func _draw() -> void:
+		var x := size.x - 52
+		var y := (size.y - 30) / 2
+		draw_style_box(Look.pill(Look.EARTH.lerp(Look.ORANGE, _knob), 15), Rect2(x, y, 52, 30))
+		draw_circle(Vector2(x + 15 + 22 * _knob, y + 15), 11, Look.CREAM, true, -1, true)
+
+class Slide extends Control:
+	signal moved(value: float)
+	var value := 100.0
+	var muted := false
+	var _from := Vector2.ZERO
+	var _held := false
+	var _sliding := false
+	func _init() -> void: mouse_filter = MOUSE_FILTER_PASS
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				_from = e.global_position
+				_held = true
+				_sliding = false
+			elif _held:
+				_held = false
+				if _sliding or e.global_position.distance_to(_from) < 10: _go(e.position.x)
+		elif e is InputEventMouseMotion and _held:
+			# Sideways it moves the slider; up and down, the page
+			if not _sliding and absf(e.global_position.y - _from.y) > 10: _held = false
+			elif _sliding or absf(e.global_position.x - _from.x) > 6:
+				_sliding = true
+				_go(e.position.x)
+		if _sliding: accept_event()
+	func _go(x: float) -> void:
+		var v := snappedf(clampf((x - 11) / (size.x - 22), 0, 1) * Mixer.MAX, 5)
+		if v != value: moved.emit(v)
+	func _draw() -> void:
+		var k := value / Mixer.MAX
+		var y := size.y / 2
+		var inks := [Look.AMBER, Look.ORANGE, Look.EARTH, Look.CREAM]
+		if muted: # grayscale(1) brightness(.75)
+			for i in 4:
+				var g: float = (inks[i].r * 0.2126 + inks[i].g * 0.7152 + inks[i].b * 0.0722) * 0.75
+				inks[i] = Color(g, g, g)
+		draw_rect(Rect2(0, y - 3, size.x, 6), inks[2])
+		if k > 0: draw_polygon(PackedVector2Array([Vector2(0, y - 3), Vector2(size.x * k, y - 3), Vector2(size.x * k, y + 3), Vector2(0, y + 3)]), PackedColorArray([inks[0], inks[1], inks[1], inks[0]]))
+		draw_circle(Vector2(11 + (size.x - 22) * k, y), 11, inks[3], true, -1, true)
+
+func _make_settings() -> void:
+	_settings = Sheet.new()
+	_settings.closed.connect(func() -> void:
+		_sound.rehearse(false)
+		settings_closed.emit())
+	add_child(_settings)
+	var body := _settings.body
+	var title := Look.Words.new("Configuración", 32, 700)
+	title.line = 1.1
+	title.spacing = -0.01
+	var legend := Look.Words.new("Calidad", 18)
+	var label := Look.Words.new("Sonido", 18)
+	for o: Control in [title, legend, _quality, label, _switch, _volumes]: body.add_child(o)
+	_quality.chosen.connect(quality_chosen.emit)
+	_switch.on = _sound.on
+	_switch.flipped.connect(set_sound)
+	_volumes.mouse_filter = MOUSE_FILTER_IGNORE
+	for group: Dictionary in Mixer.GROUPS:
+		var names: Array = group.sounds.map(func(s: Array) -> String: return s[0])
+		var all := Look.Tap.new()
+		all.accessibility_name = "Silenciar toda la sección " + group.title
+		all.tapped.connect(func() -> void:
+			var mute := names.any(func(n: String) -> bool: return _mixer.gain(n) > 0)
+			for n: String in names:
+				if not mute and _mixer.volume(n) == 0: _mixer.set_volume(n, 100)
+				_mixer.mute(n, mute)
+			_volumes_changed())
+		var head := Look.Words.new(group.title, 22, 700, Look.AMBER)
+		_volumes.add_child(head)
+		_volumes.add_child(all)
+		_heads.append([head, all, names])
+		for s: Array in group.sounds:
+			var name: String = s[0]
+			var text := Look.Words.new(s[1], 17)
+			text.line = 1.3
+			var slide := Slide.new()
+			slide.accessibility_name = s[1]
+			slide.moved.connect(func(v: float) -> void:
+				_mixer.set_volume(name, v)
+				_volumes_changed()
+				_sample(name))
+			var much := Look.Words.new("", 15, 500, Look.PALE)
+			var button := Look.Tap.new()
+			button.accessibility_name = "Silenciar " + s[1]
+			button.tapped.connect(func() -> void:
+				if _mixer.gain(name) > 0:
+					_mixer.mute(name, true)
+					_volumes_changed()
+				else:
+					_unmute(name)
+					_sample(name))
+			for o: Control in [text, slide, much, button]: _volumes.add_child(o)
+			_rows[name] = [text, slide, much, button]
+	var defaults := Look.Tap.new("Restablecer", 17, 600)
+	defaults.tapped.connect(func() -> void:
+		_mixer.reset()
+		_volumes_changed()
+		set_sound(true)
+		_hum(true)
+		defaults_asked.emit())
+	_defaults = defaults
+	var done := Look.Tap.new("Listo", 17, 800, Color.WHITE, Look.pill(Look.ORANGE, 24))
+	done.tapped.connect(_settings.close)
+	_settings.foot.add_child(defaults)
+	_settings.foot.add_child(done)
+	_settings.fill = func(wide: float, small: bool, _p_short: bool) -> Array:
+		title.px = 28 if small else 32
+		_put(title, 0, 0)
+		var y: float = title.fit(wide) + (8 if small else 18)
+		var word := legend.across(legend.text)
+		legend.fit(word + 1)
+		_put(legend, 0, y + 9)
+		_quality.narrow = size.x <= 350
+		var after := word + (8 if small else 14) + 4
+		_put(_quality, after, y)
+		var first := after + _quality.arrange()
+		var sound_wide := label.across(label.text) + 14 + 52
+		label.fit(sound_wide)
+		_switch.size = Vector2(sound_wide, 44)
+		var x := wide - sound_wide
+		if first + 40 + sound_wide > wide:
+			x = 0
+			y += 44 + (0 if small else 10)
+		_put(label, x, y + 9)
+		_put(_switch, x, y)
+		y += 44 + (8 if small else 22)
+		_put(_volumes, 0, y)
+		var columns := 1 if small else 2
+		var one := (wide - 44 * (columns - 1)) / columns
+		var down := 0.0
+		var most := 0.0
+		for g in _heads.size():
+			var left_ := 0.0 if small else g * (one + 44)
+			if not small: down = 0
+			elif g: down += 6
+			_heads[g][0].position = Vector2(left_, down + (44 - _heads[g][0].high()) / 2)
+			_heads[g][0].fit(one - 44)
+			_heads[g][1].place(Rect2(left_ + one - 34, down, 44, 44))
+			down += 44
+			for name: String in _heads[g][2]:
+				var r: Array = _rows[name]
+				var pad := 1.0 if small else 5.0
+				r[0].position = Vector2(left_, down + pad)
+				r[0].fit(one - 90)
+				r[2].position = Vector2(left_, down + pad + (22.1 - r[2].high()) / 2)
+				r[2].size = Vector2(one - 44, r[2].high())
+				r[1].position = Vector2(left_, down + pad + 22.1)
+				r[1].size = Vector2(one - 44, 30)
+				r[3].place(Rect2(left_ + one - 34, down + pad + 4, 44, 44))
+				down += 52.1 + pad * 2
+			most = maxf(most, down)
+		_volumes.size = Vector2(wide, most)
+		_show_volumes()
+		defaults.place(Rect2(0, 14, defaults.wide(0), 48))
+		var w := maxf(132, done.wide(26))
+		done.place(Rect2(wide - w, 14, w, 48))
+		return [y + most + (4 if small else 14), 62.0]
+var _defaults: Look.Tap
+
+func _open_settings() -> void:
+	_settings.open()
+	_sound.start()
+	_sound.rehearse(true)
+func set_sound(on: bool) -> void:
+	_sound.toggle(on)
+	_switch.on = on
+	_remember_no("noha-muted", on)
+	_volumes.modulate.a = 1.0 if on else 0.4
+func show_quality(k: String) -> void: _quality.value = k
+## Nothing that changes the quality can be touched while it is being measured.
+func busy(on: bool) -> void:
+	_quality.disabled = on
+	_go.disabled = on
+	_go.modulate.a = 1
+	_defaults.disabled = on
+
+func _show_volumes() -> void:
+	for name: String in _rows:
+		var r: Array = _rows[name]
+		var v := _mixer.volume(name)
+		var muted := _mixer.muted(name) or v == 0
+		r[1].value = v
+		r[1].muted = muted
+		r[1].queue_redraw()
+		r[2].text = "%d%%" % roundi(v)
+		r[2].struck = muted
+		r[2].right = true
+		r[2].queue_redraw()
+		r[3].icon = Look.picture("quiet" if muted else "loud")
+		r[3].queue_redraw()
+		_sound.volume(name, _mixer.gain(name))
+	for h: Array in _heads:
+		h[1].icon = Look.picture("quiet" if h[2].all(func(n: String) -> bool: return _mixer.gain(n) == 0) else "loud")
+		h[1].queue_redraw()
+func _volumes_changed() -> void:
+	_show_volumes()
+	_store.write("noha-sound", _mixer.save())
+func _unmute(name: String) -> void:
+	if _mixer.gain(name) > 0: return
+	if _mixer.volume(name) == 0: _mixer.set_volume(name, 100)
+	_mixer.mute(name, false)
+	_volumes_changed()
+## Dragging sends dozens of changes a second: the sample does not start over with each one.
+func _sample(name: String) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _sampled < 450: return
+	_sampled = now
+	_sound.sample(name)

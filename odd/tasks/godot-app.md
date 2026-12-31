@@ -16,7 +16,7 @@ Tests: `node app/tools/parity.mjs` plays the same runs with the rules of both ve
 - [x] T2 (S2) Models, pictures and shaders. Inline.
 - [x] T3 (S2) World, characters, camera, two landscapes. Inline.
 - [x] T4 (S2) Sound, made with the original code. Inline.
-- [ ] T5 (S2) Screens: menu, marker, pause, guide, settings, end. Inline.
+- [x] T5 (S2) Screens: menu, marker, pause, guide, settings, end. Inline. Checked with pictures of both versions (upright, lying, tablet) and app/tests/touch.gd, which plays with a finger: 26 of 26.
 - [ ] T6 (S1, S3) APK for Android, and pictures of both versions side by side. Inline.
 
 ## Log

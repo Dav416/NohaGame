@@ -1,0 +1,136 @@
+extends SceneTree
+## Plays with a finger, from the menu to the end of a run: every button, the settings, what is remembered and the back button. In two halves, to make each one short. It needs a window: without one nothing is drawn, and the load waits for that.
+##   godot --path app --resolution 393x800 -s res://tests/touch.gd -- --seed=7 --fixed --quality=low --dpr=1 --part=menu     (or --part=run)
+## The memory of this computer's game is put back at the end.
+
+var _main: Node3D
+var _ui: Screens
+var _bad := 0
+var _kept := ""
+
+func _init() -> void: _run()
+
+func _run() -> void:
+	await process_frame
+	_kept = FileAccess.get_file_as_string(Store.FILE) if FileAccess.file_exists(Store.FILE) else ""
+	DirAccess.remove_absolute(Store.FILE)
+	root.size = Vector2i(393, 800)
+	_main = (load("res://main.tscn") as PackedScene).instantiate()
+	root.add_child(_main)
+	for i in 400:
+		await process_frame
+		await _wait(0.1)
+		if _main.is_processing() and _main.mode == "menu" and _main.ui._ready_now: break
+	_ui = _main.ui
+	await _wait(0.2)
+	if "--part=run" in OS.get_cmdline_user_args(): await _play()
+	else: await _menu()
+	_main.queue_free()
+	if _kept: FileAccess.open(Store.FILE, FileAccess.WRITE).store_string(_kept)
+	elif FileAccess.file_exists(Store.FILE): DirAccess.remove_absolute(Store.FILE)
+	print("PASS" if _bad == 0 else "FAIL %d" % _bad)
+	quit(_bad)
+
+func _menu() -> void:
+	_is("starts in the menu", _main.mode == "menu" and _ui._panel.visible)
+	await _tap(_ui._modes, Vector2(0.75, 0.5))
+	_is("the other mode is chosen and remembered", _main.kind == "competitive" and _main.store.read("noha-mode") == "competitive")
+	_is("the panel tells about it", _ui._text.text.contains("Se acelera"))
+	await _tap(_ui._more[0])
+	_is("how to play opens", _ui.guide_open())
+	await _tap(_ui._guide.foot.get_child(0))
+	_is("and closes, and is remembered", not _ui.guide_open() and _main.store.read("noha-guide") == "1")
+	await _tap(_ui._more[1])
+	_is("the settings open", _ui.settings_open())
+	var slide: Control = _ui._rows["music"][1]
+	await _drag(slide, Vector2(0.65, 0.5), Vector2(0.2, 0.5))
+	var v: float = _ui._mixer.volume("music")
+	_is("a slider follows the finger (%d%%)" % v, v > 5 and v < 50)
+	_is("and is remembered", Mixer.new(_main.store.read("noha-sound")).volume("music") == v)
+	await _tap(_ui._rows["music"][3])
+	_is("one sound is muted", _ui._mixer.gain("music") == 0)
+	await _tap(_ui._heads[0][1])
+	_is("a whole section is muted", _ui._mixer.gain("barks") == 0 and _ui._mixer.gain("panting") == 0)
+	await _tap(_ui._heads[0][1])
+	_is("and heard again", _ui._mixer.gain("barks") > 0 and _ui._mixer.gain("panting") > 0)
+	await _tap(_ui._switch, Vector2(0.9, 0.5))
+	_is("all the sound is off", not _main.sound.on and _main.store.read("noha-muted") == "1")
+	await _tap(_ui._defaults)
+	_is("the defaults come back", _main.sound.on and _ui._mixer.volume("music") == 100 and _ui._mixer.gain("music") > 0 and _main.store.read("noha-muted") == "")
+	_back()
+	_is("the back button closes the settings, not the game", not _ui.settings_open() and _main.mode == "menu")
+	var before := _ui.humming
+	await _tap(_ui._tune)
+	var middle := _ui.humming
+	await _tap(_ui._tune)
+	_is("the speaker of the menu turns the music off and on", middle != before and _ui.humming == before)
+
+func _play() -> void:
+	await _tap(_ui._go)
+	_is("goes out for a walk", _main.mode == "play" and _ui._hud.visible and not _ui._panel.visible)
+	await _wait(4.5)
+	var lane: int = _main.game.lane
+	await _swipe(Vector2(200, 500), Vector2(-90 if lane > 0 else 90, 4))
+	_is("a swipe changes lane", _main.game.lane != lane)
+	await _swipe(Vector2(200, 500), Vector2(3, -90))
+	_is("a swipe up jumps", _main.game.y > 0 or _main.game.vy != 0)
+	await _tap(_ui._pause_button)
+	var dist: float = _main.game.dist
+	_is("the pause opens", _main.mode == "pause" and _ui._panel.visible and _ui._more[2].visible and not _ui._modes.visible)
+	await _wait(0.4)
+	_is("and time stops", _main.game.dist == dist)
+	await _tap(_ui._go)
+	await _wait(0.3)
+	_is("and goes on", _main.mode == "play" and _main.game.dist > dist)
+	_back()
+	_is("the back button pauses", _main.mode == "pause")
+	await _tap(_ui._more[2])
+	_is("leaves to the menu", _main.mode == "menu" and not _ui._hud.visible)
+	await _tap(_ui._go)
+	for i in 6000: # nobody helps him: he falls
+		_main._tick(1 / 60.0)
+		if _main.mode == "end": break
+	await _wait(0.2)
+	_is("falls, and the panel comes", _main.mode == "end" and _ui._panel.visible and _ui._record)
+	_is("the record is remembered", Records.new(_main.store.read("noha-records")).best("free") == floori(_main.game.dist))
+	await _tap(_ui._go)
+	_is("another try, now with something to beat", _main.mode == "play" and _ui._bar.visible and _main.game.hp == 6)
+
+func _is(what: String, good: bool) -> void:
+	print("  ok   " if good else "  BAD  ", what)
+	if not good: _bad += 1
+func _wait(s: float) -> void: await create_timer(s).timeout
+func _back() -> void: _main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+func _at(o: Control, where: Vector2) -> Vector2: return o.get_global_transform_with_canvas() * (o.size * where)
+func _finger(at: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.position = at
+	e.pressed = down
+	Input.parse_input_event(e)
+func _move(from: Vector2, to: Vector2) -> void:
+	for i in range(1, 9):
+		var e := InputEventScreenDrag.new()
+		e.position = from.lerp(to, i / 8.0)
+		e.relative = (to - from) / 8
+		Input.parse_input_event(e)
+		await process_frame
+func _tap(o: Control, where := Vector2(0.5, 0.5)) -> void:
+	var at := _at(o, where)
+	_finger(at, true)
+	await process_frame
+	await process_frame
+	_finger(at, false)
+	await process_frame
+	await process_frame
+func _drag(o: Control, from: Vector2, to: Vector2) -> void:
+	_finger(_at(o, from), true)
+	await process_frame
+	await _move(_at(o, from), _at(o, to))
+	_finger(_at(o, to), false)
+	await process_frame
+func _swipe(from: Vector2, by: Vector2) -> void:
+	_finger(from, true)
+	await process_frame
+	await _move(from, from + by)
+	_finger(from + by, false)
+	await process_frame

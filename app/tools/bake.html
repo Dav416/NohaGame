@@ -63,7 +63,7 @@ try {
   await draw('ui_arrow', '0 0 40 40', 320, 320, '<path d="M5 16h17V8l14 12-14 12v-8H5z" fill="#ffb03a"/>');
   await draw('ui_heart_full', '0 0 32 30', 320, 300, `<path d="${heart}" fill="#e02a3c" stroke="#fff6e6" stroke-width="2" stroke-linejoin="round"/>`);
   // The arrow of the pull is a letter: drawn with the font of the prototype, it looks the same in every phone
-  const c = document.createElement('canvas'); c.width = 440; c.height = 336; const x = c.getContext('2d'); x.font = '600 336px "Segoe UI",system-ui,sans-serif'; x.fillStyle = '#ffb03a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('\u27A4', 220, 178); await send('ui_tug.png', await new Promise((r) => c.toBlob(r)));
+  const c = document.createElement('canvas'); c.width = 440 + 8 * PAD; c.height = 336 + 8 * PAD; const x = c.getContext('2d'); x.font = '600 336px "Segoe UI",system-ui,sans-serif'; x.fillStyle = '#ffb03a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.filter = 'drop-shadow(0 12px 48px #000b)'; x.fillText('\u27A4', 220 + 4 * PAD, 178 + 4 * PAD); await send('ui_tug.png', await new Promise((r) => c.toBlob(r)));
 } catch (e) { await send('log', String(e.stack ?? e)); }
 await send('done', '');
 </script>

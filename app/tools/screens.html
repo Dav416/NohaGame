@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- One screen of the prototype, whole, to take a picture of it: see screens.sh. ?w=&h=&do=menu|guide|settings|hud|pause|triumph|end|best|pull -->
+<meta charset="utf-8">
+<body style="margin:0;overflow:hidden">
+<script type="module">
+const q = new URLSearchParams(location.search), what = q.get('do'), f = document.createElement('iframe'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const best = { hud: 120, pause: 120, triumph: 40, end: 9999 }[what];
+if (best) localStorage.setItem('noha-records', JSON.stringify({ free: best })); else localStorage.removeItem('noha-records');
+Object.assign(f.style, { width: q.get('w') + 'px', height: q.get('h') + 'px', border: 0, display: 'block' });
+f.src = '/prototipo/index.html?' + (['hud', 'pause', 'triumph'].includes(what) ? 'demo&' : '') + 'fixed=1&seed=7&quality=low'; document.body.append(f);
+await new Promise((r) => { f.onload = r; });
+const $ = (id) => f.contentDocument.getElementById(id), page = f.contentWindow, next = page.requestAnimationFrame.bind(page);
+while ($('go').hidden && $('hud').hidden) await wait(10);
+// Hardly any frames are drawn here: time goes by hand, and the page only draws
+page.requestAnimationFrame = () => 0;
+const n = page.noha, go = (s) => { for (let t = 0; t < s; t += 1 / 60) n.tick(1 / 60); };
+if (what === 'guide') $('help').click();
+if (what === 'settings') { $('quality').hidden = false; $('config').click(); }
+if (['menu', 'guide', 'settings'].includes(what)) go(4);
+if (what === 'hud' || what === 'pause') go(6);
+if (what === 'pause') $('pause').click();
+if (what === 'triumph') { while (n.game.dist <= best) go(0.01); go(0.5); }
+if (what === 'end' || what === 'best') { $('go').click(); while (n.mode !== 'end') go(0.01); go(3); }
+if (what === 'pull') { $('go').click(); go(4); Object.assign(n.game, { hp: 3, pieces: 2, boneFrom: 0 }); go(0.01); $('tug').className = 'on left'; $('tug').style.setProperty('--d', '-16px'); }
+page.document.activeElement?.blur();
+(function draw() { n.render(); next(draw); })();
+document.title = 'READY';
+</script>

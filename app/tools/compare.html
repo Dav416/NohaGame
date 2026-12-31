@@ -8,9 +8,9 @@ const q = new URLSearchParams(location.search);
 try {
   const load = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
   for (const [n, a] of q.getAll('a').entries()) {
-    const [one, two] = await Promise.all([load(a), load(q.getAll('b')[n])]), w = one.width, h = one.height, name = q.getAll('name')[n];
+    const [one, two] = await Promise.all([load(a), load(q.getAll('b')[n])]), w = Math.min(one.width, two.width), h = Math.min(one.height, two.height), name = q.getAll('name')[n];
     const c = document.createElement('canvas'); c.width = w * 3; c.height = h; const x = c.getContext('2d', { willReadFrequently: true });
-    x.drawImage(one, 0, 0); x.drawImage(two, w, 0, w, h);
+    x.drawImage(one, 0, 0); x.drawImage(two, w, 0);
     const p = x.getImageData(0, 0, w, h), r = x.getImageData(w, 0, w, h); let sum = 0, bad = 0; const mean = [0, 0, 0, 0, 0, 0];
     for (let i = 0; i < p.data.length; i += 4) {
       let d = 0; for (let k = 0; k < 3; k++) { const e = Math.abs(p.data[i + k] - r.data[i + k]); d += e / 3; mean[k] += p.data[i + k]; mean[k + 3] += r.data[i + k]; p.data[i + k] = Math.min(255, e * 3); }

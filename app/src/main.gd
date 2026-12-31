@@ -1,6 +1,6 @@
 extends Node3D
 ## The game: joins the rules with what is seen and heard. See prototipo/src/main.js.
-## For tests, after `--`: --at=seconds [--dist=metres] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--shot=file.png] [--dpr=n]
+## For tests, after `--`: --at=seconds [--dist=metres] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--do=guide|settings|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
 
 const LEAD := 2.3 # metres between the walker and the dog
 const BUDGET := 10.0 # ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
@@ -69,8 +69,9 @@ func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	set_process(false)
 	fixed = args.has("fixed") or args.has("at")
-	calm = DisplayServer.accessibility_should_reduce_animation() == 1
-	if args.has("fonts"): for w: int in [500, 600, 700, 800]: Look.test_fonts[w] = "%s/%s.ttf" % [args.fonts, { 500: "segoeui", 600: "seguisb", 700: "segoeuib", 800: "segoeuib" }[w]]
+	if args.has("fonts"):
+		var files := { 500: "seguisb", 600: "seguisb", 700: "segoeuib", 800: "seguibl", 900: "seguibl" }
+		for w: int in files: Look.test_fonts[w] = "%s/%s.ttf" % [args.fonts, files[w]]
 	records = Records.new(store.read("noha-records"))
 	for k: String in [args.get("mode", ""), "free" if args.has("at") else "", store.read("noha-mode"), "free"]:
 		if KINDS.has(k):
@@ -83,6 +84,7 @@ func _ready() -> void:
 	sound = GameSound.new()
 	add_child(sound)
 	ui = Screens.new(sound, store)
+	calm = ui.calm
 	add_child(ui)
 	_connect()
 	stage = Stage.new()
@@ -97,6 +99,7 @@ func _connect() -> void:
 	ui.gone.connect(_go)
 	ui.left.connect(_leave)
 	ui.paused.connect(_pause)
+	ui.settings_closed.connect(_listen)
 	ui.mode_chosen.connect(func(k: String) -> void:
 		kind = k
 		store.write("noha-mode", k)
@@ -136,12 +139,12 @@ func _load() -> void:
 	else: await _calibrate()
 	_snap = true
 	_tick(0.001)
-	if args.has("at"):
-		_freeze()
-		return
 	ui.kind = kind
 	ui.panel("Noha", _about(), "Salir a pasear", "menu")
 	ui.ready_to_play(not fixed)
+	if args.has("at"):
+		_freeze()
+		return
 	if args.has("demo"): _start()
 	elif store.read("noha-guide") == "" and not args.has("seed") and not fixed: ui.open_guide()
 	_last = Time.get_ticks_usec()
@@ -154,7 +157,7 @@ func _freeze() -> void:
 		_start()
 		if args.has("dist"): game.dist = float(args.dist)
 	var t := 0.0
-	while t < maxf(at, 0.5):
+	while t < maxf(at, 4.0 if args.has("ui") else 0.5): # with the screens, the time the camera of the menu takes to settle
 		_tick(1 / 60.0, true)
 		if mode == "end": mode = "play"
 		t += 1 / 60.0
@@ -178,7 +181,25 @@ func _freeze() -> void:
 		camera.look_at_from_position(Vector3(d.x + c[0], c[1], d.z + c[2]), Vector3(d.x + (c[3] if c.size() > 3 else 0.0), c[4] if c.size() > 4 else 0.8, d.z + (c[5] if c.size() > 5 else 0.0)))
 		camera.fov = c[6] if c.size() > 6 else 40.0
 		stage.frame()
-	if not args.has("ui"): ui.hide_panel()
+	if not args.has("ui"): ui.visible = false
+	match args.get("do", ""):
+		"guide": ui.open_guide()
+		"settings": ui._open_settings()
+		"pause": _pause()
+		"end": # falls, and the panel has time to come and settle
+			if mode == "menu": _start()
+			while mode != "end": _tick(1 / 60.0)
+			for i in 180: _tick(1 / 60.0)
+		"pull":
+			game.hp = 3
+			game.pieces = 2
+			game.bone_from = 0
+			_tick(1 / 60.0)
+			ui.tug(-1)
+		"triumph":
+			while not _beaten: _tick(1 / 60.0, true)
+			for i in 30: _tick(1 / 60.0, true)
+	if args.has("ui"): await get_tree().create_timer(0.6).timeout # what moves by itself
 	print("READY hp %d phase %s dist %.1f" % [game.hp, game.phase, game.dist])
 	for i in 4: await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -285,7 +306,7 @@ func _about() -> String:
 func _broke() -> bool: return game.phase != "walk" and floori(game.dist) > _record
 ## Called also when pausing or leaving, so closing the game does not lose the record.
 func _keep() -> void:
-	if not args.has("demo") and _broke() and records.beat(game.mode, game.dist): store.write("noha-records", records.save())
+	if not args.has("demo") and not args.has("at") and _broke() and records.beat(game.mode, game.dist): store.write("noha-records", records.save())
 ## The panel after a run, with the coin and in gold when it was the furthest.
 func _finish(title: String, text: String, button: String) -> void:
 	var metres := floori(game.dist)
@@ -320,7 +341,7 @@ func _start() -> void:
 	if quality and quality.rest() and not fixed: _apply(Quality.PRESETS[preset][quality.step])
 	_runs += 1
 	game = Rules.new(kind, int(args.seed) if args.has("seed") else 1 + (int(Time.get_unix_time_from_system() * 1000) + _runs * 7919) % 100000)
-	_record = 0 if args.has("at") else records.best(kind)
+	_record = int(args.get("record", 0)) if args.has("at") else records.best(kind)
 	_beaten = false
 	world.mark(_record)
 	world.reset()
