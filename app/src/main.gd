@@ -79,6 +79,7 @@ func _ready() -> void:
 	if args.has("fonts"):
 		var files := { 500: "seguisb", 600: "seguisb", 700: "segoeuib", 800: "seguibl", 900: "seguibl" }
 		for w: int in files: Look.test_fonts[w] = "%s/%s.ttf" % [args.fonts, files[w]]
+	if not args.has("at"): store.start_over("0.3.0") # only while this version is being tried: not for main
 	records = Records.new(store.read("noha-records"))
 	rewards = Rewards.new("" if args.has("at") else store.read("noha-rewards"))
 	rewards.treats += int(args.get("treats", 0))
