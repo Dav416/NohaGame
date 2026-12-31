@@ -13,9 +13,9 @@ Tests: `node app/tools/parity.mjs` plays the same runs with the rules of both ve
 ## Tasks
 
 - [x] T1 (S2) Rules, records, swipes, ending, mixer: same numbers, checked run by run against the JavaScript. Inline.
-- [ ] T2 (S2) Models, pictures and shaders. Inline.
-- [ ] T3 (S2) World, characters, camera, two landscapes. Inline.
-- [ ] T4 (S2) Sound, made with the original code. Inline.
+- [x] T2 (S2) Models, pictures and shaders. Inline.
+- [x] T3 (S2) World, characters, camera, two landscapes. Inline.
+- [x] T4 (S2) Sound, made with the original code. Inline.
 - [ ] T5 (S2) Screens: menu, marker, pause, guide, settings, end. Inline.
 - [ ] T6 (S1, S3) APK for Android, and pictures of both versions side by side. Inline.
 

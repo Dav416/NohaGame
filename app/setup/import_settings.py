@@ -12,3 +12,8 @@ for path in glob.glob(HERE + '/*.import') + glob.glob(HERE + '/ui/*.import'):
     text = open(path, encoding='utf-8').read()
     for key, value in want.items(): text = re.sub(re.escape(key) + '=.*', f'{key}={str(value).lower()}', text)
     open(path, 'w', encoding='utf-8').write(text)
+
+# Sounds whole: the compression of Godot takes 3 dB from noise, and half of these are noise
+for path in glob.glob(HERE + '/sounds/*.import'):
+    text = open(path, encoding='utf-8').read()
+    open(path, 'w', encoding='utf-8').write(re.sub('compress/mode=.*', 'compress/mode=0', text))

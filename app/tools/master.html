@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<script type="module">
+// What comes out of the speakers in the prototype, to compare the app with it: tones of several strengths, and some sounds from start to end.
+// node app/tools/studio.mjs app/tools/master.html app/build/sound   Then: godot --path app -s res://tests/sound.gd
+import { Sound } from '/prototipo/src/sound.js';
+import { windAt } from '/prototipo/src/sound.js';
+const RATE = 44100, send = (name, body) => fetch('/save?name=' + name, { method: 'POST', body });
+async function take(seconds, play) {
+  const ctx = new OfflineAudioContext(2, (seconds + 1) * RATE, RATE), s = new Sound(() => ctx);
+  Object.defineProperty(s, "live", { value: true }); s.start(); ctx.suspend(1).then(() => { play(s, ctx); ctx.resume(); }); return (await ctx.startRendering()).getChannelData(0).slice(RATE); // the compressor needs a moment before it works as always
+}
+/** Strength of each piece of 20 ms. */
+const envelope = (w) => Array.from({ length: Math.floor(w.length / 882) }, (_, i) => +Math.sqrt(w.subarray(i * 882, i * 882 + 882).reduce((a, x) => a + x * x, 0) / 882).toFixed(5));
+try {
+  const out = { tones: {} };
+  for (const level of [0.02, 0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1, 1.4]) {
+    const w = await take(1, (s, ctx) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 440; g.gain.value = level; o.connect(g).connect(s.out); o.start(); });
+    out.tones[level] = envelope(w)[45];
+  }
+  const calm = (f) => { const real = Math.random; Math.random = () => 0.5; try { f(); } finally { Math.random = real; } };
+  out.bark = envelope(await take(1, (s) => calm(() => s.bark(0, 2)))); out.crash = envelope(await take(1, (s) => s.crash())); out.tug = envelope(await take(1, (s) => s.tug(1))); out.cheer = envelope(await take(2, (s) => s.cheer()));
+  for (const speed of [8, 18, 26]) out['wind' + speed] = envelope(await take(6, (s) => { s.wind.gain.value = windAt(speed).level; for (const { ratio, bands } of s.whistles) for (const f of bands) f.frequency.value = windAt(speed).pitch * ratio; })).slice(50).reduce((a, x, _, l) => a + x / l.length, 0);
+  out.song = envelope(await take(8, (s) => s.play(8))).reduce((a, x, _, l) => a + x / l.length, 0);
+  await send('master.json', JSON.stringify(out)); await send('log', JSON.stringify(out).slice(0, 700));
+} catch (e) { await send('log', String(e.stack ?? e)); }
+await send('done', '');
+</script>
