@@ -28,7 +28,7 @@ Branch `feat/landscapes`. One merge at the end, after the user approves; push is
 - [x] T11 (S8) Park at night, prepared and not connected. Inline. See L17.
 - [x] T12 (S1-S4) High mountain made again, after L22. Approved, see L24. Commit fcf367d. Inline. Branch feat/mountain.
 - [x] T13 (S1, S3) The six landscapes in the route of a trial APK. Fluid on the Redmi in Medium, see L25. Commit fcf367d.
-- [ ] T14 (S1, S2) The city of the park at night, with lights that are understood. See L25. Inline.
+- [x] T14 (S1, S2) The city of the park at night, with lights that are understood. See L25 to L27. Inline. Commit 033fd19.
 
 ## Log
 
@@ -58,3 +58,4 @@ Branch `feat/landscapes`. One merge at the end, after the user approves; push is
 - L24 (2026-12-31), the user, on the pictures of the new mountain: "Me gusta el diseño, voy a probar el juego." The look is approved; T13 waits for what they find on the Redmi with 0.5.0.
 - L25 (2026-12-31), the user, after playing 0.5.0 on the Redmi (Medium): "Me gusta, se ve muy bien, la transición entre los escenarios es espectacular, está fluido, en el redmi en calidad media se corre muy bien. Lo único es que en el último mapa, en el que es de noche, el paisaje que se ve a lo lejos, no se distingue bien lo que es decir, creo que lo que intentaste hacer era como que se vieran las luces de la ciudad a lo lejos, o que son esas cosas amarillas que se logran distinguir en el paisaje. Miremos esa parte, muéstrame la foto, indícame qué es realmente y podemos mejorar el diseño." They gave no figures of memory, heat or minutes played. To the proposal of single lights, avenues, several colours, quarters up the hillsides as in Medellín, a glow and fewer windows: "Si hazlo así".
 - L26 (2026-12-31), the city made again (prototipo/tools/city.py): some 11 000 single lights painted over the real ground, in avenues, homes, squares and towers, with a glow; buildings keep one window lit in ten. The lights alone can be painted again with `valley.py -- 3072 40 night again`. Version 0.5.1 (code 11). Checks: npm test 116/116, steps.gd 47, keeps.gd 8, rewards.gd 23, lesson.gd 24 and touch.gd run 26 pass; its menu and lesson parts were not run again. sight.gd in the night: lowest 23.3, as before. The picture has the same size, so the cost was not measured again. The first export could not sign because /tmp was full. Next: the user looks at the city on the Redmi.
+- L27 (2026-12-31), the user, on the new night city: "Si me gusta, la voy a probar". The look is approved and `feat/mountain` is merged into the local main; push is of the user. They still have to play 0.5.1 on the Redmi. Next: what they find there; then the lake in the prototype (T8).
