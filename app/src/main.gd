@@ -79,7 +79,7 @@ func _ready() -> void:
 	if args.has("fonts"):
 		var files := { 500: "seguisb", 600: "seguisb", 700: "segoeuib", 800: "seguibl", 900: "seguibl" }
 		for w: int in files: Look.test_fonts[w] = "%s/%s.ttf" % [args.fonts, files[w]]
-	if not args.has("at"): store.start_over("0.3.0") # only while this version is being tried: not for main
+	if not args.has("at"): store.start_over("0.3.0") # the same mark in 0.3.1, to keep what was won in 0.3.0; only while this version is being tried: not for main
 	records = Records.new(store.read("noha-records"))
 	rewards = Rewards.new("" if args.has("at") else store.read("noha-rewards"))
 	rewards.treats += int(args.get("treats", 0))
@@ -257,11 +257,12 @@ func _resize() -> void:
 	if ui._ready_now: ui.prepare(RECORD) # turned on its side, the letters have another size
 
 ## The simpler characters are only for the run: in the menu and after a fall the camera comes close.
+## In medium the gnome stays simple after a fall: she is the one seen up close, and the two at once are too much for a phone.
 func _dress() -> void:
 	var near := (mode == "menu" or game.phase == "lost") and not _measuring
-	var version: String = "full" if near else { "light": "light", "normal": "matte", "rich": "run" }[_look]
-	noha.wear(version)
-	gnome.wear(version)
+	var run: String = { "light": "light", "normal": "matte", "rich": "run" }[_look]
+	noha.wear("full" if near else run)
+	gnome.wear("full" if near and (mode == "menu" or _look != "normal") else run)
 
 func _apply(s: Dictionary) -> void:
 	world.quality(s.detail, s.look == "rich")

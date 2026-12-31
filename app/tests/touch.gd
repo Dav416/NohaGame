@@ -168,6 +168,13 @@ func _play() -> void:
 		if _main.mode == "end": break
 	await _wait(0.2)
 	_is("falls, and the panel comes", _main.mode == "end" and _ui._panel.visible and _ui._record)
+	_is("after the fall both have all their detail", _wears(_main.noha, "full") and _wears(_main.gnome, "full"))
+	var look: String = _main._look
+	_main._look = "normal"
+	_main._dress()
+	_is("and in medium only Noha, who is the one seen up close", _wears(_main.noha, "full") and _wears(_main.gnome, "matte"))
+	_main._look = look
+	_main._dress()
 	_is("the record is remembered", Records.new(_main.store.read("noha-records")).best("free") == floori(_main.game.dist))
 	var kept := Rewards.new(_main.store.read("noha-rewards"))
 	_is("the kibble of the run is shown and remembered", _ui._gift.visible and kept.treats == _main.rewards.treats and kept.treats >= _main._prize.earned() and _main._prize.metres_pay == floori(_main.game.dist / 10))
@@ -190,6 +197,7 @@ func _play() -> void:
 func _is(what: String, good: bool) -> void:
 	print("  ok   " if good else "  BAD  ", what)
 	if not good: _bad += 1
+func _wears(who: Character, version: String) -> bool: return who._parts.all(func(p: Array) -> bool: return p[0].material_override == p[3][version] and p[0].mesh == (p[1] if version == "full" else p[2]))
 func _wait(s: float) -> void: await create_timer(s).timeout
 func _back() -> void: _main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 func _at(o: Control, where: Vector2) -> Vector2: return o.get_global_transform_with_canvas() * (o.size * where)

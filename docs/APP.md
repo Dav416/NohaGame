@@ -53,6 +53,7 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 - **Pantalla principal (0.2.1):** Noha se ve casi de frente y desde arriba, y mira a quien juega.
 - **Tutorial, croquetas, medallas y trofeos (por aprobar):** solo están en la app. El tutorial está en `src/lesson.gd` y lo que dice, en `src/coach.gd`; los premios, en `src/rewards.gd`, y sus dibujos se hacen con `tools/badges.mjs`.
 - **Tercer paisaje (rama `feat/spring-lake`, por aprobar):** a los 1200 m aparece el lago de montaña en primavera, y a los 1800 m vuelve el otoño. El prototipo todavía tiene dos paisajes.
+- **Final de la carrera más liviano (0.3.1):** en Media, al caer, solo Noha recupera todo su detalle; el gnomo sigue con el material simple de la carrera.
 - **Botón de volver:** al terminar un paseo, lleva al inicio.
 - **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
 
