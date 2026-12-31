@@ -3,7 +3,7 @@ import glob, os, re
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
 HALF = {'path_normal': 768, 'path_rough': 768, 'bark_normal': 512, 'noha_normal': 1024}  # relief at half its size, as phones had it
-PREMULTIPLIED = {'valley', 'winter', 'lake', 'hills', 'clouds', 'city', 'pines', 'autumn', 'spring', 'rocks'}
+PREMULTIPLIED = {'valley', 'winter', 'lake', 'hills', 'clouds', 'city', 'pines', 'autumn', 'spring', 'rocks', 'village'}
 SMOOTH = {'valley', 'winter', 'lake', 'hills', 'clouds', 'city', 'sky'}  # always seen at about their own size
 for path in glob.glob(HERE + '/*.import') + glob.glob(HERE + '/ui/*.import'):
     name, ui = os.path.basename(path).split('.')[0], os.sep + 'ui' + os.sep in path

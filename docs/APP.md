@@ -73,18 +73,28 @@ Cómo se ve cada uno está en `LOOKS`, en `app/src/landscapes.gd`: fondo, suelo,
 
 Para sumar uno:
 
-1. Hacer las imágenes en Blender y copiarlas a `app/assets/`. Los fondos salen de `prototipo/tools/valley.py`; las plantas, de `spring.py`, `pines.py` o `autumn.py`.
+1. Hacer las imágenes en Blender y copiarlas a `app/assets/`. Los fondos salen de `prototipo/tools/valley.py`; las plantas, de `spring.py`, `pines.py` o `autumn.py`; las rocas, de `rocks.py`, y las casas, de `village.py`.
 2. Importar, correr `python3 app/setup/import_settings.py` (con el nombre nuevo en sus listas) e importar otra vez. Los suelos se preparan con `build_colors.gd`.
 3. Agregarlo a `LOOKS`, y a `ROUTE` cuando esté aprobado.
-4. Comprobar los límites con `tests/steps.gd` y el costo con `tests/cost.gd`.
+4. Comprobar los límites con `tests/steps.gd`, el costo con `tests/cost.gd` y que los obstáculos se distingan con `tests/sight.gd`.
+
+El pueblo, la alta montaña y el parque de noche están preparados, pero fuera del recorrido. Para verlos:
+
+```
+godot --path app -- --route=village
+godot --path app -- --route=autumn,snow,spring,village,mountain,night
+```
 
 | Media, 540 x 1100, Intel Iris Xe (31/12/2026) | Tiempo de dibujo |
 |---|---|
 | Otoño | 5,5 a 6,3 ms |
 | Nieve | 5,7 a 6,2 ms |
-| Lago | 6,1 ms |
+| Lago | 6,1 a 6,3 ms |
+| Pueblo (sin conectar) | 5,9 ms |
+| Alta montaña (sin conectar) | 6,0 ms |
+| Parque de noche (sin conectar) | 5,4 ms |
 
-La medida varía cerca de 20 % de una vez a otra, así que los tres cuestan lo mismo. Las imágenes pasaron de 217 a 244 MB de memoria. **Falta medirlo en el Redmi.**
+La medida varía cerca de 20 % de una vez a otra, así que todos cuestan lo mismo. Las imágenes ocupaban 217 MB de memoria con dos paisajes; ocupan 244 con tres y 302 con los seis. **Falta medirlo en el Redmi.**
 
 ## Qué falta comprobar
 

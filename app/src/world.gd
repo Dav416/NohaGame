@@ -172,6 +172,69 @@ func _grove(material: ShaderMaterial, wide: float, base: int, rows: Array, small
 		stretches.append(o)
 	return stretches
 
+## Two houses on the right and one on the left in each stretch, with pines behind them and flowers in front.
+func _village() -> Array:
+	var green := _grove(mat.trees.hedges, 512, 2100, [[14.0, 3.0, 5, 12]], 20, 0.75, 0.66, 0.30, 0.1)
+	var shape := _house()
+	var stretches := []
+	for k in green.size():
+		var places: Array[Transform3D] = []
+		var wears: Array[Color] = []
+		for i in 3:
+			var id := 2900 + k * 3 + i
+			if i == 2 and k % 3 == 2: continue # a gap, for the valley
+			var s := -1.0 if i == 2 else 1.0
+			var size := 0.92 + 0.22 * rnd(id, 51)
+			var z := -(9.2 + 10.0 * (i % 2) + 1.2 * (rnd(id, 52) - 0.5)) if i < 2 else -(12.0 + 5.0 * rnd(id, 52))
+			places.append(Transform3D(Basis.from_scale(Vector3(s * size, size, size)), Vector3(s * (6.3 + 0.9 * rnd(id, 53)), slope(6.3) - 0.05 if s > 0 else 0.0, -k * LONG + z + 8)))
+			wears.append(Color())
+		var both := Node3D.new()
+		add_child(both)
+		var o := _many(both, shape, mat.trees.village, places, wears)
+		o.custom_aabb = AABB(Vector3(-16, -4, -(k + 1) * LONG - 4), Vector3(32, 14, LONG + 14))
+		remove_child(green[k])
+		both.add_child(green[k])
+		stretches.append(both)
+	return stretches
+
+## A house 8 m long, with its front to -X and its gable to the player, folded out of village.webp.
+func _house() -> ArrayMesh:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var gable := func(x: float, y: float) -> Vector2: return Vector2(0.375 * clampf(x / 4.8, 0.003, 0.997), 1 - (y + 0.128) / 6.4)
+	var front := func(z: float, y: float) -> Vector2: return Vector2(0.375 + 0.625 * clampf(1 + z / 8, 0.003, 0.997), 0.5 * clampf(1 - (y + 0.064) / 3.2, 0.004, 0.99))
+	var tiles := func(z: float, up: float) -> Vector2: return Vector2(0.375 + 0.625 * lerpf(0.004, 0.996, z), lerpf(0.985, 0.51, up))
+	var quad := func(p: Array, t: Array) -> void:
+		for i: int in [0, 1, 2, 0, 2, 3]:
+			v.append(p[i])
+			uv.append(t[i])
+	var foot := -2.0 # under the ground, which is not flat
+	quad.call([Vector3(0, 0, 0), Vector3(4.8, 0, 0), Vector3(4.8, 3.2, 0), Vector3(0, 3.2, 0)], [gable.call(0, 0), gable.call(4.8, 0), gable.call(4.8, 3.2), gable.call(0, 3.2)])
+	quad.call([Vector3(0, 3.2, 0), Vector3(4.8, 3.2, 0), Vector3(2.4, 5.6, 0), Vector3(2.4, 5.6, 0)], [gable.call(0, 3.2), gable.call(4.8, 3.2), gable.call(2.4, 5.6), gable.call(2.4, 5.6)])
+	quad.call([Vector3(0, foot, 0), Vector3(4.8, foot, 0), Vector3(4.8, 0, 0), Vector3(0, 0, 0)], [gable.call(0, 0.7), gable.call(4.8, 0.7), gable.call(4.8, 0), gable.call(0, 0)])
+	quad.call([Vector3(0, 0, -8), Vector3(0, 0, 0), Vector3(0, 3.2, 0), Vector3(0, 3.2, -8)], [front.call(-8, 0), front.call(0, 0), front.call(0, 3.2), front.call(-8, 3.2)])
+	quad.call([Vector3(0, foot, -8), Vector3(0, foot, 0), Vector3(0, 0, 0), Vector3(0, 0, -8)], [front.call(-8, 0.5), front.call(0, 0.5), front.call(0, 0), front.call(-8, 0)])
+	for s: float in [-1.0, 1.0]: # both sides of the roof, and its edge
+		var low := Vector3(2.4 + s * 2.8, 2.8, 0.35)
+		var top := Vector3(2.4, 5.6, 0.35)
+		var far := Vector3(0, 0, -8.7)
+		quad.call([low + far, low, top, top + far], [tiles.call(0, 0), tiles.call(1, 0), tiles.call(1, 1), tiles.call(0, 1)])
+		var thick := Vector3(0, -0.17, 0)
+		quad.call([low + thick, top + thick, top, low], [tiles.call(0, 0.0), tiles.call(0.5, 0.0), tiles.call(0.5, 0.05), tiles.call(0, 0.05)])
+		quad.call([low + far + thick, low + thick, low, low + far], [tiles.call(0, 0), tiles.call(1, 0), tiles.call(1, 0.05), tiles.call(0, 0.05)])
+	var a := Vector3(2.75, 4.7, -1.9) # chimney
+	for f: Array in [[Vector3(0.75, 0, 0), 0.75], [Vector3(0, 0, -0.75), 0.75]]:
+		var up := Vector3(0, 1.75, 0)
+		quad.call([a, a + f[0], a + f[0] + up, a + up], [gable.call(0.2, 2.6), gable.call(0.95, 2.6), gable.call(0.95, 4.35), gable.call(0.2, 4.35)])
+	quad.call([a + Vector3(-0.08, 1.75, 0.08), a + Vector3(0.83, 1.75, 0.08), a + Vector3(0.83, 1.93, 0.08), a + Vector3(-0.08, 1.93, 0.08)], [tiles.call(0.2, 0), tiles.call(0.3, 0), tiles.call(0.3, 0.05), tiles.call(0.2, 0.05)])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return made
+
 ## The trees of every landscape. All stand on the same metres, one after the other.
 func _plant() -> void:
 	# On the left they leave gaps for the valley and the city
@@ -182,6 +245,7 @@ func _plant() -> void:
 		"spring": func() -> Array: return _grove(mat.trees.spring, 512, 300, [[5.6, 1.6, 9, 14], [9.8, 3.2, 0, 16], [14.0, 4.0, 0, 16]], 34, 0.72, 0.74, 0.34, 0.12, 0.72),
 		"rocks": func() -> Array: return _grove(mat.trees.rocks, 512, 1500, [[6.0, 1.4, 5, 10], [9.8, 3.2, 0, 12], [14.0, 4.0, 0, 12]], 30, 0.62, 0.62, 0.50, 0.14, 0.50),
 	}
+	grow["village"] = _village
 	for name in Landscapes.ROUTE:
 		var kind: String = Landscapes.LOOKS[name].trees
 		if not groves.has(kind): groves[kind] = grow[kind].call()

@@ -91,10 +91,14 @@ func _init(p_shadows: Texture2D) -> void:
 	below = scenery("foot", { "dark": 0.45 })
 	tree_leaves = scenery("plant_frost", { "map": picture("leaf") })
 	drift = scenery("plant_drift", { "map": picture("leaf"), "park": _park })
+	tints.village = { "village": Vector3.ONE, "autumn": Vector3(1.75, 1.4, 1.05), "snow": Vector3(1.5, 1.4, 1.3), "spring": Vector3(1.7, 1.55, 1.3), "mountain": Vector3(1.7, 1.55, 1.35), "night": Vector3(0.62, 0.70, 0.85) } # its picture is of the blue hour
 	var sheets := { "autumn": ["autumn", Vector3(600, 248, 248 / 102.4)], "pines": ["pines", Vector3(512, 512, 2.5)], "spring": ["spring", Vector3(512, 512, 2.5)], "rocks": ["rocks", Vector3(512, 512, 2.5)] }
 	for name in Landscapes.ROUTE:
 		var kind: String = Landscapes.LOOKS[name].trees
-		if not trees.has(kind): trees[kind] = scenery("tree", { "map": picture(sheets[kind][0]), "sizes": sheets[kind][1], "reach": World.TREES })
+		if kind == "village":
+			trees.village = scenery("house", { "map": picture("village"), "reach": World.TREES })
+			trees.hedges = scenery("tree", { "map": picture("spring"), "sizes": sheets.spring[1], "reach": World.TREES })
+		elif not trees.has(kind): trees[kind] = scenery("tree", { "map": picture(sheets[kind][0]), "sizes": sheets[kind][1], "reach": World.TREES })
 	glow = scenery("plain", { "color": Vector3(3.2, 2.1, 1.0) })
 	depth = scenery("depth", {})
 	depth_both = scenery("depth_both", {})

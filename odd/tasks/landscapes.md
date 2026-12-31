@@ -23,9 +23,9 @@ Branch `feat/landscapes`. One merge at the end, after the user approves; push is
 - [x] T6 (S7) The user approves the new autumn and measures it on the Redmi. Commits 45c578d, 4a3cf0b, 18b89f8.
 - [ ] T7 (S1-S4) Mountain lake in spring, in the app: pictures, light and change of landscape. Branch `feat/spring-lake`. Inline. In progress. Pictures: prototipo/tools/spring.py and `valley.py -- 3072 64 spring`; look of each landscape: LOOKS in app/src/landscapes.gd.
 - [ ] T8 (S1-S4) The same lake in the prototype, after the user approves its look. Inline.
-- [ ] T9 (S8) Stone village, prepared and not connected. Inline.
-- [ ] T10 (S8) High mountain, prepared and not connected. Inline.
-- [ ] T11 (S8) Park at night, prepared and not connected. Inline.
+- [x] T9 (S8) Stone village, prepared and not connected. Inline. See L17.
+- [x] T10 (S8) High mountain, prepared and not connected. Inline. See L17.
+- [x] T11 (S8) Park at night, prepared and not connected. Inline. See L17.
 
 ## Log
 
@@ -45,3 +45,6 @@ Branch `feat/landscapes`. One merge at the end, after the user approves; push is
 - L14 (2026-12-31, 01:49), mountain (T10) and night (T11) prepared in LOOKS and NOT in ROUTE. See them with `godot --path app -- --route=mountain` or `--route=night`. Only the trees of the landscapes in ROUTE are loaded. Seen in pictures at 300 m only. Checks after this: autumn and snow 0.00 % different from main, steps.gd passes. Pending for both: touch.gd, keeps.gd, parity, cost, borders with their neighbours, contrast of the obstacles, low quality.
 - L15, the backdrops hills, clouds and city are DRAFTS (1536 pixels, 12 samples) and rocks and scree too (16 samples). city.webp was made before the lights of `night` in valley.py were raised. Final: `valley.py -- 3072 40 dusk|peaks|night` and `rocks.py -- 48`, then stamp, import and import_settings.py. The village (T9) has only its backdrop.
 - L16, GALLIUM_DRIVER=d3d12 hangs at times before the first picture. With empty caches and two games at once the version of main hung in 4 of 5 starts and the new one in 4 of 5, so it is not a defect of the landscapes; the driver of WSL is the likely cause, not proven. Pictures are taken with the processor; the card is only for cost.gd, one game at a time.
+- L17 (2026-12-31, 02:05), village built, and mountain and night with their final pictures; this replaces what L14 and L15 left pending, except where said here. The houses are real shapes (World._house) folded out of village.webp. Checks: steps.gd 47, keeps.gd 4, touch.gd 17 and 14 (the run through village, mountain and night), parity 63061 lines the same, npm test 116/116, autumn and snow 0.00 % different from main. Run keeps.gd and the menu part of touch.gd apart: both use the saved game, and together one of them failed once.
+- L18, obstacles against what is behind (sight.gd, colour distance at 20 m, a new measure, not that of L6); lowest of each: autumn 26.8, snow 21.3 (approved), lake 26.5, mountain 23.2, night 23.3, village 21.6. The rock is the weakest in the three prepared ones.
+- L19, cost on the Iris Xe, Medium: village 5.93 ms, mountain 6.02, night 5.44, against autumn 5.91 and snow 6.45. Pictures: 244 MB with three landscapes, 302 with six. Before connecting them, measure the memory on the Redmi and decide whether to load each one shortly before it is seen. First-time stalls at the borders of the prepared ones were not measured. Next: the user reviews all; then T8.
