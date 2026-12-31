@@ -509,7 +509,7 @@ func _process(dt: float) -> void:
 		if _since("piece") < 0.8: _bone.queue_redraw()
 	if _call.visible:
 		var t := _since("call") / 1.15
-		if t >= 1 and not calm: _call.visible = false
+		if t >= 1: _call.visible = false
 		elif not calm:
 			_call.modulate.a = Look.steps([[0, 0], [0.15, 1], [0.7, 1], [1, 0]], t)
 			_call.scale = Vector2.ONE * Look.steps([[0, 0.7], [0.15, 1.06], [0.7, 1], [1, 1]], t)

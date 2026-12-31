@@ -32,7 +32,7 @@ Con el SDK configurado, Godot a veces no se cierra al terminar. Cuando el regist
 |---|---|---|
 | Reglas | `node app/tools/parity.mjs` | 63.061 líneas idénticas |
 | Sonido | `godot --headless --path app -s res://tests/sound.gd` | Diferencia máxima de 0,8 dB |
-| Uso con el dedo | `app/tests/touch.gd`, en dos partes | 29 de 29 |
+| Uso con el dedo | `app/tests/touch.gd`, en dos partes | 31 de 31 |
 | Pantallas | `app/tools/screens.sh` y `app/tools/compare.html` | Ver abajo |
 
 El comando completo de cada prueba está al principio de su archivo.
@@ -49,6 +49,7 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 - **Primera vez:** prepara los shaders y mide el celular con el avance a la vista. Después lo recuerda, hasta que cambie la versión del juego o del controlador gráfico.
 - **Sin tirón al pasar el récord:** las letras de los avisos y de la celebración se preparan durante la carga.
 - **La cara de Noha:** se esculpió según fotos suyas de frente y la silueta de la moneda, y está aprobada. Pupila grande con el ámbar como un anillo, cejas en relieve y no pintadas, y orejas totalmente cafés. El prototipo conserva la cara anterior.
+- **Botón de volver:** al terminar un paseo, lleva al inicio.
 - **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
 
 Para rehacer a Noha después de cambiar `app/tools/noha/sculpt.py` o antes de la primera vez que se usen `build_assets.gd` y `build_colors.gd` (necesita Blender 4.5 y tarda unos tres minutos):
@@ -59,7 +60,7 @@ godot --headless --path app -s res://setup/build_assets.gd -- noha
 godot --headless --path app -s res://setup/build_colors.gd -- noha_color
 ```
 
-`godot --headless --path app -s res://tests/steps.gd` comprueba las distancias y los pasos de calidad.
+`godot --headless --path app -s res://tests/steps.gd` comprueba las distancias y los pasos de calidad, y `tests/keeps.gd`, que la música siga después de una pausa y que lo guardado no se pierda.
 
 ## Qué falta comprobar
 

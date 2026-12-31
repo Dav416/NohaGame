@@ -438,7 +438,7 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if ui == null or ui.close_sheet() or game == null: return
 			if mode == "play" and game.phase != "lost": _pause()
-			elif mode == "pause": _leave()
+			elif mode in ["pause", "end"]: _leave()
 			elif mode == "menu": get_tree().quit()
 
 func _unhandled_input(e: InputEvent) -> void:

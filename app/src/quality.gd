@@ -88,7 +88,7 @@ static func drawing_time(draw: Callable, wait: Callable, ms: float) -> float:
 	var few := INF # the best of each: other programs only add time
 	var many := INF
 	var i := 0
-	while i < 3 or Time.get_ticks_msec() - start < ms:
+	while i == 0 or Time.get_ticks_msec() - start < (maxf(ms, 1000) if i < 3 else ms): # three times, unless it is so slow that once is enough
 		few = minf(few, batch.call(FEW))
 		many = minf(many, batch.call(MANY))
 		i += 1
@@ -117,6 +117,8 @@ func frame(ms: float) -> bool:
 	if _hard < 3 or _stuck or step == steps - 1: return false
 	_trial = { "now": true, "before": avg, "seconds": 0 }
 	step += 1
+	if _climbed: best = step # going up was too much: do not try it again
+	_climbed = false
 	_hard = 0
 	_changed = true
 	return true
