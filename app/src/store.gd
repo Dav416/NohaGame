@@ -3,10 +3,12 @@ class_name Store
 
 const FILE := "user://noha.cfg"
 var _file := ConfigFile.new()
+var _unsaved := false # the last time failed: whatever comes next tries again
 
 func _init() -> void: _file.load(FILE) # the first time there is none
 func read(key: String) -> String: return _file.get_value("noha", key, "")
 func write(key: String, value: String) -> void:
+	if not _unsaved and _file.has_section_key("noha", key) and read(key) == value: return # the disk of a phone is slow, and this is called on setting out
 	_file.set_value("noha", key, value)
 	_save()
 func forget(key: String) -> void:
@@ -25,4 +27,5 @@ func give_back() -> void:
 func _save() -> void:
 	var failed := _file.save(FILE + ".new")
 	if not failed: failed = DirAccess.rename_absolute(FILE + ".new", FILE)
+	_unsaved = failed != OK
 	if failed: push_error("Not saved: " + error_string(failed))
