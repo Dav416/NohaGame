@@ -743,7 +743,10 @@ func _view(dt: float, dist: float, speed: float, close: bool) -> void:
 	elif mode == "end" and phone: to = _portrait(_dog_x, noha.position.z, -1, LOOKING_BACK)
 	elif close:
 		var face := Vector3(_dog_x, 0, -dist - LEAD) + FACE
-		to = [face + Vector3(0.32, 0.02, 2.5 if tall else 1.75), face + Vector3(0.05, -0.13, 0)]
+		if tall: # far enough for her nose, which goes 1.06 m to the left as she turns, and looking a little to that side to go no further
+			var half := tan(deg_to_rad(40 * 1.32) / 2) * stage.aspect() # of what is seen, for each metre away
+			to = [face + Vector3(0.32, 0.02, maxf(2.5, 0.86 / half - 0.45)), face + Vector3(-0.2, -0.13, -0.45)]
+		else: to = [face + Vector3(0.32, 0.02, 1.75), face + Vector3(0.05, -0.13, 0)]
 	else: to = [Vector3(game.x * 0.62 + 0.2, 2.15 - 0.25 * fast + (0.5 if tall else 0.0), -dist + 3.0 + (1.1 if tall else 0.0)), Vector3(game.x * 0.72 + _dog_x * 0.2, 0.85, -dist - 3.4)]
 	var free := mode == "menu" or close
 	var k := 1 - exp(-9.0 * dt)

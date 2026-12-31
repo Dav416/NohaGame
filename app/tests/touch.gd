@@ -166,14 +166,18 @@ func _play() -> void:
 	var sliding := false # he is seen while she drags him
 	var from := Transform3D()
 	var stirred := 0
+	var edge := 1.0
 	for i in 6000: # nobody helps him: he falls
 		_main._tick(1 / 60.0)
 		if _main.game.phase == "lost" and not _main.stage.kept: sliding = _main.gnome.visible
 		if _main.mode == "end": break
 		if not _main.stage.kept: continue
+		var nose: Vector3 = _main.noha.place("head", Vector3(0, _main.noha.rest["head"].y, -1.05))
+		edge = minf(edge, _main.camera.unproject_position(nose).x / _main.camera.get_viewport().get_visible_rect().size.x)
 		if from == Transform3D(): from = _main.camera.global_transform
 		elif not from.is_equal_approx(_main.camera.global_transform): stirred += 1
 	_is("the camera cuts to her and stays still, so that what is behind is a picture", from != Transform3D() and stirred == 0)
+	_is("her nose never leaves the screen while she turns (%.2f)" % edge, edge > 0.02)
 	_is("with every pixel of the screen, drawn once", _main.stage.kept and _main.stage.scenery.size == _main.stage._size and _main.stage.scenery.render_target_update_mode == SubViewport.UPDATE_ONCE)
 	_is("the gnome is only seen while she drags him", sliding and not _main.gnome.visible and _main.noha.visible)
 	await _wait(0.2)
