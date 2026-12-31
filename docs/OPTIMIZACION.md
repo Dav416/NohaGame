@@ -93,9 +93,9 @@ Los metros salen de nuestros jugadores simulados y del ritmo del juego, sin cont
 | 0 | Parque sobre la ciudad, en otoño | Atardecer dorado | Aprobado |
 | 600 | Bosque de pinos nevado | Niebla fría con rayos de sol | Aprobado |
 | 1200 | Lago de montaña en primavera, con pinos y flores | Mañana clara, reflejo pintado en el fondo | Hecho en la app, aprobado; falta en el prototipo |
-| 1800 | Pueblo de piedra | Hora azul, faroles encendidos | En la app, gustó en fotos; falta medirlo en el Redmi |
-| 2400 | Alta montaña: roca, pinos, flores y nubes por debajo | Mañana cálida, de costado | En la app, diseño aprobado; falta medirlo en el Redmi |
-| 3000 | Parque de noche | Luna y ciudad iluminada | En la app, gustó en fotos; falta medirlo en el Redmi |
+| 1800 | Pueblo de piedra | Hora azul, faroles encendidos | En la app, fluido en el Redmi |
+| 2400 | Alta montaña: roca, pinos, flores y nubes por debajo | Mañana cálida, de costado | En la app, aprobado y fluido en el Redmi |
+| 3000 | Parque de noche | Luna y ciudad iluminada | En la app, fluido en el Redmi |
 
 En el prototipo solo están los dos primeros: después de la nieve vuelve el otoño.
 

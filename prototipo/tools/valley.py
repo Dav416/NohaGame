@@ -4,6 +4,7 @@ Usage:
     blender -b --factory-startup --python tools/valley.py [-- width samples]
     blender -b --factory-startup --python tools/valley.py -- 2048 40 winter
     blender -b --factory-startup --python tools/valley.py -- 3072 40 spring      (or dusk, peaks, night)
+    blender -b --factory-startup --python tools/valley.py -- 3072 40 night again (only the lights of the city, over the last night that was made)
 
 Afterwards: node tools/stamp.mjs
 
@@ -373,7 +374,7 @@ t.links.new(maths("FLOOR", maths("DIVIDE", along, 3.6)), pane.inputs[1])
 t.links.new(maths("FLOOR", maths("DIVIDE", parts.outputs["X"], 23.0)), pane.inputs[2])
 dice = new("ShaderNodeTexWhiteNoise")
 t.links.new(pane.outputs[0], dice.inputs["Vector"])
-lamp = maths("MULTIPLY", glass, maths("GREATER_THAN", dice.outputs["Value"], pick(0.86, 0.86, 0.86, dusk=0.62, night=0.50)))
+lamp = maths("MULTIPLY", glass, maths("GREATER_THAN", dice.outputs["Value"], pick(0.86, 0.86, 0.86, dusk=0.62, night=0.90)))
 face = new("ShaderNodeMix", data_type="RGBA")
 face.inputs["B"].default_value = (0.045, 0.050, 0.060, 1)
 t.links.new(glass, face.inputs["Factor"])
@@ -381,7 +382,8 @@ t.links.new(shade.outputs["Color"], face.inputs["A"])
 body = new("ShaderNodeBsdfPrincipled", Roughness=0.6)
 t.links.new(face.outputs["Result"], body.inputs["Base Color"])
 body.inputs["Emission Color"].default_value = (1.0, 0.55, 0.20, 1)
-t.links.new(maths("MULTIPLY", lamp, pick(1.6, 1.6, 1.6, dusk=2.4, night=2.6)), body.inputs["Emission Strength"])
+glows = maths("MULTIPLY", lamp, pick(1.6, 1.6, 1.6, dusk=2.4, night=2.2))
+t.links.new(maths("ADD", glows, 0.022) if LOOK == "night" else glows, body.inputs["Emission Strength"])  # at night the streets light the walls a little, and city.py puts their lamps
 through_air(t, new, body.outputs[0])
 if len(x):
     city = mesh("city", V, F, town)
@@ -441,7 +443,9 @@ cam.sensor_fit = "HORIZONTAL"
 cam.angle_x = 2 * math.atan(half)
 cam.shift_y = ((HIGH + LOW) / 2) / (2 * half)
 strip = np.zeros((HIGH_PX, WIDE, 4), np.float32)
-for i in range(SLICES):
+LAST = os.path.join(tempfile.gettempdir(), f"noha-night-{WIDE}.npy")  # the night without its lights
+AGAIN = LOOK == "night" and "again" in args
+for i in range(0 if AGAIN else SLICES):
     eye.rotation_euler = (math.pi / 2, 0, -((i + 0.5) / SLICES - 0.5) * ARC)
     scene.render.filepath = os.path.join(tempfile.gettempdir(), "noha-valley-slice.exr")
     bpy.ops.render.render(write_still=True)
@@ -451,7 +455,17 @@ for i in range(SLICES):
     image.pixels.foreach_get(px)
     strip[:, i * w_px:(i + 1) * w_px] = px.reshape(HIGH_PX, w_px, 4)
     bpy.data.images.remove(image)
-os.remove(scene.render.filepath)
+if not AGAIN:
+    os.remove(scene.render.filepath)
+if LOOK == "night":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from city import lights  # noqa: E402  (Blender does not look for modules here by itself)
+    if AGAIN:
+        strip = np.load(LAST)
+    else:
+        np.save(LAST, strip)
+    strip = lights(strip, EYE, (ARC, LOW, HIGH), (angle, radius, Z), np.stack([x, y, h], -1), height, fbm, smooth)
 
 # ---------- the same final colours as the screen of the game: ACES, as three.js does it. Alpha stays multiplied in.
 alpha = strip[..., 3:4]

@@ -47,8 +47,8 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Probar la app 0.5.0 en el Redmi, 10 minutos seguidos.** Instalar `app/build/noha-0.5.0.apk` y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar), sobre todo la fluidez en Media. El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
-3. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo, el bosque nevado y el lago en primavera también. El pueblo y el parque de noche gustaron en fotos, y la alta montaña se rehízo; los seis paisajes están conectados en la 0.5.0, de prueba. Su diseño está aprobado. Sigue **medir los seis en el Redmi**, y **llevar el lago al prototipo**. Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
+2. **Probar la app 0.5.1 en el Redmi, 10 minutos seguidos.** Instalar `app/build/noha-0.5.1.apk` y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar), sobre todo la fluidez en Media. El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
+3. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo, el bosque nevado y el lago en primavera también. El pueblo y el parque de noche gustaron en fotos, y la alta montaña se rehízo; los seis paisajes están conectados en la 0.5.0, de prueba. En el Redmi corren fluidos en Media. Sigue **aprobar la ciudad nueva del parque de noche**, y **llevar el lago al prototipo**. Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
 
 Cuando se retome el rendimiento:
 
