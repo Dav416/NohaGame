@@ -1,0 +1,126 @@
+extends SceneTree
+## What falls, slips and crosses in each landscape of the competitive mode: where, for whom and what it costs.
+##   godot --headless --path app -s res://tests/dangers.gd
+
+var _bad := 0
+
+func _init() -> void:
+	var seen := {}
+	var early := 0
+	var pulled := 0
+	var tight := 0
+	var shut := 0
+	var different := 0
+	for s in range(1, 41):
+		var a := _walk(s, true, true) # one plays well, the other bumps into everything
+		var b := _walk(s, true, false)
+		for id: int in b:
+			if a.has(id) and a[id] != b[id]: different += 1
+		var rows := a.values()
+		for i in rows.size():
+			var r: Dictionary = rows[i]
+			if r.type not in ["fall", "slip", "cross"]: continue
+			var land := Landscapes.at(r.z)
+			seen[land + " " + r.look] = seen.get(land + " " + r.look, 0) + 1
+			if r.z < Rules.DANGER_FROM: early += 1
+			if r.lanes.size() > 2 and r.type != "slip": shut += 1
+			for k in range(maxi(0, i - 3), i):
+				if rows[k].type == "yank" and r.z - rows[k].z < 12.5 * 0.7: pulled += 1
+			if i + 1 < rows.size() and rows[i + 1].z - r.z < r.speed * (0.7 if r.type == "fall" else Rules.STUMBLE + 0.36): tight += 1
+	_is("each landscape has its own danger and its own animal", seen.keys().size() == 6 and ["autumn tree", "autumn duck", "snow ice", "snow fox", "spring puddle", "spring frog"].all(func(k: String) -> bool: return seen.get(k, 0) > 20))
+	print("       ", seen)
+	_is("none before %d m" % Rules.DANGER_FROM, early == 0)
+	_is("none right after a pull (%d)" % pulled, pulled == 0)
+	_is("there is always room afterwards (%d without it)" % tight, tight == 0)
+	_is("what cannot be jumped leaves a lane open", shut == 0)
+	_is("the path is the same for whoever plays (%d different)" % different, different == 0)
+	_is("there are none in the free mode", _none(Rules.new("free", 3)))
+	_is("nor in the lesson", not Lesson.new().dangers)
+
+	for land: Array in [["fall", [1], "hit"], ["slip", [1], "slip"], ["cross", [1], "slip"]]:
+		var g := _at(land[0], land[1])
+		var life := g.hp
+		var ev := _pass(g)
+		_is("%s: running into it is a %s" % [land[0], land[2]], land[2] in ev and ev.count(land[2]) == 1)
+		_is("%s: %s" % [land[0], "half a heart" if land[2] == "hit" else "no life is lost"], g.hp == life - (1 if land[2] == "hit" else 0))
+		g = _at(land[0], land[1])
+		ev = _pass(g, "left")
+		_is("%s: from another lane nothing happens" % land[0], not "hit" in ev and not "slip" in ev)
+		g = _at(land[0], land[1])
+		ev = _pass(g, "jump")
+		_is("%s: jumping %s" % [land[0], "is not enough" if land[0] == "fall" else "is enough"], ("hit" in ev) == (land[0] == "fall") and not "slip" in ev)
+	var g := _at("slip", [0, 1, 2])
+	var was := g.lane
+	_until(g, "slip")
+	_is("off balance he ends up in the lane next to his", g.stumble > 0 and absi(g.lane - was) == 1)
+	var to := g.lane
+	g.step(1 / 60.0, { "left": true, "jump": true })
+	_is("and for a moment he neither moves nor jumps", g.lane == to and g.y == 0)
+	for i in 40: g.step(1 / 60.0)
+	_is("then he is in control again", g.stumble == 0)
+	g = _at("fall", [1])
+	_is("a tree creaks before it falls, and lies there before he arrives", _until(g, "creak") > 0 and _until(g, "thud") > 0 and (g.rows[0].z - g.dist) / g.speed > 0.55)
+	g = _at("cross", [1])
+	_is("an animal is heard first, and is still in its lane before he arrives", _until(g, "animal") > 0 and (g.rows[0].z - g.dist) / g.speed > 1.0 and is_equal_approx(g.rows[0].come(g.rows[0].z - 0.55 * g.speed), 1))
+
+	var lost := 0
+	for s in range(1, 21):
+		g = Rules.new("competitive", s * 11, true)
+		while g.dist < 1700 and g.phase != "lost": g.step(1 / 60.0, g.autopilot())
+		if g.phase == "lost" or g.slips: lost += 1
+	_is("a careful player gets past all of them (%d of 20 did not)" % lost, lost == 0)
+	print("PASS" if _bad == 0 else "FAIL %d" % _bad)
+	quit(_bad)
+
+## Every row met up to 1800 m, by its number.
+func _walk(s: int, dangers: bool, well: bool) -> Dictionary:
+	var g := Rules.new("competitive", s, dangers)
+	var out := {}
+	while g.dist < 1800:
+		g.hp = Rules.MAX_HP if well else 5
+		g.step(1 / 30.0, g.autopilot() if well else {})
+		for r in g.rows:
+			if r.type != "bone" and not out.has(r.id): out[r.id] = { "z": r.z, "type": r.type, "look": r.look, "lanes": r.lanes, "speed": g.cruise(r.z) }
+	return out
+
+func _none(g: Rules) -> bool:
+	while g.dist < 1500:
+		g.hp = Rules.MAX_HP
+		g.step(1 / 30.0, g.autopilot())
+		if g.rows.any(func(r: Rules.Row) -> bool: return r.type in ["fall", "slip", "cross"]): return false
+	return true
+
+## One danger alone, 3 seconds ahead, at 200 m.
+func _at(type: String, lanes: Array) -> Rules:
+	var g := Rules.new("competitive", 1, true)
+	g.phase = "chase"
+	g.dist = 200
+	g.speed = g.cruise(200)
+	g.gear = 0
+	g.next_row_at = 1e9
+	g.put_danger(200 + g.speed * 3, type, "", lanes, 1)
+	return g
+
+func _pass(g: Rules, how := "") -> Array[String]:
+	var ev: Array[String] = []
+	var row := g.rows[0]
+	var done := false
+	while g.dist < row.z + row.depth + 2:
+		var now := {}
+		if how and not done and (row.z - g.dist) / g.speed < (0.3 if how == "jump" else 0.7):
+			now = { how: true }
+			done = true
+		g.step(1 / 60.0, now)
+		ev.append_array(g.events)
+	return ev
+
+## Steps until that happens. Returns how many, or 0 if it never did.
+func _until(g: Rules, what: String) -> int:
+	for i in 400:
+		g.step(1 / 60.0)
+		if what in g.events: return i + 1
+	return 0
+
+func _is(what: String, ok: bool) -> void:
+	if not ok: _bad += 1
+	print("  ok   " if ok else "  BAD  ", what)
