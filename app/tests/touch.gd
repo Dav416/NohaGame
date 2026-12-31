@@ -37,6 +37,11 @@ func _run() -> void:
 
 func _menu() -> void:
 	_is("starts in the menu", _main.mode == "menu" and _ui._panel.visible)
+	var safe := true # Godot reads one frame past the end of a loop, and Android closes the app for it
+	for p: AudioStreamPlayer in _main.sound._loops.values():
+		var s: AudioStreamWAV = p.stream
+		safe = safe and s.loop_mode == AudioStreamWAV.LOOP_FORWARD and s.data.size() / 2 > s.loop_end
+	_is("every sound that repeats has something after its end", safe)
 	_is("silence is remembered, and its volumes look off", not _main.sound.on and not _ui._switch.on and _ui._volumes.modulate.a < 0.5)
 	_ui.set_sound(true)
 	await _tap(_ui._modes, Vector2(0.75, 0.5))

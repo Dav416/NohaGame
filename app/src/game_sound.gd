@@ -70,14 +70,10 @@ func _init() -> void:
 	_gains = about.gains
 	for name: String in _gains: _sounds[name] = load(FOLDER + name + ".wav")
 	var song: AudioStreamWAV = _sounds.song
-	song.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	song.loop_begin = int(about.loop[0])
-	song.loop_end = int(about.loop[1])
+	_repeat(song, int(about.loop[0]), int(about.loop[1]))
 	for name: String in ["pant", "hiss", "breeze"]:
 		var s: AudioStreamWAV = _sounds[name]
-		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		s.loop_begin = 0
-		s.loop_end = roundi(s.get_length() * s.mix_rate)
+		_repeat(s, 0, roundi(s.get_length() * s.mix_rate))
 
 	_bus(MASTER, "Master")
 	_master()
@@ -111,6 +107,17 @@ func _loop(sound: String, bus: String) -> AudioStreamPlayer:
 	p.volume_linear = 0
 	add_child(p)
 	return p
+
+## Godot reads one frame past the end of a loop, and on Android that closes the app when the sound ends there (godotengine/godot#124849).
+## So a bit of what comes next, the beginning of the loop, is kept after it. Every loop here is mono, of 16 bits.
+static func _repeat(s: AudioStreamWAV, from: int, to: int) -> void:
+	if s.loop_mode != AudioStreamWAV.LOOP_DISABLED: return # already done: Godot shares what it has loaded
+	var data := s.data.slice(0, to * 2)
+	data.append_array(data.slice(from * 2, (from + 16) * 2))
+	s.data = data
+	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	s.loop_begin = from
+	s.loop_end = to
 
 static func _bus(name: String, to: String) -> void:
 	if AudioServer.get_bus_index(name) >= 0: return
