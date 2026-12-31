@@ -52,7 +52,7 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 - **Su café, más claro (0.2.1):** el pelaje café es algo más brillante y cálido; los pelos blancos no cambian. El anillo ámbar del ojo también se aclaró (0.2.2), para que se distinga del pelaje. Al final del paseo queda a contraluz, así que al darse vuelta recibe luz desde el lado del jugador (`light_her`, en `materials.gd`).
 - **Pantalla principal (0.2.1):** Noha se ve casi de frente y desde arriba, y mira a quien juega.
 - **Tutorial, croquetas, medallas y trofeos (0.4.0, aprobados; las metas de las medallas y los trofeos, por confirmar):** solo están en la app. El tutorial está en `src/lesson.gd` y lo que dice, en `src/coach.gd`; los premios, en `src/rewards.gd`, y sus dibujos se hacen con `tools/badges.mjs`.
-- **Tercer paisaje (0.4.0, aprobado):** a los 1200 m aparece el lago de montaña en primavera. Desde la 0.5.0, de prueba, siguen el pueblo, la alta montaña y el parque de noche. El prototipo todavía tiene dos paisajes.
+- **Tercer paisaje (0.4.0, aprobado):** a los 1200 m aparece el lago de montaña en primavera. Desde la 0.5.0 siguen el pueblo, la alta montaña y el parque de noche, aprobados en la 0.5.1. El prototipo todavía tiene dos paisajes.
 - **Final de la carrera más liviano (0.4.0, aprobado):** cuando Noha frena, la cámara corta directo a ella y se queda quieta. El paisaje se dibuja una sola vez, a resolución completa, y queda como una imagen detrás (`Stage.keep`); solo Noha se sigue moviendo, y su sombra se agrega sobre el camino. El gnomo ya no se ve en ese momento.
 - **Botón de volver:** al terminar un paseo, lleva al inicio.
 - **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.

@@ -48,7 +48,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
 2. **Probar la app 0.5.1 en el Redmi, 10 minutos seguidos.** Instalar `app/build/noha-0.5.1.apk` y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar), sobre todo si se pone lento con los minutos. Los paisajes y sus cambios ya se probaron, sin tirones. El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
-3. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo, el bosque nevado y el lago en primavera también. El pueblo, la alta montaña y el parque de noche también: los seis paisajes están conectados y aprobados en la 0.5.1, que en el Redmi corre sin tirones. Sigue **llevar el lago al prototipo**. Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
+3. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo, el bosque nevado y el lago en primavera también. El pueblo, la alta montaña y el parque de noche también: los seis paisajes están conectados y aprobados en la 0.5.1, que en el Redmi corre sin tirones. La versión web se queda con dos paisajes: actualizarla quedó para mucho después (decidido el 31/12/2026). Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
 
 Cuando se retome el rendimiento:
 

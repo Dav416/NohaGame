@@ -22,7 +22,7 @@ Branch `feat/landscapes`. One merge at the end, after the user approves; push is
 - [x] T5 (S2, S7) Autumn made again with pictures. Inline.
 - [x] T6 (S7) The user approves the new autumn and measures it on the Redmi. Commits 45c578d, 4a3cf0b, 18b89f8.
 - [x] T7 (S1-S4) Mountain lake in spring, in the app: pictures, light and change of landscape. Inline. Approved by the user on the Redmi, see L21. Commits e523646, 55bf278. Pictures: prototipo/tools/spring.py and `valley.py -- 3072 64 spring`; look of each landscape: LOOKS in app/src/landscapes.gd.
-- [ ] T8 (S1-S4) The same lake in the prototype, after the user approves its look. Inline.
+- [ ] T8 (S1-S4) The same lake in the prototype. Postponed by the user for much later, see L29. Inline.
 - [x] T9 (S8) Stone village, prepared and not connected. Inline. See L17.
 - [x] T10 (S8) High mountain, prepared and not connected. Inline. See L17.
 - [x] T11 (S8) Park at night, prepared and not connected. Inline. See L17.
@@ -60,3 +60,4 @@ Branch `feat/landscapes`. One merge at the end, after the user approves; push is
 - L26 (2026-12-31), the city made again (prototipo/tools/city.py): some 11 000 single lights painted over the real ground, in avenues, homes, squares and towers, with a glow; buildings keep one window lit in ten. The lights alone can be painted again with `valley.py -- 3072 40 night again`. Version 0.5.1 (code 11). Checks: npm test 116/116, steps.gd 47, keeps.gd 8, rewards.gd 23, lesson.gd 24 and touch.gd run 26 pass; its menu and lesson parts were not run again. sight.gd in the night: lowest 23.3, as before. The picture has the same size, so the cost was not measured again. The first export could not sign because /tmp was full. Next: the user looks at the city on the Redmi.
 - L27 (2026-12-31), the user, on the new night city: "Si me gusta, la voy a probar". The look is approved and `feat/mountain` is merged into the local main; push is of the user. They still have to play 0.5.1 on the Redmi. Next: what they find there; then the lake in the prototype (T8).
 - L28 (2026-12-31), the user, after playing 0.5.1 on the Redmi: "me gusta bastante el nuevo diseño, funciona bien, la transicion esta muy bien, no hay tirones, integremos esta parte". The six landscapes are approved in the app. They gave no figures of memory, heat or minutes played. Next: the lake in the prototype (T8).
+- L29 (2026-12-31), the user: "por ahora no vamos a actualizar la versión web, eso sera mucho después". T8 waits until they ask; the rest of the feature is finished.
