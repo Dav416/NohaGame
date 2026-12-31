@@ -51,6 +51,10 @@ func _menu() -> void:
 	_is("how to play opens", _ui.guide_open())
 	await _tap(_ui._guide.foot.get_child(0))
 	_is("and closes, and is remembered", not _ui.guide_open() and _main.store.read("noha-guide") == "1")
+	await _tap(_ui._more[3])
+	_is("the hall opens, with nothing won", _ui.hall_open() and not _ui._hall._blocks.free[2][0].won and _ui._hall._have.text.contains(" 0 "))
+	_back()
+	_is("and the back button closes it, not the game", not _ui.hall_open() and _main.mode == "menu")
 	await _tap(_ui._more[1])
 	_is("the settings open", _ui.settings_open())
 	var slide: Control = _ui._rows["music"][1]
@@ -104,6 +108,7 @@ func _play() -> void:
 	_is("a swipe up jumps", _main.game.y > 0 or _main.game.vy != 0)
 	await _tap(_ui._pause_button)
 	var dist: float = _main.game.dist
+	_is("no trophies in the pause, where there is no room", not _ui._more[3].visible)
 	_is("the pause opens", _main.mode == "pause" and _ui._panel.visible and _ui._more[2].visible and not _ui._modes.visible)
 	await _wait(0.4)
 	_is("and time stops", _main.game.dist == dist)
@@ -121,6 +126,10 @@ func _play() -> void:
 	await _wait(0.2)
 	_is("falls, and the panel comes", _main.mode == "end" and _ui._panel.visible and _ui._record)
 	_is("the record is remembered", Records.new(_main.store.read("noha-records")).best("free") == floori(_main.game.dist))
+	var kept := Rewards.new(_main.store.read("noha-rewards"))
+	_is("the kibble of the run is shown and remembered", _ui._gift.visible and kept.treats == _main.rewards.treats and kept.treats >= _main._prize.earned() and _main._prize.metres_pay == floori(_main.game.dist / 10))
+	_is("and its medals", kept.has("free", 250) == (_main.game.dist >= 250) and _ui._gift_won.size() == _main._prize.won.size())
+	_is("everything fits in the panel", _ui._go.position.y > _ui._gift.position.y + _ui._gift.size.y)
 	await _tap(_ui._go)
 	_is("another try, now with something to beat", _main.mode == "play" and _ui._bar.visible and _main.game.hp == 6)
 	for i in 6000: # and falls again

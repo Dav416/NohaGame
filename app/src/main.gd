@@ -1,6 +1,6 @@
 extends Node3D
 ## The game: joins the rules with what is seen and heard. See prototipo/src/main.js.
-## For tests, after `--`: --at=seconds [--dist=metres] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--do=guide|settings|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
+## For tests, after `--`: --at=seconds [--dist=metres] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--treats=n] [--do=guide|settings|hall|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
 
 const LEAD := 2.3 # metres between the walker and the dog
 const GREETING := Vector3(0.62, -0.62, 2.6) # where the camera of the menu looks: almost straight at her face, and down on her
@@ -14,6 +14,8 @@ const KEYS := { KEY_LEFT: "left", KEY_A: "left", KEY_RIGHT: "right", KEY_D: "rig
 var args := {}
 var store := Store.new()
 var records: Records
+var rewards: Rewards
+var _prize: Rewards.Run = null # what the run of now has given
 var stage: Stage
 var mat: Materials
 var world: World
@@ -75,6 +77,14 @@ func _ready() -> void:
 		var files := { 500: "seguisb", 600: "seguisb", 700: "segoeuib", 800: "seguibl", 900: "seguibl" }
 		for w: int in files: Look.test_fonts[w] = "%s/%s.ttf" % [args.fonts, files[w]]
 	records = Records.new(store.read("noha-records"))
+	rewards = Rewards.new("" if args.has("at") else store.read("noha-rewards"))
+	rewards.treats += int(args.get("treats", 0))
+	if args.has("at"):
+		records = Records.new()
+		records.beat("free", int(args.get("record", 0)))
+	var late := false # there were records before there were medals
+	for k: String in KINDS: late = rewards.catch_up(k, records.best(k)) or late
+	if late and not args.has("at"): store.write("noha-rewards", rewards.save())
 	for k: String in [args.get("mode", ""), "free" if args.has("at") else "", store.read("noha-mode"), "free"]:
 		if KINDS.has(k):
 			kind = k
@@ -87,6 +97,8 @@ func _ready() -> void:
 	add_child(sound)
 	ui = Screens.new(sound, store)
 	calm = ui.calm
+	ui.rewards = rewards
+	ui.records = records
 	add_child(ui)
 	_connect()
 	stage = Stage.new()
@@ -192,6 +204,7 @@ func _freeze() -> void:
 	match args.get("do", ""):
 		"guide": ui.open_guide()
 		"settings": ui._open_settings()
+		"hall": ui.open_hall()
 		"pause": _pause()
 		"end": # falls, and the panel has time to come and settle
 			if mode == "menu": _start()
@@ -344,9 +357,11 @@ func _broke() -> bool: return game.phase != "walk" and floori(game.dist) > _reco
 ## Called also when pausing or leaving, so closing the game does not lose the record.
 func _keep() -> void:
 	if not args.has("demo") and not args.has("at") and _broke() and records.beat(game.mode, game.dist): store.write("noha-records", records.save())
+	if _prize and not args.has("demo") and game.phase != "walk" and _prize.reach(game.dist) and not args.has("at"): store.write("noha-rewards", rewards.save())
 ## The panel after a run, with the coin and in gold when it was the furthest.
 func _finish(title: String, text: String, button: String) -> void:
 	var metres := floori(game.dist)
+	ui.gift(_prize, rewards)
 	if _broke(): ui.panel(RECORD, "Llegaste a %d m. %s" % [metres, "Superaste tu récord de %d m." % _record if _record else "Es tu primer récord."], button, mode, true)
 	else: ui.panel(title, text, button, mode)
 
@@ -381,6 +396,7 @@ func _start() -> void:
 	game = Rules.new(kind, int(args.seed) if args.has("seed") else 1 + (int(Time.get_unix_time_from_system() * 1000) + _runs * 7919) % 100000)
 	_record = int(args.get("record", 0)) if args.has("at") else records.best(kind)
 	_beaten = false
+	_prize = rewards.run(kind)
 	world.mark(_record)
 	world.reset()
 	_clear()
@@ -423,6 +439,7 @@ func _pause() -> void:
 	if mode != "play" or game.phase == "lost": return
 	mode = "pause"
 	_keep()
+	ui.gift(null, rewards)
 	sound.pause(true)
 	_swipes.clear()
 	ui.panel("Pausa", "%s · %d m%s" % [KINDS[kind][0], floori(game.dist), " · " + RECORD if _broke() else ""], "Seguir", mode)
@@ -452,7 +469,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		var action := _swipes.move(e.index, e.position)
 		if action and mode == "play": _press[action] = true
 	elif e is InputEventKey and e.pressed and not e.echo:
-		if ui.settings_open() or ui.guide_open():
+		if ui.settings_open() or ui.guide_open() or ui.hall_open():
 			if e.keycode == KEY_ESCAPE: ui.close_sheet()
 		elif e.keycode in [KEY_P, KEY_ESCAPE]:
 			if mode == "pause": _go()

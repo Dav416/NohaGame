@@ -54,11 +54,16 @@ var _text := Look.Words.new("Cargando…", 18)
 var _modes := Look.Choice.new({ "free": "Libre", "competitive": "Competitivo" })
 var _go := Look.Tap.new("Salir a pasear", 20, 800, Color.WHITE)
 var _more: Array[Look.Tap] = []
+var _gift := Control.new() # what the run gave: medals, kibble and what comes next
+var _gift_words: Array[Look.Words] = [Look.Words.new("", 22, 800, Look.AMBER), Look.Words.new("", 16, 500, Look.PALE)]
+var _gift_won: Array[String] = []
+var _gift_high := 0.0
 var _tune := Look.Tap.new("", 0, 0, Look.CREAM, Look.pill(Color(0, 0, 0, 0.4), 22, 2, Look.CREAM))
 var _coin_at := Rect2()
 # sheets
 var _guide: Sheet
 var _settings: Sheet
+var _hall: Hall
 var _quality := Look.Choice.new({ "low": "Baja", "medium": "Media", "high": "Alta" })
 var _switch := Switch.new()
 var _rows := {}
@@ -81,6 +86,8 @@ func _init(sound: GameSound, store: Store) -> void:
 	_make_panel()
 	_make_guide()
 	_make_settings()
+	_hall = Hall.new()
+	add_child(_hall)
 	_show_volumes()
 	set_sound(_sound.on)
 	accessibility_live = AccessibilityServer.LIVE_POLITE
@@ -264,12 +271,17 @@ func _make_panel() -> void:
 	_go.box.shadow_size = 11
 	_go.box.shadow_offset = Vector2(0, 5)
 	_go.tapped.connect(gone.emit)
-	for one: Array in [["Cómo jugar", open_guide], ["Configuración", _open_settings], ["Salir", left.emit]]:
+	for one: Array in [["Cómo jugar", open_guide], ["Configuración", _open_settings], ["Salir", left.emit], ["Trofeos", open_hall]]:
 		var t := Look.Tap.new(one[0], 17, 600)
 		t.underlined = true
 		t.tapped.connect(one[1])
 		_more.append(t)
-	for o: Control in [_title, _text, _modes, _go] + _more: _panel.add_child(o)
+	for o: Control in [_title, _text, _layer(_gift, _draw_gift), _modes, _go] + _more: _panel.add_child(o)
+	_gift.visible = false
+	for w in _gift_words:
+		w.centred = true
+		w.balanced = true
+		_gift.add_child(w)
 	_tune.icon = Look.picture("loud")
 	_tune.accessibility_name = "Silenciar la música del menú"
 	_tune.tapped.connect(func() -> void:
@@ -302,7 +314,7 @@ func _draw_panel() -> void:
 		var a: Color = ink[r[1]]
 		var z: Color = ink[2]
 		_panel.draw_polygon(PackedVector2Array([b.position, Vector2(b.end.x, b.position.y), b.end, Vector2(b.position.x, b.end.y)]), PackedColorArray([a, z, z, a] if _lying else [a, a, z, z]))
-	if _record: _shaded(_panel, "coin_panel", _coin_panel, 84)
+	if _coin_panel.has_area(): _shaded(_panel, "coin_panel", _coin_panel, 84)
 var _coin_panel := Rect2()
 
 ## Letters that come up in the middle of a run, and the pictures of the marker. The blur of their shadows is made of many layers of letters:
@@ -347,6 +359,22 @@ func panel(title: String, text: String, button: String, mode: String, record := 
 	_triumph.visible = false if mode == "pause" else _triumph.visible
 	_panel.visible = true
 	say(text, button)
+## What a run gave goes in the panel, under its words. Null for none.
+func gift(run: Rewards.Run, all: Rewards) -> void:
+	_gift.visible = run != null and run.earned() > 0
+	if not _gift.visible: return
+	_gift_words[0].text = "+%s croquetas" % Rewards.number(run.earned())
+	_gift_won = []
+	for g: Dictionary in run.won: _gift_won.append(Hall.picture(run.mode, Rewards.GOALS[run.mode].find(g)))
+	_gift_words[1].text = ("%s son de premio. " % Rewards.number(run.prizes) if run.prizes else "") + "Tienes %s." % Rewards.number(all.treats)
+	_gift.accessibility_name = ", ".join(run.won.map(func(g: Dictionary) -> String: return Rewards.title(g)))
+	_gift.queue_redraw()
+func _draw_gift() -> void:
+	var w := _gift_words[0]
+	_gift.draw_texture_rect(Look.picture("treat"), Rect2((_gift.size.x - w.across(w.text) - 38) / 2, w.position.y + 1, 30, 30), false)
+	var one := 44.0 if _short else 58.0
+	var step := minf(one * 0.9, _gift.size.x / maxf(1, _gift_won.size()))
+	for i in _gift_won.size(): _gift.draw_texture_rect(Look.picture(_gift_won[i]), Rect2(_gift.size.x / 2 + (i - _gift_won.size() / 2.0) * step + (step - one / 1.2) / 2, 0, one / 1.2, one), false)
 func hide_panel() -> void:
 	_panel.visible = false
 	if _cover.visible: _cover.visible = false
@@ -358,7 +386,7 @@ func ready_to_play(_with_quality: bool) -> void:
 ## Where the title starts, or the panel when it is at one side: the camera frames her in what is left. See Framing.
 func room() -> Dictionary:
 	if _lying: return { "left": -0.95, "right": 2 * _panel.position.x / size.x - 0.95, "bottom": -0.9, "top": 0.9 }
-	var top := _panel.position.y + (_coin_panel.position.y if _record else _title.position.y)
+	var top := _panel.position.y + (_coin_panel.position.y if _coin_panel.has_area() else _title.position.y)
 	return { "left": -0.9, "right": 0.9, "bottom": 1 - 2 * (top - 8) / size.y, "top": 0.9 }
 
 # ---------- where everything goes
@@ -428,6 +456,7 @@ func _place() -> void:
 	_place_panel()
 	_guide.arrange(size, _edge, _small, _short)
 	_settings.arrange(size, _edge, _small, _short)
+	_hall.arrange(size, _edge, _small, _short)
 
 func _place_panel() -> void:
 	var from := 24.0
@@ -437,7 +466,7 @@ func _place_panel() -> void:
 		wide = size.x * 0.58 - 24 - maxf(16, _edge.size.x)
 		y = 0
 	_coin_panel = Rect2()
-	if _record:
+	if _record and not (_lying and _gift.visible): # lying down there is no room for everything
 		var c := 66.0 if _short else clampf(11 * size.x / 100, 84, 128)
 		_coin_panel = Rect2(from + (wide - c) / 2, y, c, c)
 		var f := Look.font(600)
@@ -448,6 +477,17 @@ func _place_panel() -> void:
 	var gap := 4.0 if _short else 10.0
 	_text.position = Vector2(from, y + gap)
 	y += gap + _text.fit(wide)
+	if _gift.visible:
+		var down := 0.0 if _gift_won.is_empty() else 46.0 if _short else 62.0
+		_gift_words[0].fit(wide)
+		_gift_words[0].position = Vector2(19, down) # room for the kibble at its left
+		down += _gift_words[0].size.y
+		_gift_words[1].fit(wide)
+		_gift_words[1].position = Vector2(0, down)
+		_gift.position = Vector2(from, y + gap)
+		_gift.size = Vector2(wide, down + _gift_words[1].size.y)
+		_gift.queue_redraw()
+		y += gap + _gift.size.y
 	_modes.visible = _ready_now and _mode != "pause"
 	_go.visible = _ready_now
 	if _modes.visible:
@@ -464,24 +504,26 @@ func _place_panel() -> void:
 	y += 6 if _short else 12
 	var row: Array[Look.Tap] = []
 	for t in _more:
-		t.visible = _ready_now and (t != _more[2] or _mode == "pause")
+		t.visible = _ready_now and (t != _more[2] if _mode != "pause" else t != _more[3])
+		t.words.px = 15 if _small else 17
 		if t.visible: row.append(t)
+	var inside := 11.0 if _small else 16.0
 	while row:
 		var line: Array[Look.Tap] = []
 		var across := 0.0
-		while row and (line.is_empty() or across + row[0].wide(16) <= wide):
-			across += row[0].wide(16)
+		while row and (line.is_empty() or across + row[0].wide(inside) <= wide):
+			across += row[0].wide(inside)
 			line.append(row.pop_front())
 		var x := from + (wide - across) / 2
 		for t in line:
-			t.place(Rect2(x, y, t.wide(16), 44))
-			x += t.wide(16)
+			t.place(Rect2(x, y, t.wide(inside), 44))
+			x += t.wide(inside)
 		y += 44
 	if _lying:
 		_panel.position = Vector2(size.x * 0.42, 0)
 		_panel.size = Vector2(size.x * 0.58, size.y)
 		var down := 8 + maxf(0, (size.y - 16 - y) / 2)
-		for o: Control in [_title, _text, _modes, _go] + _more: o.position.y += down
+		for o: Control in [_title, _text, _gift, _modes, _go] + _more: o.position.y += down
 		_coin_panel.position.y += down
 	else:
 		y += (10 if _short else 30) + _edge.size.y
@@ -584,12 +626,20 @@ func settings_open() -> bool: return _settings.visible
 func guide_open() -> bool: return _guide.visible
 ## Closes the page that is open. False when there was none.
 func close_sheet() -> bool:
-	for s: Sheet in [_settings, _guide]:
+	for s: Sheet in [_settings, _guide, _hall]:
 		if s.visible:
 			s.close()
 			return true
 	return false
 func open_guide() -> void: _guide.open()
+func hall_open() -> bool: return _hall.visible
+## Shows what has been won. `rewards` and `records` are those of the game.
+var rewards: Rewards
+var records: Records
+func open_hall() -> void:
+	_hall.show_all(rewards, records)
+	_place()
+	_hall.open()
 
 func _make_guide() -> void:
 	_guide = Sheet.new()
@@ -675,6 +725,92 @@ static func _image(name: String, s: Vector2) -> TextureRect:
 	r.size = s
 	r.mouse_filter = MOUSE_FILTER_IGNORE
 	return r
+
+# ---------- the hall of medals and trophies
+
+class Hall extends Sheet:
+	const HEADS := { "free": "Modo libre", "competitive": "Modo competitivo" }
+	var _title := Look.Words.new("Medallas y trofeos", 32, 700)
+	var _have := Look.Words.new("", 18, 800, Look.AMBER)
+	var _bits: TextureRect
+	var _blocks := {} # mode: [heading, what comes next, its Badges]
+	var _done := Look.Tap.new("Listo", 17, 800, Color.WHITE, Look.pill(Look.ORANGE, 24))
+	static func picture(mode: String, i: int) -> String: return "%s_%s_%s" % [Rewards.GOALS[mode][i].kind, Rewards.metal(mode, i), mode]
+	func _init() -> void:
+		super()
+		_title.line = 1.1
+		_title.spacing = -0.01
+		_bits = Screens._image("treat", Vector2(28, 28))
+		for o: Control in [_title, _have, _bits]: body.add_child(o)
+		for mode: String in HEADS:
+			var block := [Look.Words.new(HEADS[mode], 22, 700), Look.Words.new("", 16, 500, Look.PALE), []]
+			block[1].pretty = true
+			body.add_child(block[0])
+			body.add_child(block[1])
+			for i in Rewards.GOALS[mode].size():
+				var b := Badge.new(picture(mode, i), Rewards.GOALS[mode][i])
+				body.add_child(b)
+				block[2].append(b)
+			_blocks[mode] = block
+		_done.tapped.connect(close)
+		foot.add_child(_done)
+		fill = _fill
+	func show_all(all: Rewards, best: Records) -> void:
+		_have.text = "Tienes %s croquetas" % Rewards.number(all.treats)
+		for mode: String in _blocks:
+			var goal := all.next(mode)
+			var record := best.best(mode)
+			var said := "Tu récord: %s m. " % Rewards.number(record) if record else ""
+			if goal.is_empty(): said += "¡Ganaste todo lo de este modo!"
+			else: said += "Te faltan %s m para %s %s." % [Rewards.number(maxi(1, goal.at - record)), "la" if goal.kind == "medal" else "el", Rewards.title(goal).to_lower()]
+			_blocks[mode][1].text = said
+			for b: Badge in _blocks[mode][2]: b.show_won(all.has(mode, b.goal.at))
+	func _fill(wide: float, small: bool, short: bool) -> Array:
+		_title.px = 24 if short else 28 if small else 32
+		Screens._put(_title, 0, 0)
+		var y := _title.fit(wide) + (4 if short else 8)
+		Screens._put(_bits, 0, y)
+		Screens._put(_have, 36, y + 1)
+		y += maxf(28, _have.fit(wide - 36)) + (10 if short else 16)
+		for mode: String in _blocks:
+			var block: Array = _blocks[mode]
+			Screens._put(block[0], 0, y)
+			y += block[0].fit(wide)
+			Screens._put(block[1], 0, y)
+			y += block[1].fit(wide) + 10
+			var columns := clampi(floori(wide / 84), 3, 6)
+			var one := wide / columns
+			for i: int in block[2].size():
+				var b: Badge = block[2][i]
+				b.size = Vector2(one, 110)
+				b.queue_redraw()
+				Screens._put(b, (i % columns) * one, y + floorf(i / float(columns)) * 116)
+			y += ceilf(block[2].size() / float(columns)) * 116 + (8 if short else 14)
+		var w := wide if small else maxf(132, _done.wide(26))
+		_done.place(Rect2(wide - w, 10, w, 46))
+		return [y, 56.0]
+
+## A medal or a trophy with its metres below: in the dark until it is won.
+class Badge extends Control:
+	var goal: Dictionary
+	var won := false
+	var _picture: String
+	func _init(picture: String, p_goal: Dictionary) -> void:
+		_picture = picture
+		goal = p_goal
+		mouse_filter = MOUSE_FILTER_IGNORE
+	func show_won(on: bool) -> void:
+		won = on
+		accessibility_name = "%s, %s" % [Rewards.title(goal), "ganado" if on else "por ganar"]
+		queue_redraw()
+	func _draw() -> void:
+		var high := 80.0
+		var r := Rect2((size.x - high / 1.2) / 2, 0, high / 1.2, high)
+		if not won: draw_style_box(Look.pill(Color(1, 1, 1, 0.07), 14), Rect2((size.x - 76) / 2, -4, 76, high + 6))
+		draw_texture_rect(Look.picture(_picture), r, false, Color.WHITE if won else Color(0, 0, 0, 0.55))
+		var f := Look.font(700 if won else 500)
+		var said := "%s m" % Rewards.number(goal.at)
+		draw_string(f, Vector2((size.x - f.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) / 2, high + 20), said, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Look.CREAM if won else Color(Look.PALE, 0.75))
 
 # ---------- settings
 
