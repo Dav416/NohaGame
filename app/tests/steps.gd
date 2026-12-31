@@ -28,7 +28,7 @@ func _run() -> void:
 				var one: Node3D = world.groves[Landscapes.LOOKS[name].trees][posmod(i, 8)]
 				if not one.visible or absf(one.position.z + (i - posmod(i, 8)) * 20) > 0.01: holes += 1
 		_is("level %d: trees too (%d missing)" % [level, holes], out != null and holes == 0)
-	_is("autumn, snow, spring and again", [0, 599, 600, 1199, 1200, 1799, 1800, 2400, 3000].map(func(m: int) -> String: return Landscapes.at(m)) == ["autumn", "autumn", "snow", "snow", "spring", "spring", "autumn", "snow", "spring"])
+	_is("the six landscapes in their order, and again", [0, 599, 600, 1199, 1200, 1800, 2400, 3000, 3599, 3600, 4200].map(func(m: int) -> String: return Landscapes.at(m)) == ["autumn", "autumn", "snow", "snow", "spring", "village", "mountain", "night", "night", "autumn", "snow"])
 	var wrong := 0
 	var jumps := 0
 	var grounds := 0

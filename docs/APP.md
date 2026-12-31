@@ -52,7 +52,7 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 - **Su café, más claro (0.2.1):** el pelaje café es algo más brillante y cálido; los pelos blancos no cambian. El anillo ámbar del ojo también se aclaró (0.2.2), para que se distinga del pelaje. Al final del paseo queda a contraluz, así que al darse vuelta recibe luz desde el lado del jugador (`light_her`, en `materials.gd`).
 - **Pantalla principal (0.2.1):** Noha se ve casi de frente y desde arriba, y mira a quien juega.
 - **Tutorial, croquetas, medallas y trofeos (0.4.0, aprobados; las metas de las medallas y los trofeos, por confirmar):** solo están en la app. El tutorial está en `src/lesson.gd` y lo que dice, en `src/coach.gd`; los premios, en `src/rewards.gd`, y sus dibujos se hacen con `tools/badges.mjs`.
-- **Tercer paisaje (0.4.0, aprobado):** a los 1200 m aparece el lago de montaña en primavera, y a los 1800 m vuelve el otoño. El prototipo todavía tiene dos paisajes.
+- **Tercer paisaje (0.4.0, aprobado):** a los 1200 m aparece el lago de montaña en primavera. Desde la 0.5.0, de prueba, siguen el pueblo, la alta montaña y el parque de noche. El prototipo todavía tiene dos paisajes.
 - **Final de la carrera más liviano (0.4.0, aprobado):** cuando Noha frena, la cámara corta directo a ella y se queda quieta. El paisaje se dibuja una sola vez, a resolución completa, y queda como una imagen detrás (`Stage.keep`); solo Noha se sigue moviendo, y su sombra se agrega sobre el camino. El gnomo ya no se ve en ese momento.
 - **Botón de volver:** al terminar un paseo, lleva al inicio.
 - **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
@@ -80,11 +80,11 @@ Para sumar uno:
 3. Agregarlo a `LOOKS`, y a `ROUTE` cuando esté aprobado.
 4. Comprobar los límites con `tests/steps.gd`, el costo con `tests/cost.gd` y que los obstáculos se distingan con `tests/sight.gd`.
 
-El pueblo, la alta montaña y el parque de noche están preparados, pero fuera del recorrido. Para verlos:
+Los seis están en el recorrido desde la 0.5.0, que es una versión de prueba. Para ver solo algunos:
 
 ```
 godot --path app -- --route=village
-godot --path app -- --route=autumn,snow,spring,village,mountain,night
+godot --path app -- --route=mountain,night
 ```
 
 | Media, 540 x 1100, Intel Iris Xe (31/12/2026) | Tiempo de dibujo |
@@ -92,15 +92,15 @@ godot --path app -- --route=autumn,snow,spring,village,mountain,night
 | Otoño | 5,5 a 6,3 ms |
 | Nieve | 5,7 a 6,2 ms |
 | Lago | 6,1 a 6,3 ms |
-| Pueblo (sin conectar) | 5,9 ms |
-| Alta montaña (sin conectar) | 6,0 ms |
-| Parque de noche (sin conectar) | 5,4 ms |
+| Pueblo | 5,9 ms |
+| Alta montaña (la anterior; la nueva no se pudo medir ahí) | 6,0 ms |
+| Parque de noche | 5,4 ms |
 
-La medida varía cerca de 20 % de una vez a otra, así que todos cuestan lo mismo. Las imágenes ocupaban 217 MB de memoria con dos paisajes; ocupan 244 con tres y 302 con los seis. **Falta medirlo en el Redmi.**
+La medida varía cerca de 20 % de una vez a otra, así que todos cuestan lo mismo. Las imágenes ocupaban 217 MB de memoria con dos paisajes; ocupan 244 con tres y 299 con los seis. **Falta medirlo en el Redmi.**
 
 ## Qué falta comprobar
 
-- **La 0.4.0 en el Redmi, 10 minutos seguidos:** el celular se pone algo lento con el juego y falta saber por qué. También la fluidez (sobre todo en Media, que ahora dibuja más hojas y árboles), que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
+- **La 0.5.0 en el Redmi, 10 minutos seguidos:** el celular se pone algo lento con el juego y falta saber por qué. También la fluidez (sobre todo en Media, que ahora dibuja más hojas y árboles), que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
 - **Letra:** la app usa la del celular, como el navegador. Se comparó con la de Windows.
 
 Antes de publicar hay que confirmar el nombre del paquete (`com.nohagame.paseo`), que después no se puede cambiar, y firmar con una llave propia.

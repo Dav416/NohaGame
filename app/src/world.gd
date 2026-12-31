@@ -243,7 +243,7 @@ func _plant() -> void:
 		"pines": func() -> Array: return _grove(mat.trees.pines, 512, 900, [[5.4, 1.6, 17, 17], [8.2, 2.4, 20, 20], [12.4, 3.4, 20, 20]], 26, 0.6, 0.72, 0.42, 0),
 		# The green pines stand where the trees of autumn do: they share the shade on the ground and the gaps, which let the lake be seen
 		"spring": func() -> Array: return _grove(mat.trees.spring, 512, 300, [[5.6, 1.6, 9, 14], [9.8, 3.2, 0, 16], [14.0, 4.0, 0, 16]], 34, 0.72, 0.74, 0.34, 0.12, 0.72),
-		"rocks": func() -> Array: return _grove(mat.trees.rocks, 512, 1500, [[6.0, 1.4, 5, 10], [9.8, 3.2, 0, 12], [14.0, 4.0, 0, 12]], 30, 0.62, 0.62, 0.50, 0.14, 0.50),
+		"rocks": func() -> Array: return _grove(mat.trees.rocks, 512, 1500, [[6.0, 1.4, 5, 10], [9.8, 3.2, 0, 13], [14.0, 4.0, 0, 13]], 34, 0.70, 0.68, 0.42, 0.12, 0.62),
 	}
 	grow["village"] = _village
 	for name in Landscapes.ROUTE:
