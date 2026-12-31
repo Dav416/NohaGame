@@ -5,7 +5,9 @@
  "fallen.webp": "a8070fd880",
  "gnome.bin": "a4fca3892e",
  "gnome.json": "675bf33544",
+ "lake.webp": "e24c9c2932",
  "leaf.webp": "608a2a6fb3",
+ "meadow.webp": "3827be0af0",
  "noha.bin": "7d674e7651",
  "noha.json": "a18c642f4a",
  "noha_color.webp": "352c6a1f4a",
@@ -20,6 +22,7 @@
  "props.json": "bec94b2b7c",
  "props.webp": "192ba43c33",
  "sky.webp": "5c1a6badb8",
+ "spring.webp": "4858de2cd0",
  "valley.webp": "ce44dbb0e9",
  "winter.webp": "92bca0f909"
 }
