@@ -18,8 +18,8 @@ func _init() -> void:
 					out.store_line("end %.6f %.6f" % [d, Ending.Slide.new(g.speed, d).stops])
 					break
 	for i in 60:
-		var p := Landscapes.piece("snow", i * 47.0)
-		out.store_line("land %s %.3f %.3f %.6f" % [Landscapes.at(i * 47.0), p.from, p.to, p.light])
+		var p := Landscapes.piece("snow", i * 47.0, ["autumn", "snow"] as Array[String]) # the prototype has only these two
+		out.store_line("land %s %.3f %.3f %.6f" % [["autumn", "snow"][floori(i * 47.0 / Landscapes.EVERY) % 2], p.from, p.to, p.light])
 	var sw := Swipes.new()
 	var chance := 5
 	for f in 60:

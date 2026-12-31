@@ -1,10 +1,11 @@
 extends Node3D
 ## The game: joins the rules with what is seen and heard. See prototipo/src/main.js.
-## For tests, after `--`: --at=seconds [--dist=metres] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--do=guide|settings|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
+## For tests, after `--`: --at=seconds [--dist=metres] [--route=landscape,landscape...] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--cam=x,y,z,...] [--ui] [--lesson=step, and stops at the last moment of it] [--touch] [--treats=n] [--do=settings|hall|badge|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
 
 const LEAD := 2.3 # metres between the walker and the dog
 const GREETING := Vector3(0.62, -0.62, 2.6) # where the camera of the menu looks: almost straight at her face, and down on her
 const LOOKING_BACK := Vector3(1.35, -0.1, 2.6) # and the one of the end
+const FACE := Vector3(0, 1.225, 1.242) # where her head is once she has turned back, from the place she had ahead of him
 const BUDGET := 10.0 # ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
 const ENOUGH := 16.7 # medium is worth it even without that margin
 const KINDS := { "free": ["Modo libre", "Sin final y más tranquilo. Se complica poco a poco."], "competitive": ["Modo competitivo", "Sin final. Se acelera el doble de rápido."] }
@@ -14,6 +15,8 @@ const KEYS := { KEY_LEFT: "left", KEY_A: "left", KEY_RIGHT: "right", KEY_D: "rig
 var args := {}
 var store := Store.new()
 var records: Records
+var rewards: Rewards
+var _prize: Rewards.Run = null # what the run of now has given
 var stage: Stage
 var mat: Materials
 var world: World
@@ -59,6 +62,8 @@ var _snap := true
 var _cam := Vector3.ZERO
 var _aim := Vector3.ZERO
 var _swipes := Swipes.new()
+var _slow := 1.0 # the time of the tutorial
+var _taught := -1.0 # seconds that the last words of the tutorial stay
 var _last := 0
 var _owed := 0.0
 var _pace := 16.7
@@ -68,13 +73,23 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var p := a.trim_prefix("--").split("=", true, 1)
 		args[p[0]] = p[1] if p.size() > 1 else ""
+	if args.has("route"): Landscapes.ROUTE.assign(String(args.route).split(","))
 	get_tree().quit_on_go_back = false
 	set_process(false)
 	fixed = args.has("fixed") or args.has("at")
 	if args.has("fonts"):
 		var files := { 500: "seguisb", 600: "seguisb", 700: "segoeuib", 800: "seguibl", 900: "seguibl" }
 		for w: int in files: Look.test_fonts[w] = "%s/%s.ttf" % [args.fonts, files[w]]
+	if not args.has("at"): store.give_back()
 	records = Records.new(store.read("noha-records"))
+	rewards = Rewards.new("" if args.has("at") else store.read("noha-rewards"))
+	rewards.treats += int(args.get("treats", 0))
+	if args.has("at"):
+		records = Records.new()
+		records.beat("free", int(args.get("record", 0)))
+	var late := false # there were records before there were medals
+	for k: String in KINDS: late = rewards.catch_up(k, records.best(k)) or late
+	if late and not args.has("at"): store.write("noha-rewards", rewards.save())
 	for k: String in [args.get("mode", ""), "free" if args.has("at") else "", store.read("noha-mode"), "free"]:
 		if KINDS.has(k):
 			kind = k
@@ -87,6 +102,9 @@ func _ready() -> void:
 	add_child(sound)
 	ui = Screens.new(sound, store)
 	calm = ui.calm
+	ui.rewards = rewards
+	ui.records = records
+	if args.has("touch"): ui.coach.touch = true
 	add_child(ui)
 	_connect()
 	stage = Stage.new()
@@ -100,6 +118,8 @@ func _ready() -> void:
 func _connect() -> void:
 	ui.gone.connect(_go)
 	ui.left.connect(_leave)
+	ui.lesson_asked.connect(_teach)
+	ui.coach.skipped.connect(_graduate)
 	ui.paused.connect(_pause)
 	ui.settings_closed.connect(_listen)
 	ui.mode_chosen.connect(func(k: String) -> void:
@@ -153,18 +173,23 @@ func _load() -> void:
 		_freeze()
 		return
 	if args.has("demo"): _start()
-	elif store.read("noha-guide") == "" and not args.has("seed") and not fixed: ui.open_guide()
 	_last = Time.get_ticks_usec()
 	set_process(true)
 
 ## A frozen moment, to compare it with the same one of the prototype.
 func _freeze() -> void:
 	var at := float(args.at)
-	if at > 0:
+	if args.has("lesson"):
+		_teach()
+		for i in 6000:
+			_tick(1 / 60.0, true)
+			if game.asks() == args.lesson and (game.slow() < 1 or args.lesson in ["left", "right"]): break
+		at = 0
+	elif at > 0:
 		_start()
 		if args.has("dist"): game.dist = float(args.dist)
 	var t := 0.0
-	while t < maxf(at, 4.0 if args.has("ui") else 0.5): # with the screens, the time the camera of the menu takes to settle
+	while not args.has("lesson") and t < maxf(at, 4.0 if args.has("ui") else 0.5): # with the screens, the time the camera of the menu takes to settle
 		_tick(1 / 60.0, true)
 		if mode == "end": mode = "play"
 		t += 1 / 60.0
@@ -190,8 +215,11 @@ func _freeze() -> void:
 		stage.frame()
 	if not args.has("ui"): ui.visible = false
 	match args.get("do", ""):
-		"guide": ui.open_guide()
 		"settings": ui._open_settings()
+		"hall": ui.open_hall()
+		"badge":
+			ui.open_hall()
+			ui._hall._blocks.free[2][int(args.get("badge", 0))].tapped.emit()
 		"pause": _pause()
 		"end": # falls, and the panel has time to come and settle
 			if mode == "menu": _start()
@@ -230,11 +258,12 @@ func _resize() -> void:
 	if ui._ready_now: ui.prepare(RECORD) # turned on its side, the letters have another size
 
 ## The simpler characters are only for the run: in the menu and after a fall the camera comes close.
+## In medium the gnome stays simple after a fall: she is the one seen up close, and the two at once are too much for a phone.
 func _dress() -> void:
 	var near := (mode == "menu" or game.phase == "lost") and not _measuring
-	var version: String = "full" if near else { "light": "light", "normal": "matte", "rich": "run" }[_look]
-	noha.wear(version)
-	gnome.wear(version)
+	var run: String = { "light": "light", "normal": "matte", "rich": "run" }[_look]
+	noha.wear("full" if near else run)
+	gnome.wear("full" if near and (mode == "menu" or _look != "normal") else run)
 
 func _apply(s: Dictionary) -> void:
 	world.quality(s.detail, s.look == "rich")
@@ -266,6 +295,7 @@ func _measure(s: Dictionary) -> float:
 ## Finds the best step of the chosen level, or first the best level when nobody has chosen one.
 func _calibrate() -> void:
 	_measuring = true
+	stage.keep(false)
 	ui.busy(true)
 	var fov := camera.fov
 	var moved := mode == "menu"
@@ -305,7 +335,6 @@ func _recall() -> bool:
 ## Draws one of everything once, so nothing has to be prepared in the middle of a run.
 func _warm_up(first: bool) -> void:
 	var back := world.warm_up(camera.global_position - camera.global_basis.z * 6)
-	var snow := Vector4(0, 1e5, 0.5, 0)
 	var all := World.THINGS + 2.0 * Character.VERSIONS.size() # each one is a shader or a few
 	for i in World.THINGS:
 		back.call("next")
@@ -314,8 +343,9 @@ func _warm_up(first: bool) -> void:
 	var done := World.THINGS
 	for rich: bool in [true, false]:
 		back.call(rich)
-		RenderingServer.global_shader_parameter_set("snow", snow)
-		for v: String in Character.VERSIONS:
+		for i in Character.VERSIONS.size():
+			var v: String = Character.VERSIONS[i]
+			world.scenery((i % Landscapes.ROUTE.size() + 1) * Landscapes.EVERY) # in the middle of each change, with the pictures of both landscapes
 			noha.wear(v)
 			gnome.wear(v)
 			ui.loading(0.2 + 0.75 * done / all, first)
@@ -326,7 +356,7 @@ func _warm_up(first: bool) -> void:
 	await ui.prepare(RECORD)
 
 func _tune(ms: float) -> void:
-	if quality == null or mode != "play" or _hidden: return
+	if quality == null or mode != "play" or _hidden or stage.kept: return # a picture says nothing about the run
 	var before := quality.seconds
 	if quality.frame(ms) and not fixed:
 		_apply(Quality.PRESETS[preset][quality.step])
@@ -340,13 +370,15 @@ func _about() -> String:
 	var best := records.best(kind)
 	return KINDS[kind][1] + (" Tu récord: %d m." % best if best else "")
 ## The walk before the chase does not count: anyone could leave there.
-func _broke() -> bool: return game.phase != "walk" and floori(game.dist) > _record
+func _broke() -> bool: return not game is Lesson and game.phase != "walk" and floori(game.dist) > _record
 ## Called also when pausing or leaving, so closing the game does not lose the record.
 func _keep() -> void:
 	if not args.has("demo") and not args.has("at") and _broke() and records.beat(game.mode, game.dist): store.write("noha-records", records.save())
+	if _prize and not args.has("demo") and game.phase != "walk" and _prize.reach(game.dist) and not args.has("at"): store.write("noha-rewards", rewards.save())
 ## The panel after a run, with the coin and in gold when it was the furthest.
 func _finish(title: String, text: String, button: String) -> void:
 	var metres := floori(game.dist)
+	ui.gift(_prize, rewards)
 	if _broke(): ui.panel(RECORD, "Llegaste a %d m. %s" % [metres, "Superaste tu récord de %d m." % _record if _record else "Es tu primer récord."], button, mode, true)
 	else: ui.panel(title, text, button, mode)
 
@@ -374,19 +406,55 @@ func _crumbs(n: int) -> void:
 func _call(text: String) -> void:
 	if _clock >= _party: ui.call_out(text)
 
-func _start() -> void:
+func _start() -> void: _set_out(false)
+
+## The first walk teaches how to play, and so does "Cómo jugar". Its metres are not kept, and nobody can fall.
+func _teach() -> void:
+	sound.start()
+	_set_out(true)
+
+## Done, or skipped: the real walk.
+func _graduate() -> void:
+	store.write("noha-guide", "1")
+	_start()
+
+func _learn() -> void:
+	var l: Lesson = game
+	ui.coach.way = l.way()
+	for e in game.events:
+		match e:
+			"asked":
+				ui.coach.ask(l.asks(), l.step_now)
+				ui.hearts(game.hp) # the bone needs that half is missing
+			"good":
+				ui.coach.rest(true)
+				if l.step_now not in [5, 6]: # those already say something of their own
+					_call("¡Eso es!")
+					sound.treat(1)
+			"again":
+				ui.coach.rest(false)
+				_call("¡Otra vez!")
+			"taught":
+				ui.coach.bye()
+				_taught = 2.6
+
+func _set_out(lesson: bool) -> void:
 	if quality and quality.rest() and not fixed: _apply(Quality.PRESETS[preset][quality.step])
 	if quality: _note()
 	_runs += 1
-	game = Rules.new(kind, int(args.seed) if args.has("seed") else 1 + (int(Time.get_unix_time_from_system() * 1000) + _runs * 7919) % 100000)
-	_record = int(args.get("record", 0)) if args.has("at") else records.best(kind)
+	_slow = 1
+	_taught = -1
+	if lesson: game = Lesson.new()
+	else: game = Rules.new(kind, int(args.seed) if args.has("seed") else 1 + (int(Time.get_unix_time_from_system() * 1000) + _runs * 7919) % 100000)
+	_record = 0 if lesson else int(args.get("record", 0)) if args.has("at") else records.best(kind)
 	_beaten = false
+	_prize = null if lesson else rewards.run(kind)
 	world.mark(_record)
 	world.reset()
 	_clear()
 	mode = "play"
 	_party = 0
-	ui.play(_record > 0)
+	ui.play(_record > 0, lesson)
 	ui.hearts(game.hp)
 	_dress()
 
@@ -417,15 +485,20 @@ func _go() -> void:
 	if mode == "pause":
 		mode = "play"
 		ui.hide_panel()
+		ui.coach.visible = game is Lesson
+	elif store.read("noha-guide") == "" and not args.has("demo"): _teach()
 	else: _start()
 
 func _pause() -> void:
 	if mode != "play" or game.phase == "lost": return
 	mode = "pause"
 	_keep()
+	ui.gift(null, rewards)
 	sound.pause(true)
 	_swipes.clear()
-	ui.panel("Pausa", "%s · %d m%s" % [KINDS[kind][0], floori(game.dist), " · " + RECORD if _broke() else ""], "Seguir", mode)
+	ui.coach.visible = false
+	if game is Lesson: ui.panel("Pausa", "Tutorial", "Seguir", mode)
+	else: ui.panel("Pausa", "%s · %d m%s" % [KINDS[kind][0], floori(game.dist), " · " + RECORD if _broke() else ""], "Seguir", mode)
 
 ## Silence with the game out of sight and in the pause, but not while the settings play their samples.
 func _listen() -> void: sound.pause(_hidden or (not ui.settings_open() and mode == "pause"))
@@ -452,7 +525,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		var action := _swipes.move(e.index, e.position)
 		if action and mode == "play": _press[action] = true
 	elif e is InputEventKey and e.pressed and not e.echo:
-		if ui.settings_open() or ui.guide_open():
+		if ui.settings_open() or ui.hall_open():
 			if e.keycode == KEY_ESCAPE: ui.close_sheet()
 		elif e.keycode in [KEY_P, KEY_ESCAPE]:
 			if mode == "pause": _go()
@@ -564,11 +637,18 @@ func _dog_plan(dt: float) -> void:
 	_dog_x += _dog_dx * dt
 
 func _tick(dt: float, by_itself := false) -> void:
+	if mode == "play" and game is Lesson:
+		_slow = Character.damp(_slow, game.slow(), 16, dt) # it waits for him at the last moment
+		if _taught > 0:
+			_taught -= dt
+			if _taught <= 0: _graduate()
+		dt *= _slow
 	_clock += dt
 	if mode == "play":
 		game.step(dt, game.autopilot() if (by_itself or args.has("demo")) and not _hands_off else _press)
 		_press = {}
 		_react()
+		if game is Lesson: _learn()
 		_overtake()
 	var over := game.phase == "lost"
 	var end := Ending.at(_end_t + dt - _fall.stops) if over else {}
@@ -592,7 +672,12 @@ func _tick(dt: float, by_itself := false) -> void:
 	noha.update(dt, 1.1 if turned > 0.02 and turned < 0.98 else speed, Vector2(_dog_x, -dist - lead), _dog_dx, turned, tired, 0.0 if over else -0.2 if mode == "menu" else clampf((_squirrel_x - _dog_x) * 0.3, -0.5, 0.5)) # in the menu, at whoever is playing
 	mat.light_her(turned)
 	gnome.update(dt, speed, Vector3(game.x, game.y, -dist), dx, game.duck > 0, game.yank.dir if game.yank else 0, _dog_x, over)
-	world.update(dt, dist, game.rows, [Vector3(_dog_x, noha.y, -dist - lead), Vector3(gnome.position.x, game.y, -dist)])
+	# Once they stop only she is seen: the gnome is out of the picture, and what is behind her becomes one
+	var close: bool = end.get("close", false)
+	gnome.visible = not close
+	var actors: Array[Vector3] = [Vector3(_dog_x, noha.y, -dist - lead)]
+	if not close: actors.append(Vector3(gnome.position.x, game.y, -dist))
+	world.update(dt, dist, game.rows, actors)
 	_prey(dt, dist, over)
 	sound.sing(mode != "menu" or ui.humming or ui.settings_open()) # the settings need it for their sample
 	sound.frame(speed, (tired * (0.5 if mode == "end" else 1.0)) if over else 0.0, gnome, noha) # in the menu only the music plays
@@ -605,7 +690,8 @@ func _tick(dt: float, by_itself := false) -> void:
 			world.puff(_dog_x, 0.05, -dist - lead + 0.4, 0.26)
 			if game.y == 0: world.puff(game.x, 0.05, -dist, 0.24)
 	_shake = maxf(0, _shake - dt * 2.4)
-	_view(dt, dist, speed, end.get("close", false))
+	_view(dt, dist, speed, close)
+	stage.keep(close)
 	stage.frame()
 	RenderingServer.global_shader_parameter_set("seconds", _clock)
 	RenderingServer.global_shader_parameter_set("safe", Framing.blink(0.0 if over else game.safe, calm))
@@ -656,12 +742,18 @@ func _view(dt: float, dist: float, speed: float, close: bool) -> void:
 	if mode == "menu": to = _portrait(0, -dist - LEAD, 1, GREETING)
 	elif mode == "end" and phone: to = _portrait(_dog_x, noha.position.z, -1, LOOKING_BACK)
 	elif close:
-		var face := noha.bone_at("head").origin
-		to = [face + Vector3(0.32, 0.02, 2.5 if tall else 1.75), face + Vector3(0.05, -0.13, 0)]
+		var face := Vector3(_dog_x, 0, -dist - LEAD) + FACE
+		if tall: # far enough for her nose, which goes 1.06 m to the left as she turns, and looking a little to that side to go no further
+			var half := tan(deg_to_rad(40 * 1.32) / 2) * stage.aspect() # of what is seen, for each metre away
+			to = [face + Vector3(0.32, 0.02, maxf(2.5, 0.86 / half - 0.45)), face + Vector3(-0.2, -0.13, -0.45)]
+		else: to = [face + Vector3(0.32, 0.02, 1.75), face + Vector3(0.05, -0.13, 0)]
 	else: to = [Vector3(game.x * 0.62 + 0.2, 2.15 - 0.25 * fast + (0.5 if tall else 0.0), -dist + 3.0 + (1.1 if tall else 0.0)), Vector3(game.x * 0.72 + _dog_x * 0.2, 0.85, -dist - 3.4)]
 	var free := mode == "menu" or close
-	var k := 1 - exp(-(2.6 if close else 9.0) * dt)
-	if _snap:
+	var k := 1 - exp(-9.0 * dt)
+	if close: # a cut, and then it stays still: what is behind her is a picture
+		_shake = 0
+		_jolt = 0
+	if _snap or close:
 		_cam = to[0]
 		_aim = to[1]
 		_snap = false
@@ -679,7 +771,8 @@ func _view(dt: float, dist: float, speed: float, close: bool) -> void:
 	if not calm: camera.rotate_object_local(Vector3.BACK, -0.13 * _jolt) # the horizon tips with the pull
 	var fov := 40.0 if free else 50 + (0.0 if calm else 15 * fast + 13 * rush)
 	var want := minf(82, fov * 1.32) if tall else fov
-	if absf(camera.fov - want) > 0.05: camera.fov = Character.damp(camera.fov, want, 5, dt)
+	if close: camera.fov = want
+	elif absf(camera.fov - want) > 0.05: camera.fov = Character.damp(camera.fov, want, 5, dt)
 
 ## Real frame times jitter by a few ms, which shows as judder at speed. This spreads the jitter out without losing time.
 func _smooth(ms: float) -> float:

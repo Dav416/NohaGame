@@ -3,10 +3,11 @@
 Usage:
     blender -b --factory-startup --python tools/valley.py [-- width samples]
     blender -b --factory-startup --python tools/valley.py -- 2048 40 winter
+    blender -b --factory-startup --python tools/valley.py -- 3072 40 spring      (or dusk, peaks, night)
 
 Afterwards: node tools/stamp.mjs
 
-Writes assets/valley.webp, or assets/winter.webp (snow, cold mist and no city): 180 degrees around straight ahead, height given as height over distance, transparent where the sky is.
+Writes assets/valley.webp, assets/winter.webp (snow, cold mist and no city) or assets/lake.webp (a lake with its reflection, conifers on its shores and snow on the peaks), assets/hills.webp (the blue hour), assets/clouds.webp (peaks over a sea of clouds) or assets/city.webp (at night): 180 degrees around straight ahead, height given as height over distance, transparent where the sky is.
 The numbers here must match ARC, LOW and HIGH in src/pictures.js.
 
 Coordinates while building are Blender's: X right, Y ahead, Z up. The path is at the origin, 100 m above the valley floor.
@@ -20,8 +21,16 @@ import bpy
 import numpy as np
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "winter.webp" if "winter" in args else "valley.webp")
-WINTER = "winter" in args
+LOOK = args[2] if len(args) > 2 else "autumn"
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", {"autumn": "valley", "winter": "winter", "spring": "lake", "dusk": "hills", "peaks": "clouds", "night": "city"}[LOOK] + ".webp")
+WINTER, SPRING, PEAKS = LOOK == "winter", LOOK == "spring", LOOK == "peaks"
+
+
+def pick(autumn, winter, spring, **others):
+    """What this landscape needs. Those that are not named do as the valley of autumn."""
+    return {"autumn": autumn, "winter": winter, "spring": spring, **others}.get(LOOK, autumn)
+
+
 WIDE = int(args[0]) if args else 4096
 SAMPLES = int(args[1]) if len(args) > 1 else 40
 ARC, LOW, HIGH = math.pi, -0.42, 0.33
@@ -73,6 +82,13 @@ def smooth(a, b, v):
 def height(x, y):
     """Metres above the path: valley floor at -100, foothills, then two ranges."""
     d = np.hypot(x, y)
+    if SPRING:
+        return shores(x, y, d)
+    if PEAKS:
+        warp = 260 * (fbm(x * 0.0009 + 7, y * 0.0009 + 3, 3) - 0.5)
+        near = smooth(700, 2600, d + warp) * (40 + 900 * ridges((x + warp) * 0.00062, y * 0.00062, 9))
+        back = smooth(3000, 7600, d + warp) * (60 + 1900 * ridges(x * 0.00021 + 4, (y + warp) * 0.00021 + 9, 10))
+        return -470 + 455 * smooth(420, 40, d + 0.4 * warp) + 22 * (fbm(x * 0.02, y * 0.02, 5) - 0.5) + near + back
     floor = -100 + 14 * fbm(x * 0.004, y * 0.004, 4)
     warp = 260 * (fbm(x * 0.0009 + 7, y * 0.0009 + 3, 3) - 0.5)
     near = smooth(900, 2600, d + warp) * (60 + 560 * ridges((x + warp) * 0.00062, y * 0.00062, 9))
@@ -80,10 +96,24 @@ def height(x, y):
     return floor + near + back
 
 
+LAKE = -21.0  # metres from the path down to the water
+
+
+def shores(x, y, d):
+    """The same mountains around a lake: the bank under the path, a wooded hill on the right, and the far shore under the peaks."""
+    warp, bays = 260 * (fbm(x * 0.0009 + 7, y * 0.0009 + 3, 3) - 0.5), 620 * (fbm(x * 0.0016 + 21, y * 0.0016 + 5, 4) - 0.5)
+    floor = -64 + 16 * fbm(x * 0.004, y * 0.004, 4)
+    bank = 50 * smooth(210, 60, d + 0.25 * bays) + 120 * smooth(0.22, 0.85, x / d) * smooth(90, 700, d + 0.5 * bays)
+    near = smooth(1150, 3000, d + warp + bays) * (50 + 560 * ridges((x + warp) * 0.00062, y * 0.00062, 9))
+    back = smooth(3000, 7200, d + warp) * (300 + 1750 * ridges(x * 0.00021 + 4, (y + warp) * 0.00021 + 9, 10))
+    return floor + bank + near + back
+
+
 # ---------- terrain, finer near the path
 RINGS, SPOKES = 900, 2200
 angle = np.linspace(-0.62 * math.pi, 0.62 * math.pi, SPOKES)
-radius = 70 * (14000 / 70) ** (np.linspace(0, 1, RINGS))
+FIRST = 24 if SPRING or PEAKS else 70
+radius = FIRST * (14000 / FIRST) ** (np.linspace(0, 1, RINGS))
 A, D = np.meshgrid(angle, radius)
 X, Y = np.sin(A) * D, np.cos(A) * D
 Z = height(X, Y)
@@ -127,7 +157,7 @@ def make(tree, kind, inputs):
     return n
 
 
-FAR = 2600.0 if WINTER else 8200.0  # metres after which the air has taken most of the colour
+FAR = pick(8200.0, 2600.0, 21000.0, peaks=16000.0, night=12000.0)  # metres after which the air has taken most of the colour
 
 
 def through_air(tree, new, shader):
@@ -144,7 +174,7 @@ def through_air(tree, new, shader):
     link(geo.outputs["Position"], height_.inputs[0])
     rise = new("ShaderNodeMapRange")
     rise.inputs["From Min"].default_value, rise.inputs["From Max"].default_value = -110, 700
-    rise.inputs["To Min"].default_value, rise.inputs["To Max"].default_value = 1.9, 0.8
+    rise.inputs["To Min"].default_value, rise.inputs["To Max"].default_value = pick(1.9, 1.9, 1.1), 0.8
     link(height_.outputs["Z"], rise.inputs["Value"])
     clear = new("ShaderNodeMath", operation="POWER")
     link(power.outputs[0], clear.inputs[0])
@@ -156,8 +186,8 @@ def through_air(tree, new, shader):
     warm.inputs["From Min"].default_value, warm.inputs["From Max"].default_value = -0.1, 0.95
     link(toward.outputs["Value"], warm.inputs["Value"])
     ramp = new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (0.40, 0.46, 0.60, 1) if WINTER else (0.175, 0.170, 0.250, 1)
-    ramp.color_ramp.elements[1].color = (0.86, 0.72, 0.60, 1) if WINTER else (0.60, 0.350, 0.215, 1)
+    ramp.color_ramp.elements[0].color = pick((0.175, 0.170, 0.250, 1), (0.40, 0.46, 0.60, 1), (0.30, 0.44, 0.68, 1), dusk=(0.050, 0.080, 0.190, 1), peaks=(0.34, 0.45, 0.66, 1), night=(0.016, 0.026, 0.066, 1))
+    ramp.color_ramp.elements[1].color = pick((0.60, 0.350, 0.215, 1), (0.86, 0.72, 0.60, 1), (0.56, 0.68, 0.84, 1), dusk=(0.300, 0.190, 0.240, 1), peaks=(0.66, 0.72, 0.82, 1), night=(0.050, 0.060, 0.115, 1))
     link(warm.outputs[0], ramp.inputs[0])
     air = new("ShaderNodeEmission")
     link(ramp.outputs[0], air.inputs["Color"])
@@ -179,10 +209,10 @@ fields = new("ShaderNodeTexNoise", Scale=0.0031, Detail=9.0)
 t.links.new(geo.outputs["Position"], fields.inputs["Vector"])
 patch = new("ShaderNodeValToRGB")
 patch.color_ramp.elements[0].position, patch.color_ramp.elements[1].position = 0.50, 0.60
-patch.color_ramp.elements[0].color, patch.color_ramp.elements[1].color = ((0.10, 0.15, 0.17, 1), (0.80, 0.84, 0.92, 1)) if WINTER else ((0.018, 0.042, 0.014, 1), (0.13, 0.17, 0.045, 1))
+patch.color_ramp.elements[0].color, patch.color_ramp.elements[1].color = pick(((0.018, 0.042, 0.014, 1), (0.13, 0.17, 0.045, 1)), ((0.10, 0.15, 0.17, 1), (0.80, 0.84, 0.92, 1)), ((0.035, 0.085, 0.022, 1), (0.13, 0.24, 0.050, 1)), peaks=((0.115, 0.120, 0.075, 1), (0.20, 0.185, 0.115, 1)))
 t.links.new(fields.outputs["Fac"], patch.inputs[0])
 tone = new("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
-tone.inputs["Factor"].default_value = 0.75
+tone.inputs["Factor"].default_value = pick(0.75, 0.75, 0.30, peaks=0.35)
 t.links.new(patch.outputs[0], tone.inputs["A"])
 bright = new("ShaderNodeMapRange")
 bright.inputs["From Max"].default_value, bright.inputs["To Min"].default_value, bright.inputs["To Max"].default_value = (0.9, *((2.6, 0.5) if WINTER else (1.7, 0.35)))
@@ -194,17 +224,93 @@ rock = new("ShaderNodeMapRange")
 rock.inputs["From Min"].default_value, rock.inputs["From Max"].default_value = 0.60, 0.42
 t.links.new(steep.outputs["Z"], rock.inputs["Value"])
 colour = new("ShaderNodeMix", data_type="RGBA")
-colour.inputs["B"].default_value = (0.20, 0.21, 0.25, 1) if WINTER else (0.16, 0.125, 0.095, 1)
+colour.inputs["B"].default_value = pick((0.16, 0.125, 0.095, 1), (0.20, 0.21, 0.25, 1), (0.21, 0.20, 0.19, 1), peaks=(0.230, 0.205, 0.185, 1))
 t.links.new(rock.outputs[0], colour.inputs["Factor"])
 t.links.new(tone.outputs["Result"], colour.inputs["A"])
-bump = new("ShaderNodeBump", Strength=0.8, Distance=3.5)
+bump = new("ShaderNodeBump", Strength=pick(0.8, 0.8, 0.15, peaks=0.5), Distance=3.5)
 bump.invert = True
 t.links.new(crowns.outputs["Distance"], bump.inputs["Height"])
 matte = new("ShaderNodeBsdfDiffuse")
 t.links.new(colour.outputs["Result"], matte.inputs["Color"])
 t.links.new(bump.outputs[0], matte.inputs["Normal"])
+if SPRING:  # what is left of the snow, on the peaks that are not too steep
+    high, white, both = new("ShaderNodeMapRange"), new("ShaderNodeMix", data_type="RGBA"), new("ShaderNodeMath", operation="MULTIPLY")
+    high.inputs["From Min"].default_value, high.inputs["From Max"].default_value = 520, 760
+    edge = new("ShaderNodeMath", operation="MULTIPLY_ADD")
+    edge.inputs[1].default_value = 700
+    t.links.new(fields.outputs["Fac"], edge.inputs[0])
+    lower = new("ShaderNodeMath", operation="SUBTRACT")
+    lower.inputs[1].default_value = 350
+    t.links.new(pos.outputs["Z"], lower.inputs[0])
+    t.links.new(lower.outputs[0], edge.inputs[2])
+    t.links.new(edge.outputs[0], high.inputs["Value"])
+    lies = new("ShaderNodeMapRange")
+    lies.inputs["From Min"].default_value, lies.inputs["From Max"].default_value = 0.38, 0.66
+    t.links.new(steep.outputs["Z"], lies.inputs["Value"])
+    t.links.new(high.outputs[0], both.inputs[0])
+    t.links.new(lies.outputs[0], both.inputs[1])
+    white.inputs["B"].default_value = (0.86, 0.90, 0.96, 1)
+    t.links.new(both.outputs[0], white.inputs["Factor"])
+    t.links.new(colour.outputs["Result"], white.inputs["A"])
+    t.links.new(white.outputs["Result"], matte.inputs["Color"])
 through_air(t, new, matte.outputs[0])
 mesh("land", verts, faces, land)
+
+if PEAKS:  # a sea of clouds, from just under the path to the horizon: only the peaks come out of it
+    puffs = -150 + 150 * fbm(X * 0.0022 + 3, Y * 0.0022 + 8, 7, 0.52) - 30 * np.abs(fbm(X * 0.011, Y * 0.011, 5) - 0.5)
+    cloud, t, new = material("cloud")
+    soft = new("ShaderNodeBsdfDiffuse")
+    soft.inputs["Color"].default_value = (0.90, 0.91, 0.94, 1)
+    through_air(t, new, soft.outputs[0])
+    mesh("sea", np.stack([X, Y, puffs], -1).reshape(-1, 3), faces, cloud)
+
+if SPRING:
+    # The lake mirrors what is around it, broken a little by the breeze
+    water, t, new = material("water")
+    geo, ripples = new("ShaderNodeNewGeometry"), new("ShaderNodeTexNoise", Scale=0.10, Detail=4.0)
+    wide = new("ShaderNodeMapping")
+    wide.inputs["Scale"].default_value = (0.45, 1.0, 1.0)
+    t.links.new(geo.outputs["Position"], wide.inputs["Vector"])
+    t.links.new(wide.outputs[0], ripples.inputs["Vector"])
+    wave = new("ShaderNodeBump", Strength=0.10, Distance=1.0)
+    t.links.new(ripples.outputs["Fac"], wave.inputs["Height"])
+    body = new("ShaderNodeBsdfPrincipled", Roughness=0.05, IOR=1.45)
+    body.inputs["Base Color"].default_value = (0.008, 0.115, 0.165, 1)
+    t.links.new(wave.outputs[0], body.inputs["Normal"])
+    through_air(t, new, body.outputs[0])
+    q = 9000
+    mesh("lake", np.array([[-q, -q, LAKE], [q, -q, LAKE], [q, q, LAKE], [-q, q, LAKE]], float), np.array([[0, 1, 2, 3]]), water)
+
+    # Conifers from the shore up to the bare rock, thinner towards the meadows
+    MANY = 260000
+    turn, d = rng.uniform(-0.6 * math.pi, 0.6 * math.pi, MANY), 90 * (4200 / 90) ** (rng.random(MANY) ** 0.62)
+    x, y = np.sin(turn) * d, np.cos(turn) * d
+    ground, thick = height(x, y), fbm(x * 0.0040 + 40, y * 0.0040 + 11, 4)
+    keep = (ground > LAKE + 1.5) & (rng.random(MANY) < smooth(0.36, 0.54, thick) * smooth(430, 230, ground)) & ((d > 620) | (x > 0.38 * d) & (d > 190))  # none hides the lake
+    x, y, ground = x[keep], y[keep], ground[keep]
+    n = len(x)
+    print("CONIFERS", n)
+    tall = rng.uniform(13, 27, n)
+    a = np.linspace(0, 2 * math.pi, 6, endpoint=False)
+    ring = np.stack([np.cos(a), np.sin(a)], -1)
+    parts, tops = [], [(0.02, 0.62, 0.17), (0.34, 1.0, 0.115)]  # two skirts: from, to and width, as shares of its height
+    for low, top, wide in tops:
+        p = np.zeros((n, 7, 3))
+        p[:, :6, :2] = ring[None] * (tall * wide)[:, None, None] * rng.uniform(0.8, 1.2, (n, 6, 1))
+        p[:, :6, 2], p[:, 6, 2] = (tall * low)[:, None], tall * top
+        parts.append(p)
+    v = np.concatenate(parts, 1) + np.stack([x, y, ground], -1)[:, None]
+    cone = np.array([[k, (k + 1) % 6, 6] for k in range(6)])
+    f = (np.arange(n)[:, None, None] * 14 + np.concatenate([cone, cone + 7])[None]).reshape(-1, 3)
+    woods, t, new = material("woods")
+    tone = new("ShaderNodeAttribute", attribute_name="tint")
+    leaf = new("ShaderNodeBsdfDiffuse")
+    t.links.new(tone.outputs["Color"], leaf.inputs["Color"])
+    through_air(t, new, leaf.outputs[0])
+    forest = mesh("woods", v.reshape(-1, 3), f, woods)
+    tint = np.array([0.040, 0.100, 0.034]) * rng.uniform(0.55, 1.5, (n, 1)) * rng.uniform(0.85, 1.15, (n, 3))
+    layer = forest.data.attributes.new("tint", "FLOAT_COLOR", "POINT")
+    layer.data.foreach_set("color", np.repeat(np.concatenate([tint, np.ones((n, 1))], 1), 14, axis=0).astype(np.float32).ravel())
 
 # ---------- the city: blocks with streets, taller towards its centres, brick as in Medellín
 houses, colours, floors = [], [], []
@@ -219,7 +325,7 @@ ground = height(x, y)
 dense = fbm(x * 0.0016 + 40, y * 0.0016 + 11, 3)
 # It thins out towards its edges and climbs the hillsides, instead of ending in a line
 edge = smooth(760, 1400, d) * smooth(5200, 3600, d) * smooth(170, 10, ground) * smooth(1500, -300, x - 0.12 * y) * smooth(0.30, 0.52, dense)
-keep = rng.random(len(x)) < (0 * edge if WINTER else edge)
+keep = rng.random(len(x)) < pick(edge, 0 * edge, 0 * edge, dusk=0.45 * edge, peaks=0 * edge)
 x, y, d, ground, dense = (v[keep][:COUNT] for v in (x, y, d, ground, dense))
 core = np.exp(-(np.min(np.hypot(x[:, None] - centres[:, 0], y[:, None] - centres[:, 1]), 1) / 420) ** 2)
 tall = rng.random(len(x)) < (0.012 + 0.34 * core) * smooth(800, 1300, d)
@@ -266,7 +372,7 @@ t.links.new(maths("FLOOR", maths("DIVIDE", along, 3.6)), pane.inputs[1])
 t.links.new(maths("FLOOR", maths("DIVIDE", parts.outputs["X"], 23.0)), pane.inputs[2])
 dice = new("ShaderNodeTexWhiteNoise")
 t.links.new(pane.outputs[0], dice.inputs["Vector"])
-lamp = maths("MULTIPLY", glass, maths("GREATER_THAN", dice.outputs["Value"], 0.86))
+lamp = maths("MULTIPLY", glass, maths("GREATER_THAN", dice.outputs["Value"], pick(0.86, 0.86, 0.86, dusk=0.62, night=0.50)))
 face = new("ShaderNodeMix", data_type="RGBA")
 face.inputs["B"].default_value = (0.045, 0.050, 0.060, 1)
 t.links.new(glass, face.inputs["Factor"])
@@ -274,24 +380,24 @@ t.links.new(shade.outputs["Color"], face.inputs["A"])
 body = new("ShaderNodeBsdfPrincipled", Roughness=0.6)
 t.links.new(face.outputs["Result"], body.inputs["Base Color"])
 body.inputs["Emission Color"].default_value = (1.0, 0.55, 0.20, 1)
-t.links.new(maths("MULTIPLY", lamp, 1.6), body.inputs["Emission Strength"])
+t.links.new(maths("MULTIPLY", lamp, pick(1.6, 1.6, 1.6, dusk=2.4, night=2.6)), body.inputs["Emission Strength"])
 through_air(t, new, body.outputs[0])
-if not WINTER:
+if len(x):
     city = mesh("city", V, F, town)
     layer = city.data.attributes.new("tint", "FLOAT_COLOR", "POINT")
     layer.data.foreach_set("color", np.repeat(np.concatenate([tint, np.ones((len(x), 1))], 1), 8, axis=0).astype(np.float32).ravel())
 
 # ---------- light: the low sun of the game and the sky around it
 sun = bpy.data.lights.new("sun", "SUN")
-sun.energy, sun.color, sun.angle = *((3.4, (1, 0.84, 0.70)) if WINTER else (5.2, (1, 0.66, 0.38))), math.radians(1.2)
+sun.energy, sun.color, sun.angle = *pick((5.2, (1, 0.66, 0.38)), (3.4, (1, 0.84, 0.70)), (5.0, (1, 0.90, 0.74)), dusk=(0.55, (1, 0.56, 0.44)), peaks=(4.6, (1, 0.90, 0.78)), night=(0.55, (0.62, 0.76, 1))), math.radians(1.2)
 o = bpy.data.objects.new("sun", sun)
 from mathutils import Vector  # noqa: E402  (only exists inside Blender)
 o.rotation_euler = Vector(SUN).to_track_quat("Z", "Y").to_euler()
 scene.collection.objects.link(o)
 world = bpy.data.worlds.new("sky")
 world.use_nodes = True
-world.node_tree.nodes["Background"].inputs[0].default_value = (0.62, 0.72, 0.92, 1) if WINTER else (0.50, 0.52, 0.72, 1)
-world.node_tree.nodes["Background"].inputs[1].default_value = 0.75
+world.node_tree.nodes["Background"].inputs[0].default_value = pick((0.50, 0.52, 0.72, 1), (0.62, 0.72, 0.92, 1), (0.48, 0.66, 0.95, 1), dusk=(0.17, 0.26, 0.56, 1), peaks=(0.46, 0.60, 0.92, 1), night=(0.050, 0.080, 0.190, 1))
+world.node_tree.nodes["Background"].inputs[1].default_value = pick(0.75, 0.75, 1.15, peaks=1.0)
 scene.world = world
 
 # ---------- one narrow view after another, so that straight lines stay straight

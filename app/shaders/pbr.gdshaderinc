@@ -153,7 +153,7 @@ void fragment() {
 #ifdef SKY_COVERED
 	open = skyLeft(park, vPark);
 #endif
-	vec3 sun = sunlight(n) * lit, back = bounce(n), sky = hemisphere(n) * open, c = dc * (sun + back + sky) * RPI;
+	vec3 sun = sunlight(n) * lit, back = bounce(n), sky = hemisphere(n) * open, c = dc * (sun + back + sky) * RPI + dc * lamplight(vAt.xz);
 	float ahead = clamp(dot(n, eye), 0., 1.);
 #ifndef MATTE
 	{
@@ -163,7 +163,7 @@ void fragment() {
 #endif
 		c += direct;
 #ifdef MIRROR
-		vec3 around = mirrored(n, 1.) * reflect_much, seen = mirrored(normalize(mix(reflect(-eye, n), n, r * r)), r) * reflect_much;
+		vec3 around = mirrored(n, 1.) * reflect_much * dim, seen = mirrored(normalize(mix(reflect(-eye, n), n, r * r)), r) * reflect_much * dim;
 		vec4 k = r * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04);
 		float a004 = min(k.x * k.x, exp2(-9.28 * ahead)) * k.x + k.y;
 		vec2 fab = vec2(-1.04, 1.04) * a004 + k.zw;
@@ -176,16 +176,16 @@ void fragment() {
 	c += EMISSIVE;
 #endif
 #ifdef RIM
-	c += vec3(1., .68, .38) * pow(1. - ahead, 3.) * RIM * (.25 + .75 * max(dot(n, TO_SUN), 0.));
+	c += vec3(1., .68, .38) * pow(1. - ahead, 3.) * dim * RIM * (.25 + .75 * max(dot(n, TO_SUN), 0.));
 #endif
 #ifdef FILL
-	c += dc * FILL;
+	c += dc * dim * FILL;
 #endif
 #ifdef THROUGH
-	c += dc * vec3(1.25, 1., .45) * THROUGH * (.25 + pow(max(dot(eye, -TO_SUN), 0.), 3.)) * .8;
+	c += dc * vec3(1.25, 1., .45) * dim * THROUGH * (.25 + pow(max(dot(eye, -TO_SUN), 0.), 3.)) * .8;
 #endif
 #ifdef LIFT
-	c += (dc * vec3(1., .93, .80) * (.35 + .65 * ahead) + vec3(.10, .065, .03) * ((1. - ahead) * (1. - ahead))) * LIFT;
+	c += (dc * vec3(1., .93, .80) * (.35 + .65 * ahead) + vec3(.10, .065, .03) * ((1. - ahead) * (1. - ahead))) * dim * LIFT;
 #endif
 #ifdef SAFE
 	c += (c * 1.5 + vec3(.42, .24, .07)) * safe;

@@ -92,10 +92,10 @@ Los metros salen de nuestros jugadores simulados y del ritmo del juego, sin cont
 |---|---|---|---|
 | 0 | Parque sobre la ciudad, en otoño | Atardecer dorado | Aprobado |
 | 600 | Bosque de pinos nevado | Niebla fría con rayos de sol | Aprobado |
-| 1200 | Lago de montaña en primavera, con pinos y flores | Mañana clara, reflejo pintado en el fondo | Pendiente |
-| 1800 | Pueblo de piedra | Hora azul, faroles encendidos | Pendiente |
-| 2400 | Alta montaña: roca, viento y nubes por debajo | Luz fría | Pendiente |
-| 3000 | Parque de noche | Luna y ciudad iluminada | Pendiente |
+| 1200 | Lago de montaña en primavera, con pinos y flores | Mañana clara, reflejo pintado en el fondo | Hecho en la app, aprobado; falta en el prototipo |
+| 1800 | Pueblo de piedra | Hora azul, faroles encendidos | Preparado en la app, sin conectar |
+| 2400 | Alta montaña: roca, viento y nubes por debajo | Luz fría | Preparado en la app, sin conectar |
+| 3000 | Parque de noche | Luna y ciudad iluminada | Preparado en la app, sin conectar |
 
 Mientras falten los demás, después de la nieve vuelve el otoño.
 

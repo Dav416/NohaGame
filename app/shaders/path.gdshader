@@ -21,6 +21,6 @@ void fragment() {
 	float lit = live_shade(shadows, vShadow, t.r * t.g * t.b, false);
 	vec3 n = normalize(texture(relief, up(vUv)).xzy * vec3(2., 2., -2.) + vec3(-1., -1., 1.));
 	vec3 c = to_linear(texture(map, up(vUv)).rgb);
-	if (snow.y > 0.) { float white = trodden(vPark, c); c = snowy(c, white); n = mix(n, vec3(0., 1., 0.), white * .8); }
-	ALBEDO = (misty(screen(c * (sunlight(n) * lit + bounce(n) + hemisphere(n) * vOpenDepth.x) * RPI), vOpenDepth.y));
+	if (border.z + border.w > 0.) { float white = trodden(vPark, c); c = snowy(c, white); n = mix(n, vec3(0., 1., 0.), white * .8); }
+	ALBEDO = (misty(screen(c * (sunlight(n) * lit + bounce(n) + hemisphere(n) * vOpenDepth.x) * RPI + c * lamplight(vPark)), vOpenDepth.y));
 }

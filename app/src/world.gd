@@ -10,11 +10,8 @@ const FLAG_WIDE := 5.8
 const FLAG_TOP := 4.75
 const LONG := 20.0 # metres of each stretch of trees
 const TREES := 130.0 # metres ahead that always have trees, whatever the stretch. They come out little by little just before
+const GROUND := 175.0 # metres of ground ahead
 const ROWS := 95.0 # and obstacles, which grow over the first metres
-
-## Metres around and up and down that the light has in each landscape.
-const EVENING := { "fog": Vector4(0.80, 0.60, 0.46, 0.0085), "glow": Vector3(1, 0.72, 0.42), "dust": Vector3(0.85, 0.62, 0.42) }
-const WINTER := { "fog": Vector4(0.77, 0.80, 0.86, 0.0145), "glow": Vector3(0.8, 0.66, 0.5), "dust": Vector3(0.90, 0.94, 1) }
 
 var mat: Materials
 var stage: Stage
@@ -23,18 +20,19 @@ var squirrel: MeshInstance3D
 var rich := false
 var time := 0.0
 var goalpost := 0.0 ## where the record is
-var trees: Array = [] # stretches of each landscape: [Array of MultiMeshInstance3D]
-var pines: Array = []
+var groves := {} ## the trees of each landscape by their name, in stretches: [Array of MultiMeshInstance3D]
 
 var _far := Node3D.new()
 var _halo: ShaderMaterial
+var _sky: ShaderMaterial
 var _ground := Node3D.new()
 var _small: Array[MultiMesh] = []
 var _drift: MultiMeshInstance3D
 var _flakes: MultiMeshInstance3D
 var _rays: MultiMeshInstance3D
 var _rows := {}
-var _cold := -1.0
+var _light_now := [] # the border and the light that are set
+var _seen := -1
 var _texel := 26 / 1280.0
 var _box := Rect2()
 var _blobs: Array[MeshInstance3D] = []
@@ -72,9 +70,10 @@ func _init(p_stage: Stage, p_mat: Materials) -> void:
 	mat = p_mat
 	# Far away: always centred on the player
 	add_child(_far)
-	var sky := _add(_far, Shapes.screen(), Materials.scenery("sky", { "map": Materials.picture("sky"), "valley": Materials.picture("valley"), "cold_valley": Materials.picture("winter") }))
+	_sky = Materials.scenery("sky", { "map": Materials.picture("sky") })
+	var sky := _add(_far, Shapes.screen(), _sky)
 	sky.material_override.render_priority = -10 # Godot draws it among what is see-through, before all of it
-	_halo = Materials.scenery("halo", { "color": EVENING.glow, "core": 0.9, "stops": Vector4(0.12, 0.4, 0.42, 0.13), "opacity": 0.8 })
+	_halo = Materials.scenery("halo", { "color": Landscapes.LOOKS.autumn.glow, "core": 0.9, "stops": Vector4(0.12, 0.4, 0.42, 0.13), "opacity": 0.8 })
 	var halo := _add(_far, Shapes.plane(1, 1), _halo)
 	halo.position = SUN * 3000
 	halo.scale = Vector3.ONE * 2600
@@ -97,7 +96,7 @@ func _init(p_stage: Stage, p_mat: Materials) -> void:
 	_papers()
 	for i in 90:
 		var p := Puff.new()
-		p.look = Materials.scenery("sprite", { "color": EVENING.dust, "core": 0.5, "stops": Vector4(0.5, 0.999, 0.2, 0), "opacity": 0.0 })
+		p.look = Materials.scenery("sprite", { "color": Landscapes.LOOKS.autumn.dust, "core": 0.5, "stops": Vector4(0.5, 0.999, 0.2, 0), "opacity": 0.0 })
 		p.node = _add(self, Shapes.plane(1, 1), p.look, Stage.ACTORS)
 		p.node.visible = false
 		_puffs.append(p)
@@ -142,8 +141,8 @@ func _many(parent: Node3D, mesh: Mesh, material: Material, places: Array[Transfo
 
 ## Trees of one landscape for the whole loop. Nothing here is worked out again during the run: stretches only move ahead once left behind.
 ## base: a number of its own, so that each landscape falls differently. rows: from the path outwards, as [metres from the middle, how much they vary, how many along the loop on the left, and on the right].
-## small: how many bushes on each side. low: share of them of the first kind. least, vary: the smallest tree and how much they vary. dark: the most a tree can be darker than another.
-func _grove(material: ShaderMaterial, wide: float, base: int, rows: Array, small: int, low: float, least: float, vary: float, dark: float) -> Array:
+## small: how many bushes on each side. low: share of them of the first kind. least, vary: the smallest tree and how much they vary. dark: the most a tree can be darker than another. slim: size of those on the left, which are then all of the narrowest kind, to see what is behind.
+func _grove(material: ShaderMaterial, wide: float, base: int, rows: Array, small: int, low: float, least: float, vary: float, dark: float, slim := 0.0) -> Array:
 	var count := int(LOOP / LONG)
 	var places := []
 	var wears := []
@@ -160,7 +159,7 @@ func _grove(material: ShaderMaterial, wide: float, base: int, rows: Array, small
 			var n: int = rows[row][2 if s < 0 else 3]
 			for k in n:
 				var id := base + row * 100 + k * 2 + (1 if s > 0 else 0)
-				add.call(id, s * (rows[row][0] + rows[row][1] * rnd(id, 51)), ((k + 0.8 * rnd(id, 52) + (0.5 if s > 0 else 0.0)) * LOOP) / n, floori(rnd(id, 53) * 3), least + vary * rnd(id, 54))
+				add.call(id, s * (rows[row][0] + rows[row][1] * rnd(id, 51)), ((k + 0.8 * rnd(id, 52) + (0.5 if s > 0 else 0.0)) * LOOP) / n, 2 if slim and s < 0 else floori(rnd(id, 53) * 3), (least + vary * rnd(id, 54)) * (slim if slim and s < 0 else 1.0))
 	for s: int in [-1, 1]:
 		for k in small:
 			var id := base + 600 + k * 2 + (1 if s > 0 else 0)
@@ -173,11 +172,83 @@ func _grove(material: ShaderMaterial, wide: float, base: int, rows: Array, small
 		stretches.append(o)
 	return stretches
 
-## The trees of autumn and the snowy pines. Both stand on the same metres, one after the other.
+## Two houses on the right and one on the left in each stretch, with pines behind them and flowers in front.
+func _village() -> Array:
+	var green := _grove(mat.trees.hedges, 512, 2100, [[14.0, 3.0, 5, 12]], 20, 0.75, 0.66, 0.30, 0.1)
+	var shape := _house()
+	var stretches := []
+	for k in green.size():
+		var places: Array[Transform3D] = []
+		var wears: Array[Color] = []
+		for i in 3:
+			var id := 2900 + k * 3 + i
+			if i == 2 and k % 3 == 2: continue # a gap, for the valley
+			var s := -1.0 if i == 2 else 1.0
+			var size := 0.92 + 0.22 * rnd(id, 51)
+			var z := -(9.2 + 10.0 * (i % 2) + 1.2 * (rnd(id, 52) - 0.5)) if i < 2 else -(12.0 + 5.0 * rnd(id, 52))
+			places.append(Transform3D(Basis.from_scale(Vector3(s * size, size, size)), Vector3(s * (6.3 + 0.9 * rnd(id, 53)), slope(6.3) - 0.05 if s > 0 else 0.0, -k * LONG + z + 8)))
+			wears.append(Color())
+		var both := Node3D.new()
+		add_child(both)
+		var o := _many(both, shape, mat.trees.village, places, wears)
+		o.custom_aabb = AABB(Vector3(-16, -4, -(k + 1) * LONG - 4), Vector3(32, 14, LONG + 14))
+		remove_child(green[k])
+		both.add_child(green[k])
+		stretches.append(both)
+	return stretches
+
+## A house 8 m long, with its front to -X and its gable to the player, folded out of village.webp.
+func _house() -> ArrayMesh:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var gable := func(x: float, y: float) -> Vector2: return Vector2(0.375 * clampf(x / 4.8, 0.003, 0.997), 1 - (y + 0.128) / 6.4)
+	var front := func(z: float, y: float) -> Vector2: return Vector2(0.375 + 0.625 * clampf(1 + z / 8, 0.003, 0.997), 0.5 * clampf(1 - (y + 0.064) / 3.2, 0.004, 0.99))
+	var tiles := func(z: float, up: float) -> Vector2: return Vector2(0.375 + 0.625 * lerpf(0.004, 0.996, z), lerpf(0.985, 0.51, up))
+	var quad := func(p: Array, t: Array) -> void:
+		for i: int in [0, 1, 2, 0, 2, 3]:
+			v.append(p[i])
+			uv.append(t[i])
+	var foot := -2.0 # under the ground, which is not flat
+	quad.call([Vector3(0, 0, 0), Vector3(4.8, 0, 0), Vector3(4.8, 3.2, 0), Vector3(0, 3.2, 0)], [gable.call(0, 0), gable.call(4.8, 0), gable.call(4.8, 3.2), gable.call(0, 3.2)])
+	quad.call([Vector3(0, 3.2, 0), Vector3(4.8, 3.2, 0), Vector3(2.4, 5.6, 0), Vector3(2.4, 5.6, 0)], [gable.call(0, 3.2), gable.call(4.8, 3.2), gable.call(2.4, 5.6), gable.call(2.4, 5.6)])
+	quad.call([Vector3(0, foot, 0), Vector3(4.8, foot, 0), Vector3(4.8, 0, 0), Vector3(0, 0, 0)], [gable.call(0, 0.7), gable.call(4.8, 0.7), gable.call(4.8, 0), gable.call(0, 0)])
+	quad.call([Vector3(0, 0, -8), Vector3(0, 0, 0), Vector3(0, 3.2, 0), Vector3(0, 3.2, -8)], [front.call(-8, 0), front.call(0, 0), front.call(0, 3.2), front.call(-8, 3.2)])
+	quad.call([Vector3(0, foot, -8), Vector3(0, foot, 0), Vector3(0, 0, 0), Vector3(0, 0, -8)], [front.call(-8, 0.5), front.call(0, 0.5), front.call(0, 0), front.call(-8, 0)])
+	for s: float in [-1.0, 1.0]: # both sides of the roof, and its edge
+		var low := Vector3(2.4 + s * 2.8, 2.8, 0.35)
+		var top := Vector3(2.4, 5.6, 0.35)
+		var far := Vector3(0, 0, -8.7)
+		quad.call([low + far, low, top, top + far], [tiles.call(0, 0), tiles.call(1, 0), tiles.call(1, 1), tiles.call(0, 1)])
+		var thick := Vector3(0, -0.17, 0)
+		quad.call([low + thick, top + thick, top, low], [tiles.call(0, 0.0), tiles.call(0.5, 0.0), tiles.call(0.5, 0.05), tiles.call(0, 0.05)])
+		quad.call([low + far + thick, low + thick, low, low + far], [tiles.call(0, 0), tiles.call(1, 0), tiles.call(1, 0.05), tiles.call(0, 0.05)])
+	var a := Vector3(2.75, 4.7, -1.9) # chimney
+	for f: Array in [[Vector3(0.75, 0, 0), 0.75], [Vector3(0, 0, -0.75), 0.75]]:
+		var up := Vector3(0, 1.75, 0)
+		quad.call([a, a + f[0], a + f[0] + up, a + up], [gable.call(0.2, 2.6), gable.call(0.95, 2.6), gable.call(0.95, 4.35), gable.call(0.2, 4.35)])
+	quad.call([a + Vector3(-0.08, 1.75, 0.08), a + Vector3(0.83, 1.75, 0.08), a + Vector3(0.83, 1.93, 0.08), a + Vector3(-0.08, 1.93, 0.08)], [tiles.call(0.2, 0), tiles.call(0.3, 0), tiles.call(0.3, 0.05), tiles.call(0.2, 0.05)])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return made
+
+## The trees of every landscape. All stand on the same metres, one after the other.
 func _plant() -> void:
 	# On the left they leave gaps for the valley and the city
-	trees = _grove(mat.broad, 600, 300, [[5.6, 1.6, 9, 14], [9.8, 3.2, 9, 16], [14.0, 4.0, 0, 16]], 22, 0.55, 0.74, 0.34, 0.16)
-	pines = _grove(mat.pines, 512, 900, [[5.4, 1.6, 17, 17], [8.2, 2.4, 20, 20], [12.4, 3.4, 20, 20]], 26, 0.6, 0.72, 0.42, 0)
+	var grow := {
+		"autumn": func() -> Array: return _grove(mat.trees.autumn, 600, 300, [[5.6, 1.6, 9, 14], [9.8, 3.2, 9, 16], [14.0, 4.0, 0, 16]], 22, 0.55, 0.74, 0.34, 0.16),
+		"pines": func() -> Array: return _grove(mat.trees.pines, 512, 900, [[5.4, 1.6, 17, 17], [8.2, 2.4, 20, 20], [12.4, 3.4, 20, 20]], 26, 0.6, 0.72, 0.42, 0),
+		# The green pines stand where the trees of autumn do: they share the shade on the ground and the gaps, which let the lake be seen
+		"spring": func() -> Array: return _grove(mat.trees.spring, 512, 300, [[5.6, 1.6, 9, 14], [9.8, 3.2, 0, 16], [14.0, 4.0, 0, 16]], 34, 0.72, 0.74, 0.34, 0.12, 0.72),
+		"rocks": func() -> Array: return _grove(mat.trees.rocks, 512, 1500, [[6.0, 1.4, 5, 10], [9.8, 3.2, 0, 12], [14.0, 4.0, 0, 12]], 30, 0.62, 0.62, 0.50, 0.14, 0.50),
+	}
+	grow["village"] = _village
+	for name in Landscapes.ROUTE:
+		var kind: String = Landscapes.LOOKS[name].trees
+		if not groves.has(kind): groves[kind] = grow[kind].call()
 	var still := func(n: int) -> Array[Transform3D]:
 		var out: Array[Transform3D] = []
 		for i in n: out.append(Transform3D.IDENTITY)
@@ -242,16 +313,53 @@ func _blow(z: float, t: float) -> void:
 
 ## The light and the air of the landscape at that metre. Nothing is built or prepared here: only numbers change.
 func _weather(dist: float) -> void:
-	var p := Landscapes.piece("snow", dist)
-	RenderingServer.global_shader_parameter_set("snow", Vector4(p.from, p.to, p.light, 0))
-	_flakes.visible = p.light > 0
-	_rays.visible = p.light > 0
-	_drift.visible = p.light < 1
-	if p.light == _cold: return
-	_cold = p.light
-	RenderingServer.global_shader_parameter_set("fog_air", EVENING.fog.lerp(WINTER.fog, _cold))
-	_halo.set_shader_parameter("color", EVENING.glow.lerp(WINTER.glow, _cold))
-	for d in _puffs: d.look.set_shader_parameter("color", EVENING.dust.lerp(WINTER.dust, _cold))
+	var b := Landscapes.border(dist)
+	var here: Dictionary = Landscapes.LOOKS[b.here]
+	var there: Dictionary = Landscapes.LOOKS[b.there]
+	# The ground before the border, after it, or both: the last ones are out of sight behind the player or too far ahead
+	var seen := 0 if dist < b.at - GROUND or here.soil == there.soil else 1 if dist > b.at + 20 else 2
+	if seen != _seen:
+		_seen = seen
+		mat.ground.set_shader_parameter("seen", seen)
+	if _light_now == [b.at, b.light]: return
+	if not _light_now or _light_now[0] != b.at: _pair(b, here, there)
+	_light_now = [b.at, b.light]
+	RenderingServer.global_shader_parameter_set("border", Vector4(b.at, b.light, here.snow, there.snow))
+	for key: String in ["sun", "bounce", "ground", "sky"]: RenderingServer.global_shader_parameter_set(key + "_light", here[key].lerp(there[key], b.light))
+	RenderingServer.global_shader_parameter_set("dim", here.get("dim", Vector3.ONE).lerp(there.get("dim", Vector3.ONE), b.light))
+	RenderingServer.global_shader_parameter_set("lamps", lerpf(here.get("lamps", 0.0), there.get("lamps", 0.0), b.light))
+	RenderingServer.global_shader_parameter_set("fog_air", here.fog.lerp(there.fog, b.light))
+	_halo.set_shader_parameter("color", here.glow.lerp(there.glow, b.light))
+	for d in _puffs: d.look.set_shader_parameter("color", here.dust.lerp(there.dust, b.light))
+	for name: String in mat.trees: mat.trees[name].set_shader_parameter("tint", mat.tint(name, b.here).lerp(mat.tint(name, b.there), b.light))
+	var white: float = lerpf(here.snow, there.snow, b.light)
+	_flakes.visible = white > 0
+	_rays.visible = white > 0
+	if white > 0:
+		var p := Landscapes.piece("snow", dist)
+		for o in [_flakes, _rays]: o.material_override.set_shader_parameter("piece", Vector4(p.from, p.to, p.light, 0))
+	_sky.set_shader_parameter("veil", 0.0 if here.snow + there.snow > 0 else 0.97 * smoothstep(0, 0.4, b.light) * (1 - smoothstep(0.6, 1, b.light))) # the snow brings its own
+	_drift.visible = lerpf(_bare(here), _bare(there), b.light) < 1
+
+## 1 where no leaf flies.
+static func _bare(look: Dictionary) -> float: return 1.0 if look.snow > 0 or look.shade == "none" else 0.0
+
+## Another border is the nearest one: which pictures and shades are before and after it.
+func _pair(b: Dictionary, here: Dictionary, there: Dictionary) -> void:
+	RenderingServer.global_shader_parameter_set("cast", Vector4(float(here.shade == "pines"), float(there.shade == "pines"), float(here.shade == "none"), float(there.shade == "none")))
+	RenderingServer.global_shader_parameter_set("fresh", Vector2(here.fresh, there.fresh))
+	for side: Array in [["here", here], ["there", there]]:
+		var look: Dictionary = side[1]
+		_sky.set_shader_parameter(side[0], mat.far[look.land])
+		_sky.set_shader_parameter(side[0] + "_sky", look.heaven)
+		if look.has("air"):
+			var air: Array = look.air
+			_sky.set_shader_parameter(side[0] + "_air", Projection(_column(air[0]), _column(air[1]), _column(air[2]), _column(air[3])))
+		mat.ground.set_shader_parameter(side[0], mat.soils[look.soil])
+		mat.ground.set_shader_parameter(side[0] + "_worn", look.worn)
+	mat.ground.set_shader_parameter("drop", Vector2(here.get("drop", 0.0), there.get("drop", 0.0)))
+
+static func _column(c: Color) -> Vector4: return Vector4(c.r, c.g, c.b, c.a)
 
 func _light() -> void:
 	# The sun only has to look at the path, where everything that moves is: seen from it, that is this box around the point it aims at
@@ -460,13 +568,12 @@ func _place(stretches: Array, dist: float, name: String) -> void:
 	var first := floori((dist - 9) / LONG)
 	for i in range(first, first + n):
 		var k := posmod(i, n)
-		stretches[k].visible = i * LONG - dist < TREES + LONG and Landscapes.at(i * LONG) == name
+		stretches[k].visible = i * LONG - dist < TREES + LONG and Landscapes.LOOKS[Landscapes.at(i * LONG)].trees == name
 		stretches[k].position.z = (k - i) * LONG
 
 func scenery(dist: float) -> void:
 	_weather(dist)
-	_place(trees, dist, "autumn")
-	_place(pines, dist, "snow")
+	for name: String in groves: _place(groves[name], dist, name)
 	_ground.position.z = -floorf(dist / 20) * 20
 
 ## actors: where Noha and the gnome are.
@@ -501,7 +608,9 @@ func update(dt: float, dist: float, rows: Array[Rules.Row], actors: Array[Vector
 	RenderingServer.global_shader_parameter_set("shadow_at", at)
 	var middle := _box.get_center()
 	stage.sun_eye.position = at + SUN * 34 + SUN_RIGHT * middle.x + SUN_UP * middle.y
-	for i in actors.size():
+	for i in _blobs.size():
+		_blobs[i].visible = i < actors.size()
+		if i >= actors.size(): continue
 		_blobs[i].position = Vector3(actors[i].x, 0.02, actors[i].z)
 		_blobs[i].material_override.set_shader_parameter("opacity", 0.6 * maxf(0.15, 1 - actors[i].y))
 	for p in _puffs:
@@ -547,7 +656,8 @@ func warm_up(at: Vector3) -> Callable:
 	var shown: Array[Node3D] = [_flakes, _rays, _drift, squirrel, _flag, _puffs[0].node, _confetti]
 	shown.append_array(all)
 	for o in shown: o.visible = false
-	for k: Node3D in trees + pines: k.visible = true
+	for name: String in groves:
+		for k: Node3D in groves[name]: k.visible = true
 	return func(p_rich: Variant) -> void:
 		if p_rich is String: # the next thing, so that the wait can be told
 			if shown: shown.pop_front().visible = true

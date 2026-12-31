@@ -1,7 +1,16 @@
 // What every shader of the game shares. What they write reaches the screen as it is: with no environment, Godot 4.8 converts nothing in this renderer. Each one works out its final colour, as in prototipo/src/quick.js, park.js and materials.js: Godot adds no light, fog nor tone of its own.
 // Coordinates are those of the prototype, where v grows upwards: up() turns them for the pictures, whose first row is the top one here.
 
-global uniform vec4 snow; // metres where the snow in sight starts and ends, and how much of its light there is
+// Only two landscapes are ever in sight: the one before the nearest border, and the one after it. See Landscapes and World._weather().
+global uniform vec4 border; // the metre where it is, how much of the light belongs to the one after, and whether there is snow before and after
+global uniform vec4 cast; // which trees give their shade before and after: 1 for the pines of the snow, 0 for those of autumn; and whether there are none
+global uniform vec2 fresh; // whether it is spring before and after
+global uniform vec3 sun_light; // the light in this very moment
+global uniform vec3 bounce_light;
+global uniform vec3 ground_light;
+global uniform vec3 sky_light;
+global uniform vec3 dim; // what is left of the lights that are painted or always on: 1 by day
+global uniform float lamps; // how much the lamps of the path light
 global uniform float seconds;
 global uniform vec4 fog_air; // colour and thickness
 global uniform float moving; // 1 while what moves casts shadows
@@ -19,21 +28,34 @@ const float WIDE = 32.0;
 const float LOOP = 160.0;
 const float RPI = 0.3183098861837907;
 
-float snowAt(vec2 p) {
+// How much a point of the ground belongs to the landscape after the border, which is not a straight line.
+float beyond(vec2 p) {
 	float m = -p.y + 2.6 * sin(p.x * .8 + 1.) + 1.4 * sin(p.x * 2.3 + p.y * .9);
-	return smoothstep(snow.x - 6., snow.x + 6., m) * (1. - smoothstep(snow.y - 6., snow.y + 6., m));
+	return smoothstep(border.x - 6., border.x + 6., m);
 }
-vec4 season(vec4 t, vec2 p) { return mix(t, vec4(1., t.a, t.b, 1.), snowAt(p)); }
+float snowAt(vec2 p) { return mix(border.z, border.w, beyond(p)); }
+vec4 season(vec4 t, vec2 p) {
+	vec2 c = mix(cast.xz, cast.yw, beyond(p));
+	return mix(t, vec4(1., mix(t.a, 1., c.y), t.b, 1.), max(c.x, c.y));
+}
 vec2 parkAt(vec2 g) { return vec2(g.x / WIDE + .5, -g.y / LOOP); }
 float skyLeft(sampler2D park, vec2 g) {
 	vec4 t = season(textureLod(park, parkAt(g), 5.), g);
 	return mix(.45 + .55 * t.g * mix(t.b, 1., .4), 1., smoothstep(11., 16., abs(g.x)));
 }
 
-vec3 sunlight(vec3 n) { return mix(vec3(5.2, 3.744, 2.236), vec3(3.9, 3.24, 2.57), snow.z) * max(dot(n, TO_SUN), 0.); }
-vec3 bounce(vec3 n) { return mix(vec3(1.15, .989, .805), vec3(.85, .94, 1.05), snow.z) * max(dot(n, TO_BOUNCE), 0.); }
-vec3 hemisphere(vec3 n) { return mix(mix(vec3(.36, .27, .15), vec3(.55, .60, .72), snow.z), vec3(.62, .74, 1.), n.y * .5 + .5) * 1.25; }
+vec3 sunlight(vec3 n) { return sun_light * max(dot(n, TO_SUN), 0.); }
+vec3 bounce(vec3 n) { return bounce_light * max(dot(n, TO_BOUNCE), 0.); }
+vec3 hemisphere(vec3 n) { return mix(ground_light, sky_light, n.y * .5 + .5) * 1.25; }
 vec3 skylight(vec3 n) { return bounce(n) + hemisphere(n); }
+
+// Pools of warm light under the lamps, which stand every 20 m on each side, one side halfway between those of the other. See World._roadside().
+vec3 lamplight(vec2 p) {
+	if (lamps <= 0.) return vec3(0.);
+	vec2 near = mod(vec2(p.y + 10., p.y), 20.) - 10., d = vec2(p.x - 3.05, p.x + 3.05);
+	vec2 far = d * d + near * near;
+	return vec3(1.15, .66, .27) * lamps * dot(1. / (1. + far * .13 + far * far * .010), vec2(1.));
+}
 
 vec2 up(vec2 u) { return vec2(u.x, 1. - u.y); }
 vec3 to_linear(vec3 c) { return mix(pow(c * .9478672986 + .0521327014, vec3(2.4)), c * .0773993808, vec3(lessThanEqual(c, vec3(.04045)))); }

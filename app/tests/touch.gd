@@ -1,6 +1,6 @@
 extends SceneTree
-## Plays with a finger, from the menu to the end of a run: every button, the settings, what is remembered and the back button. In two halves, to make each one short. It needs a window: without one nothing is drawn, and the load waits for that.
-##   godot --path app --resolution 393x800 -s res://tests/touch.gd -- --seed=7 --fixed --quality=low --dpr=1 --part=menu     (or --part=run)
+## Plays with a finger, from the menu to the end of a run: every button, the settings, what is remembered and the back button. In three parts, to make each one short. It needs a window: without one nothing is drawn, and the load waits for that.
+##   godot --path app --resolution 393x800 -s res://tests/touch.gd -- --seed=7 --fixed --quality=low --dpr=1 --part=menu     (or --part=run, or --part=lesson)
 ## The memory of this computer's game is put back at the end.
 
 var _main: Node3D
@@ -16,7 +16,9 @@ func _run() -> void:
 	if FileAccess.file_exists(Store.FILE) and not FileAccess.file_exists(KEPT): DirAccess.rename_absolute(Store.FILE, KEPT)
 	DirAccess.remove_absolute(Store.FILE)
 	var run := "--part=run" in OS.get_cmdline_user_args()
-	if not run: Store.new().write("noha-muted", "1")
+	var lesson := "--part=lesson" in OS.get_cmdline_user_args()
+	if run: Store.new().write("noha-guide", "1")
+	elif not lesson: Store.new().write("noha-muted", "1")
 	root.size = Vector2i(393, 800)
 	_main = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(_main)
@@ -28,6 +30,7 @@ func _run() -> void:
 	await _wait(0.2)
 	if not _ui._ready_now: _is("the game loads", false)
 	elif run: await _play()
+	elif lesson: await _learn()
 	else: await _menu()
 	_main.queue_free()
 	DirAccess.remove_absolute(Store.FILE)
@@ -48,9 +51,18 @@ func _menu() -> void:
 	_is("the other mode is chosen and remembered", _main.kind == "competitive" and _main.store.read("noha-mode") == "competitive")
 	_is("the panel tells about it", _ui._text.text.contains("Se acelera"))
 	await _tap(_ui._more[0])
-	_is("how to play opens", _ui.guide_open())
-	await _tap(_ui._guide.foot.get_child(0))
-	_is("and closes, and is remembered", not _ui.guide_open() and _main.store.read("noha-guide") == "1")
+	_is("how to play is a walk that teaches", _main.mode == "play" and _main.game is Lesson and _ui.coach.visible)
+	_back()
+	await _tap(_ui._more[2])
+	_is("and can be left", _main.mode == "menu" and not _ui.coach.visible)
+	await _tap(_ui._more[3])
+	_is("the hall opens, with nothing won", _ui.hall_open() and not _ui._hall._blocks.free[2][0].won and _ui._hall._have.text.contains(" 0 "))
+	await _tap(_ui._hall._blocks.free[2][7])
+	_is("a trophy is seen up close, with what it gives", _ui._hall._near.visible and _ui._hall._near_words[0].text == "Trofeo de 5000 m" and _ui._hall._near_words[1].text.contains("1000 croquetas"))
+	_back()
+	_is("the back button puts it away first", not _ui._hall._near.visible and _ui.hall_open())
+	_back()
+	_is("and the back button closes it, not the game", not _ui.hall_open() and _main.mode == "menu")
 	await _tap(_ui._more[1])
 	_is("the settings open", _ui.settings_open())
 	var slide: Control = _ui._rows["music"][1]
@@ -84,6 +96,41 @@ func _letters() -> int:
 		for s: Vector2i in server.font_get_size_cache_list(f): n += server.font_get_glyph_list(f, s).size()
 	return n
 
+## The first time: every gesture of the tutorial, made with a finger when the time slows down.
+func _learn() -> void:
+	await _tap(_ui._go)
+	_is("the first walk teaches", _main.game is Lesson and _ui.coach.visible and not _ui._metres.visible)
+	var asked: Array[String] = []
+	var from := Time.get_ticks_msec()
+	while _main.game is Lesson and Time.get_ticks_msec() - from < 80000:
+		await process_frame
+		if not _main.game is Lesson: break
+		var l: Lesson = _main.game
+		var what := l.asks()
+		if what == "": continue
+		if asked.is_empty() or asked[-1] != what:
+			asked.append(what)
+			if what == "jump":
+				_main._pause()
+				_is("the pause hides the words", _main.mode == "pause" and not _ui.coach.visible and _ui._text.text == "Tutorial")
+				await _tap(_ui._go)
+				_is("and they come back", _main.mode == "play" and _ui.coach.visible)
+		if what in ["left", "right"] or l.slow() < 1:
+			await _swipe(Vector2(200, 480), { "jump": Vector2(3, -90), "duck": Vector2(3, 90) }.get(what, Vector2(90 * l.way(), 4)))
+	_is("it taught everything", asked.size() == Lesson.STEPS.size())
+	_is("and then the real walk starts, from 0 m", _main.mode == "play" and not _main.game is Lesson and _main.game.dist < 20 and _ui._metres.visible and not _ui.coach.visible)
+	_is("it is remembered", _main.store.read("noha-guide") == "1")
+	_is("and gave no metres and no kibble", _main.records.best("free") == 0 and _main.rewards.treats == 0)
+	_back()
+	await _tap(_ui._more[2])
+	await _tap(_ui._go)
+	_is("the next walk is a usual one", not _main.game is Lesson)
+	_back()
+	await _tap(_ui._more[2])
+	await _tap(_ui._more[0])
+	await _tap(_ui.coach._skip)
+	_is("the tutorial can be skipped", _main.mode == "play" and not _main.game is Lesson)
+
 func _play() -> void:
 	await _tap(_ui._go)
 	_is("goes out for a walk", _main.mode == "play" and _ui._hud.visible and not _ui._panel.visible)
@@ -104,6 +151,7 @@ func _play() -> void:
 	_is("a swipe up jumps", _main.game.y > 0 or _main.game.vy != 0)
 	await _tap(_ui._pause_button)
 	var dist: float = _main.game.dist
+	_is("no trophies in the pause, where there is no room", not _ui._more[3].visible)
 	_is("the pause opens", _main.mode == "pause" and _ui._panel.visible and _ui._more[2].visible and not _ui._modes.visible)
 	await _wait(0.4)
 	_is("and time stops", _main.game.dist == dist)
@@ -115,20 +163,49 @@ func _play() -> void:
 	await _tap(_ui._more[2])
 	_is("leaves to the menu", _main.mode == "menu" and not _ui._hud.visible)
 	await _tap(_ui._go)
+	var sliding := false # he is seen while she drags him
+	var from := Transform3D()
+	var stirred := 0
+	var edge := 1.0
 	for i in 6000: # nobody helps him: he falls
 		_main._tick(1 / 60.0)
+		if _main.game.phase == "lost" and not _main.stage.kept: sliding = _main.gnome.visible
 		if _main.mode == "end": break
+		if not _main.stage.kept: continue
+		var nose: Vector3 = _main.noha.place("head", Vector3(0, _main.noha.rest["head"].y, -1.05))
+		edge = minf(edge, _main.camera.unproject_position(nose).x / _main.camera.get_viewport().get_visible_rect().size.x)
+		if from == Transform3D(): from = _main.camera.global_transform
+		elif not from.is_equal_approx(_main.camera.global_transform): stirred += 1
+	_is("the camera cuts to her and stays still, so that what is behind is a picture", from != Transform3D() and stirred == 0)
+	_is("her nose never leaves the screen while she turns (%.2f)" % edge, edge > 0.02)
+	_is("with every pixel of the screen, drawn once", _main.stage.kept and _main.stage.scenery.size == _main.stage._size and _main.stage.scenery.render_target_update_mode == SubViewport.UPDATE_ONCE)
+	_is("the gnome is only seen while she drags him", sliding and not _main.gnome.visible and _main.noha.visible)
 	await _wait(0.2)
 	_is("falls, and the panel comes", _main.mode == "end" and _ui._panel.visible and _ui._record)
+	_is("after the fall both have all their detail", _wears(_main.noha, "full") and _wears(_main.gnome, "full"))
+	var look: String = _main._look
+	_main._look = "normal"
+	_main._dress()
+	_is("and in medium only Noha, who is the one seen up close", _wears(_main.noha, "full") and _wears(_main.gnome, "matte"))
+	_main._look = look
+	_main._dress()
 	_is("the record is remembered", Records.new(_main.store.read("noha-records")).best("free") == floori(_main.game.dist))
+	var kept := Rewards.new(_main.store.read("noha-rewards"))
+	_is("the kibble of the run is shown and remembered", _ui._gift.visible and kept.treats == _main.rewards.treats and kept.treats >= _main._prize.earned() and _main._prize.metres_pay == floori(_main.game.dist / 10))
+	_is("and its medals", kept.has("free", 250) == (_main.game.dist >= 250) and _ui._gift_won.size() == _main._prize.won.size())
+	_is("everything fits in the panel", _ui._go.position.y > _ui._gift.position.y + _ui._gift.size.y)
 	await _tap(_ui._go)
 	_is("another try, now with something to beat", _main.mode == "play" and _ui._bar.visible and _main.game.hp == 6)
+	_main._tick(1 / 60.0)
+	_is("with the gnome back and the scenery alive", _main.gnome.visible and not _main.stage.kept and _main.stage.scenery.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
 	for i in 6000: # and falls again
 		_main._tick(1 / 60.0)
 		if _main.mode == "end": break
 	await _wait(0.2)
 	_back()
 	_is("the back button leaves from there too", _main.mode == "menu")
+	_main._tick(1 / 60.0)
+	_is("and the menu has both of them and a living scenery", _main.gnome.visible and not _main.stage.kept)
 	_ui.calm = true # for whoever asked for less motion
 	_ui.call_out("¡Una ardilla!")
 	await _wait(1.6)
@@ -138,6 +215,7 @@ func _play() -> void:
 func _is(what: String, good: bool) -> void:
 	print("  ok   " if good else "  BAD  ", what)
 	if not good: _bad += 1
+func _wears(who: Character, version: String) -> bool: return who._parts.all(func(p: Array) -> bool: return p[0].material_override == p[3][version] and p[0].mesh == (p[1] if version == "full" else p[2]))
 func _wait(s: float) -> void: await create_timer(s).timeout
 func _back() -> void: _main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 func _at(o: Control, where: Vector2) -> Vector2: return o.get_global_transform_with_canvas() * (o.size * where)

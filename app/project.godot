@@ -4,7 +4,7 @@ config_version=5
 
 config/name="Noha"
 run/main_scene="res://main.tscn"
-config/version="0.2.2"
+config/version="0.4.0"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://assets/icon/main.png"
 boot_splash/bg_color=Color(0.16862746, 0.11372549, 0.078431375, 1)
@@ -24,9 +24,41 @@ environment/defaults/default_clear_color=Color(1, 1, 1, 1)
 
 [shader_globals]
 
-snow={
+border={
 "type": "vec4",
-"value": Vector4(1000000, 1000000, 0, 0)
+"value": Vector4(600, 0, 0, 1)
+}
+cast={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 0)
+}
+fresh={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+sun_light={
+"type": "vec3",
+"value": Vector3(5.2, 3.744, 2.236)
+}
+bounce_light={
+"type": "vec3",
+"value": Vector3(1.15, 0.989, 0.805)
+}
+ground_light={
+"type": "vec3",
+"value": Vector3(0.36, 0.27, 0.15)
+}
+dim={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+lamps={
+"type": "float",
+"value": 0.0
+}
+sky_light={
+"type": "vec3",
+"value": Vector3(0.62, 0.74, 1)
 }
 seconds={
 "type": "float",
