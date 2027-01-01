@@ -59,6 +59,7 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 - **Logros, Loki y su estatuilla (0.11.10, aprobada para integrar):** ver [Logros y razas](#logros-y-razas).
 - **Títulos (0.11.10, aprobada para integrar):** el inicio dice «Noha Game» y el final del paseo, el nombre del perro. Al final no quedan los corazones, los metros, la barra ni la pausa: el resumen ya lo dice.
 - **Reiniciar (0.11.10, aprobada para integrar):** la pausa tiene un botón que empieza el mismo paseo desde 0 m, con las vidas completas y sin pasar por el menú. Se pierden las croquetas, las medallas y el récord del paseo que se deja, para que reiniciar no sirva para acumular; un logro ya ganado se conserva. Al salir, en cambio, todo queda guardado. En el tutorial, empieza el tutorial otra vez. Antes pregunta «¿Reiniciar?», con «Seguir» en su mismo lugar; dos toques rápidos no confirman y el botón atrás vuelve a la pausa.
+- **Persecución, charcos y vuelta de la tienda (0.11.14, aprobada en el Redmi):** el zorro y la ardilla saltan en arcos enteros, no atraviesan nada, no muestran el camino y siguen su carrera aunque se frene a la perra; bajo el hielo y los charcos se ven pasar las baldosas, y al volver de la tienda sale el inicio. Ver [Peligros por paisaje](#peligros-por-paisaje).
 - **Botón de volver:** al terminar un paseo, lleva al inicio.
 - **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
 
@@ -138,7 +139,9 @@ godot --headless --path app -s res://setup/build_assets.gd -- dangers
 
 **El hielo y el charco (0.11.14):** al saltarlos en competitivo el paisaje parecía detenerse. En pleno salto ocupan media pantalla, y el charco era de un solo color: nada pasaba de largo. Ahora, vistos desde arriba, dejan ver las baldosas; de lejos no cambian. Además se dibujaban con todos los puntos de la pantalla y ahora van con el paisaje, a su escala, y su ruido sale de una textura (`Materials.grains`) en vez de calcularse en cada punto. En esta computadora, a escala 60 %, el hielo pasó de sumar 10,7 % a 5,9 %, y el charco, de 11,5 % a 7,9 %; en el Redmi no está medido. El enano ya no mantiene una sola pose en el aire: empuja, recoge las piernas y las estira al caer.
 
-**En el Redmi (0.11.11, 01/01/2027, Normal, Media, escala 60 %):** con Loki, 42 a 46 cuadros por segundo en 3111 m; con Noha, 40 a 45 en 3255 m, y parejo por minuto. Sin tirones al llegar a la noche ni al pasar los banderines. Queda un cuadro de 98 ms al salir a pasear con Loki; con Noha, no.
+**En el Redmi (0.11.11, 01/01/2027, Normal, Media, escala 60 %):** con Loki, 42 a 46 cuadros por segundo en 3111 m; con Noha, 40 a 45 en 3255 m, y parejo por minuto. Sin tirones al llegar a la noche ni al pasar los banderines. Queda un cuadro de 98 ms al salir a pasear con Loki; con Noha, no. No se conoce la causa y jugando no se nota.
+
+**En el Redmi (0.11.14, 01/01/2027):** un paseo de 3558 m, ya dentro del parque de noche, sin problemas. La 0.11.13 se jugó en competitivo con Noha, Loki, la ardilla y el zorro: sin tirones, con saltos naturales y con la dificultad aprobada.
 
 **Medidor de las versiones de prueba:** la 0.9.1 no lo lleva. Dice con qué perro se corrió y presta todas las razas, para medir cada una. Con `custom_features="trial"` en `export_presets.cfg`, al pausar o terminar aparece un recuadro con los cuadros por segundo de ese celular, con y sin peligros a la vista, minuto a minuto y cuadro por cuadro al arrancar: tres del panel, entre paréntesis el del toque, y nueve del paseo (`src/meter.gd`). Esa versión guarda aparte, en una copia de los datos (`noha-prueba.cfg`), y cada vez que se abre empieza sin récord, para superarlo fácil; el récord real no se toca. **Hay que quitar `trial` antes de publicar.** En la computadora se activa con `--meter`.
 
@@ -184,10 +187,9 @@ Qué tan difícil es lo dice `tests/fair.gd`: el jugador simulado que se ajustó
 
 ## Qué falta comprobar
 
-- **La 0.11.14 en el Redmi:** el salto sobre el hielo y el charco, el animal después de un jalón, el cartel del logro durante el paseo y llegar de verdad a 1000 y 1250 m sin golpes.
-
-- **La 0.9.1 en el Redmi:** los cuadros por segundo del modo libre con peligros. La dificultad ya se aprobó, por ahora.
-- **La 0.8.1 en el Redmi:** que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
+- **Los logros en el Redmi:** el cartel durante el paseo y llegar de verdad a 1000 y 1250 m sin golpes.
+- **El cuadro de 98 ms al salir con Loki:** encontrar la causa, si algún día se nota.
+- **Lo general en el Redmi:** que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla.
 - **Letra:** la app usa la del celular, como el navegador. Se comparó con la de Windows.
 
 Antes de publicar hay que confirmar el nombre del paquete (`com.nohagame.paseo`), que después no se puede cambiar, y firmar con una llave propia.
