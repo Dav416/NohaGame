@@ -66,6 +66,7 @@ var _jolt := 0.0
 var _burst := 0.0
 var _extra := 0.0
 var _prey_x := 0.6
+var _flight := Flight.new()
 var _looked := "" # the animal that the store shows instead of her
 var _snap := true
 var _cam := Vector3.ZERO
@@ -94,6 +95,8 @@ func _ready() -> void:
 	records = Records.new(store.read("noha-records"))
 	rewards = Rewards.new("" if args.has("at") else store.read("noha-rewards"))
 	rewards.treats += int(args.get("treats", 0))
+	if Meter.wanted(args):
+		for id: String in Goods.on("breed"): rewards._owned[id] = true # lent, to measure each one
 	if args.has("wear"):
 		for id in String(args.wear).split(","):
 			rewards._owned[id] = true
@@ -151,6 +154,8 @@ func _connect() -> void:
 		_calibrate())
 	ui.shop_asked.connect(func() -> void:
 		if mode == "end": _leave()
+		ui.gift(null, rewards) # back from the store he may have another dog and less kibble: what the last walk said would be wrong
+		ui.panel(TITLE, _about(), "Salir a pasear", mode)
 		ui.open_shop())
 	ui.shop.tried.connect(func(look: Dictionary, instead: String) -> void:
 		_looked = instead
@@ -182,6 +187,7 @@ func _load() -> void:
 	_put_on(_worn()) # so that the animal is made now
 	ui.loading(0.2, first)
 	game = Rules.new("free", 5)
+	_flight = Flight.new()
 	mode = "menu"
 	stage.scale = float(args.fixed) if args.get("fixed", "").is_valid_float() else 1.0
 	world.quality(1 if fixed else 3)
@@ -445,7 +451,7 @@ func _measured(ms: float) -> void:
 	if mode == "play" and not _hidden and not stage.kept: _meter.frame(ms, game, game.t)
 	elif mode in ["menu", "end"]: _meter.rest(ms)
 	var show := mode in ["pause", "end"]
-	if show and not _meter.visible: _meter.text = _meter.report("%s %s, escala %d %%, %d m" % [ProjectSettings.get_setting("application/config/version", ""), preset, roundi(stage.scale * 100), floori(game.dist)])
+	if show and not _meter.visible: _meter.text = _meter.report("%s %s, %s, escala %d %%, %d m" % [ProjectSettings.get_setting("application/config/version", ""), Goods.LIST[noha.breed].name, preset, roundi(stage.scale * 100), floori(game.dist)])
 	_meter.visible = show
 
 func _tune(ms: float) -> void:
@@ -562,6 +568,7 @@ func _set_out(lesson: bool) -> void:
 	_taught = -1
 	if lesson: game = Lesson.new()
 	else: game = Rules.new(kind, int(args.seed) if args.has("seed") else 1 + (int(Time.get_unix_time_from_system() * 1000) + _runs * 7919) % 100000, true)
+	_flight = Flight.new()
 	_record = 0 if lesson else int(args.get("record", 0)) if args.has("at") else records.best(kind)
 	_beaten = false
 	_prize = null if lesson else rewards.run(kind)
@@ -590,6 +597,7 @@ func _leave() -> void:
 	mode = "menu"
 	_finish(TITLE, _about(), "Salir a pasear")
 	game = Rules.new("free", 5)
+	_flight = Flight.new()
 	world.reset()
 	world.mark(0)
 	_clear()
@@ -886,17 +894,18 @@ func _prey(dt: float, dist: float, over: bool) -> void:
 	s.visible = mode != "menu" and not over and (game.phase == "chase" or game.t > Rules.SPOT_TIME - 0.5)
 	if not s.visible: return
 	var enter := smoothstep(Rules.SPOT_TIME - 0.5, Rules.WALK_TIME, game.t) if game.phase == "walk" else 1.0
-	var want := game.yank.dir * 2.0 if game.yank else sin(_clock * 0.7) * 1.5
-	_prey_x = Character.damp(_prey_x, 3.2 - 2.6 * enter if game.phase == "walk" else want, 3, dt)
-	var hop := absf(sin(_clock * 11)) * 0.22
+	var want := _flight.aim(game, _clock, dt)
 	var z := dist + LEAD + 6.5 + 2 * _burst
-	for r in game.rows:
-		if r.type == "low" and absf(r.z - z) < 1.6: hop += 0.75 * (1 - absf(r.z - z) / 1.6)
-	if s is Creature:
-		s.flee(_clock, Vector3(_prey_x, 0, -z), hop)
-		return
-	s.position = Vector3(_prey_x, hop, -z)
-	s.rotation = Vector3(cos(_clock * 11) * 0.25, 0, 0)
+	var way := _flight.plan(game, z, _prey_x, want, dt)
+	z = way.at
+	var was := _prey_x
+	_prey_x = Character.damp(_prey_x, 3.2 - 2.6 * enter if game.phase == "walk" else way.x, way.rate, dt)
+	var hop: float = absf(sin(_clock * 11)) * 0.22 * (1 - way.low) * (1 - way.air) + way.lift
+	if s is Creature: s.flee(_clock, Vector3(_prey_x, 0, -z), hop, way)
+	else:
+		s.position = Vector3(_prey_x, hop, -z)
+		s.rotation = Vector3(sin(_clock * 22) * 0.2 * (1 - way.air) + way.pitch, 0, 0) # its nose goes up when it does
+	if dt > 0: s.rotation.y = clampf((was - _prey_x) / dt / maxf(game.speed, 1), -0.5, 0.5) # it looks where it goes
 
 ## A golden statuette on its base.
 func _cast(id: String) -> Node3D:

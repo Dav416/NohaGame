@@ -40,25 +40,33 @@ func _piece(mesh: String, at: Vector3, side: int, solid: Callable, material: Sha
 	add_child(g)
 	return g
 
-## Runs ahead of her, one leap at a time. hop: how high it is now.
-func flee(t: float, at: Vector3, hop: float) -> void:
+## Runs ahead of her, one leap at a time. hop: how high it is now. way: what Flight.plan says of its leap, and of how much it crouches to pass under a branch.
+func flee(t: float, at: Vector3, hop: float, way: Dictionary) -> void:
+	var low: float = way.low
+	var air: float = way.air
 	position = at + Vector3(0, hop, 0)
+	scale.y = _how.size * (1 - 0.22 * low)
 	var f := t * 22 # a whole stride for each leap of Main._prey
-	rotation = Vector3(0.10 * cos(f), 0, 0)
-	for l: Array in _limbs: l[0].rotation.x = sin(f + TAU * l[2][3] + (0.5 if l[1] > 0 else 0.0)) * minf(1.0, l[2][2] * 1.15)
+	rotation = Vector3(0.10 * cos(f) * (1 - low) * (1 - air) + way.pitch, 0, 0)
+	for l: Array in _limbs:
+		var leaps: float = 0.9 if l[2][3] == 0.0 else lerpf(-1.0, 0.5, way.gone) # the fore legs reach ahead; the hind ones push, and come under it to land
+		l[0].rotation.x = lerpf(sin(f + TAU * l[2][3] + (0.5 if l[1] > 0 else 0.0)) * minf(1.0, l[2][2] * 1.15), leaps, air)
 	if _tail: _tail.rotation = Vector3(-0.30 + 0.12 * sin(f + 1), 0.16 * sin(t * 5), 0)
 ## Still, to be looked at.
 func pose(t: float, at: Vector3) -> void:
 	position = at
+	scale.y = _how.size
 	rotation = Vector3.ZERO
 	for l: Array in _limbs: l[0].rotation.x = 0
 	if _tail: _tail.rotation = Vector3(-0.15 + 0.05 * sin(t * 1.3), 0.25 * sin(t * 2.1), 0)
 
+## Where it is across the path: from the plants beside it to the lane at `x`. At an even pace: once in the lane, he hides it from who plays.
+static func across(from: int, x: float, come: float) -> float: return lerpf(from * 5.6, x, 1 - pow(1 - come, 1.1))
+
 ## come: from 0, out of the path on the side `from`, to 1, still in the lane at `x`. hit: he ran into it, and it leaps away, unharmed.
 func update(dt: float, t: float, from: int, x: float, come: float, hit: bool) -> void:
 	if hit: _fled += dt
-	var go := 1 - pow(1 - come, 1.1) # at an even pace: once in the lane, he hides it from who plays
-	var at := lerpf(from * 5.6, x, go) - from * 7.0 * _fled # from the plants beside the path
+	var at := across(from, x, come) - from * 7.0 * _fled
 	visible = come > 0
 	var step: float = absf(at - _last) if _last < INF else 0.0
 	_last = at

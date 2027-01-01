@@ -93,8 +93,11 @@ class Words extends Control:
 			add_child(_front)
 		if _front: _front.visible = on
 		queue_redraw()
+	static var _golden: Shader # one for all: each one that is made has to be prepared, even if it says the same as another
 	static func _gradient() -> Shader:
+		if _golden: return _golden
 		var s := Shader.new()
+		_golden = s
 		s.code = """shader_type canvas_item;
 uniform float high = 1.;
 varying float at;
