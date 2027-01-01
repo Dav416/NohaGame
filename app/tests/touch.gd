@@ -1,6 +1,6 @@
 extends SceneTree
-## Plays with a finger, from the menu to the end of a run: every button, the settings, what is remembered and the back button. In four parts, to make each one short. It needs a window: without one nothing is drawn, and the load waits for that.
-##   godot --path app --resolution 393x800 -s res://tests/touch.gd -- --seed=7 --fixed --quality=low --dpr=1 --part=menu     (or --part=run, or --part=lesson, or --part=shop)
+## Plays with a finger, from the menu to the end of a run: every button, the settings, what is remembered and the back button. In five parts, to make each one short. It needs a window: without one nothing is drawn, and the load waits for that.
+##   godot --path app --resolution 393x800 -s res://tests/touch.gd -- --seed=7 --fixed --quality=low --dpr=1 --part=menu     (or --part=run, or --part=lesson, or --part=shop, or --part=feats)
 ## The memory of this computer's game is put back at the end.
 
 var _main: Node3D
@@ -18,6 +18,7 @@ func _run() -> void:
 	var run := "--part=run" in OS.get_cmdline_user_args()
 	var lesson := "--part=lesson" in OS.get_cmdline_user_args()
 	if run: Store.new().write("noha-guide", "1")
+	elif "--part=feats" in OS.get_cmdline_user_args(): Store.new().write("noha-guide", "1")
 	elif "--part=shop" in OS.get_cmdline_user_args():
 		Store.new().write("noha-guide", "1")
 		Store.new().write("noha-rewards", "{\"treats\":10500}")
@@ -35,6 +36,7 @@ func _run() -> void:
 	elif run: await _play()
 	elif lesson: await _learn()
 	elif "--part=shop" in OS.get_cmdline_user_args(): await _buy()
+	elif "--part=feats" in OS.get_cmdline_user_args(): await _win()
 	else: await _menu()
 	_main.queue_free()
 	DirAccess.remove_absolute(Store.FILE)
@@ -299,6 +301,70 @@ func _buy() -> void:
 	await _tap(shop._act)
 	await _tap(shop._done)
 	_is("her first harness is worn again", dyed.call("orange") and _main.mat.vest.get_shader_parameter("color") == orange and kept.call().worn("harness") == "orange" and kept.call().owns("violet"))
+
+## The achievements: the sign of the walk, what they give, and the collection.
+func _win() -> void:
+	var shop := _ui.shop
+	var kept := func() -> Rewards: return Rewards.new(_main.store.read("noha-rewards"))
+	var walk := func(mode: String, metres: float) -> void:
+		if _main.mode != "menu": _back()
+		_main.kind = mode
+		_main._start()
+		for i in 1200: # until she pulls
+			_main._tick(1 / 60.0)
+			if _main.game.phase == "chase": break
+		_main.game.dist = metres
+	walk.call("free", 2230)
+	_main._tick(1 / 60.0)
+	_is("the normal level has no achievement and no sign", not _ui._feat.visible and not _main.rewards.owns("loki"))
+	walk.call("hard", 2150)
+	_is("the hard one shows what can be won", _ui._feat.visible and _ui._feat_gives == "loki" and _ui._feat_stands)
+	_main.game._take_hit()
+	_main._tick(1 / 60.0)
+	_is("the first blow takes the sign away", not _ui._feat_stands)
+	_main.game.hp = 6 # a bone
+	_main.game.dist = 2230
+	_main._tick(1 / 60.0)
+	_is("and a bone does not bring it back", not _main.rewards.owns("loki") and not _ui._feat_stands)
+	walk.call("hard", 2230)
+	_main._tick(1 / 60.0)
+	_is("without a blow Loki is won, there and then", _main.rewards.owns("loki") and not _main.rewards.owns("gold_loki") and _main._prize.given == ["loki"])
+	_is("it is celebrated, and the sign goes", _ui._triumph_words.text == "¡Loki es tuyo!" and not _ui._feat.visible)
+	_is("it is on the disk before the walk ends", kept.call().owns("loki"))
+	_is("she goes on walking", _main.noha.breed == "noha" and kept.call().worn("breed") == "noha")
+	walk.call("hard", 2230)
+	_is("once won, the hard one has no sign", not _ui._feat.visible)
+	walk.call("competitive", 2230)
+	_is("the competitive one still has the statuette", _ui._feat.visible and _ui._feat_gives == "gold_loki")
+	_main._tick(1 / 60.0)
+	_is("and it is won", _main.rewards.owns("gold_loki") and _main._prize.given == ["gold_loki"] and _ui._triumph_words.text == "¡Estatuilla dorada!" and kept.call().owns("gold_loki"))
+	for i in 9000:
+		_main._tick(1 / 60.0)
+		if _main.mode == "end": break
+	await _wait(0.2)
+	_is("the end tells it", _ui._gift.visible and _ui._gift_words[1].text.contains("Loki de oro"))
+	await _tap(_ui._more[4])
+	await _wait(0.1)
+	_is("the store does not sell breeds nor statuettes", shop.visible and shop._shelves.only == ["harness", "clothes", "prey"])
+	await _tap(shop._views, Vector2(0.8, 0.5))
+	_is("the collection has both", shop._shelves.only == ["breed", "harness", "clothes", "prey", "statue"])
+	shop._open_shelf("breed")
+	await _tap(shop._tiles.loki)
+	_is("Loki is seen in her place", _main.noha.breed == "loki" and _main.noha.visible and not _main._dogs.noha.visible and shop._act.words.text == "Usar")
+	await _tap(shop._act)
+	_is("and chosen", kept.call().worn("breed") == "loki" and shop._act.words.text == "En uso")
+	shop._open_shelf("statue")
+	await _tap(shop._tiles.gold_loki)
+	await _wait(0.1)
+	_is("the statuette is seen alone", _main._statues.gold_loki.visible and not _main.noha.visible and not _main.gnome.visible and shop._act.disabled)
+	await _tap(shop._done)
+	await _wait(0.1)
+	_is("and goes away with the store", not _main._statues.gold_loki.visible and _main.noha.visible and _main.noha.breed == "loki")
+	_main.rewards.wear("scarf")
+	walk.call("free", 50)
+	_is("Loki is the one who pulls", _main.noha.breed == "loki" and _ui.coach.dog == ["Loki", "o"] and _main.sound.voice > 1)
+	_main._bring("noha")
+	_is("and Noha can come back", _main.noha.breed == "noha" and _main.noha.visible and not _main._dogs.loki.visible)
 
 func _is(what: String, good: bool) -> void:
 	print("  ok   " if good else "  BAD  ", what)

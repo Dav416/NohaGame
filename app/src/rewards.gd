@@ -55,19 +55,19 @@ func save() -> String: return JSON.stringify(_rest.merged({ "treats": treats, "w
 func has(mode: String, at: int) -> bool: return _won.has(_id(mode, at))
 static func _id(mode: String, at: int) -> String: return "%s %d" % [mode, at]
 
-func owns(id: String) -> bool: return Goods.LIST.has(id) and (Goods.LIST[id].price == 0 or _owned.has(id))
+func owns(id: String) -> bool: return Goods.LIST.has(id) and (_owned.has(id) or Goods.price(id) == 0 and not Goods.LIST[id].has("feat"))
 ## What is on in that shelf, or "" for nothing.
 func worn(shelf: String) -> String:
 	var id: String = _worn.get(shelf, Goods.START[shelf])
 	return id if id == "" and Goods.START[shelf] == "" or owns(id) and Goods.LIST[id].shelf == shelf else Goods.START[shelf]
 ## Pays for it and puts it on. False, and nothing changes, when it is already his or there is not enough.
 func buy(id: String) -> bool:
-	if not Goods.LIST.has(id) or owns(id) or treats < Goods.LIST[id].price: return false
-	treats -= Goods.LIST[id].price
+	if not Goods.LIST.has(id) or owns(id) or Goods.LIST[id].has("feat") or treats < Goods.price(id): return false
+	treats -= Goods.price(id)
 	_owned[id] = true
 	return wear(id)
 func wear(id: String) -> bool:
-	if not owns(id): return false
+	if not owns(id) or Goods.LIST[id].shelf in Goods.KEPT: return false
 	_worn[Goods.LIST[id].shelf] = id
 	return true
 func take_off(shelf: String) -> bool:
@@ -128,12 +128,23 @@ class Run:
 	var metres_pay := 0
 	var prizes := 0
 	var won := []
+	var given: Array[String] = [] ## by achievements: see Goods
 	var _all: Rewards
 	func _init(all: Rewards, p_mode: String) -> void:
 		_all = all
 		mode = p_mode
 	## Whose goals it wins.
 	func shelf() -> String: return SHELF.get(mode, "")
+	## Wins the achievements done at those metres, with the life lost so far. Returns what they have just given.
+	func dare(metres: float, hits: int) -> Array[String]:
+		var new: Array[String] = []
+		for id: String in Feats.LIST:
+			if metres < Feats.LIST[id].at or not Feats.stands(id, hits): continue
+			for what: String in Feats.missing(id, mode, _all):
+				_all._owned[what] = true
+				new.append(what)
+		given.append_array(new)
+		return new
 	func earned() -> int: return metres_pay + prizes
 	## True when there is something new to remember.
 	func reach(metres: float) -> bool:

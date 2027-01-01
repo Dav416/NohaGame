@@ -47,6 +47,12 @@ var _bone_alpha := 1.0
 var _call := Look.Words.new("", 30, 800)
 var _triumph := Control.new()
 var _triumph_words := Look.Words.new("", 46, 800)
+var _triumph_shows := "" # instead of the coin
+var _feat := Control.new() # the achievement that can be won in this walk, and how much is left
+var _feat_id := ""
+var _feat_gives := ""
+var _feat_done := 0.0
+var _feat_stands := false
 var _tug := TextureRect.new()
 var _tug_way := 0
 # panel
@@ -129,6 +135,7 @@ void fragment() { vec2 p = UV * size, a = p - 40., b = size - 40. - p; COLOR = v
 	_metres.shadows = [[2, 6, Color(0, 0, 0, 0.667)]]
 	_hud.add_child(_metres)
 	_hud.add_child(_layer(_bone, _draw_bone))
+	_hud.add_child(_layer(_feat, _draw_feat))
 	_pause_button.words.shadows = [[2, 6, Color(0, 0, 0, 0.667)]]
 	_pause_button.accessibility_name = "Pausa"
 	_pause_button.tapped.connect(paused.emit)
@@ -185,12 +192,56 @@ func _draw_bone() -> void:
 	_bone.draw_set_transform((Vector2(3, 3) + at) * u, deg_to_rad(-6 * k if t < 0.25 else lerpf(-6, -40, k)))
 	_bone.draw_texture_rect(Look.picture("piece_%d" % _pieces), Rect2(-3 * u, -3 * u, w, w * 41 / 86), false, Color(1, 1, 1, 1 if t < 0.25 else 1 - k))
 
+const FEAT := 46.0
+## Its prize inside a ring that fills up. When it is lost it falls and fades.
+func _draw_feat() -> void:
+	if _feat_id == "": return
+	var gone := 0.0 if _feat_stands else minf(1, _since("feat lost") / 0.9)
+	if gone >= 1: return
+	var fade := Color(1, 1, 1, 1 - gone)
+	var c := Vector2.ONE * FEAT / 2
+	_feat.draw_set_transform(Vector2(-6, 60) * gone * gone, -0.5 * gone)
+	_feat.draw_circle(c, FEAT / 2, Color(0, 0, 0, 0.55 * fade.a), true, -1, true)
+	_feat.draw_circle(c, FEAT / 2 - 5, Color(Look.CREAM, 0.92 * fade.a), true, -1, true)
+	if _feat_done > 0.005: _feat.draw_arc(c, FEAT / 2 - 2, -PI / 2, -PI / 2 + TAU * _feat_done, maxi(3, roundi(48 * _feat_done)), Color(Look.AMBER if _feat_stands else Color("#d8402a"), fade.a), 3, true)
+	_feat.draw_texture_rect(Look.picture("good_" + _feat_gives), Rect2(c - Vector2.ONE * 15, Vector2.ONE * 30), false, fade)
+	var t := _since("feat")
+	if t > 6.5: return
+	var f := Look.font(700)
+	var at := Vector2(FEAT + 8, c.y + 5)
+	var clear := minf(1, (6.5 - t) / 0.6) * fade.a
+	_feat.draw_string_outline(f, at, Feats.LIST[_feat_id].short, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 6, Color(0, 0, 0, 0.55 * clear))
+	_feat.draw_string(f, at, Feats.LIST[_feat_id].short, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(Look.CREAM, clear))
+## The achievement of this walk, or "" for none.
+func dare(id: String, gives: String) -> void:
+	_feat_id = id
+	_feat_gives = gives
+	_feat_done = 0
+	_feat_stands = true
+	_feat.visible = id != ""
+	_feat.accessibility_name = Feats.LIST[id].short if id else ""
+	_mark("feat")
+	_feat.queue_redraw()
+func daring(done: float, stands: bool) -> void:
+	if _feat_id == "": return
+	if _feat_stands and not stands:
+		_feat_stands = false
+		_feat.accessibility_name = "Logro perdido en este paseo"
+		_mark("feat lost")
+	elif not _feat_stands:
+		if _since("feat lost") < 1: _feat.queue_redraw()
+		return
+	if absf(done - _feat_done) < 0.004 and _since("feat") > 7: return # the ring needs no more
+	_feat_done = done
+	_feat.queue_redraw()
+
 func _draw_triumph() -> void:
 	var t := _since("triumph")
 	var turn := cos(TAU * Look.ease_out(fmod(t, 0.75) / 0.75)) if t < 1.5 and not calm else 1.0
 	var c := _coin_at
 	_triumph.draw_set_transform(c.get_center(), 0, Vector2(turn if absf(turn) > 0.01 else 0.01, 1))
-	_shaded(_triumph, "coin_triumph", Rect2(-c.size / 2, c.size), 72)
+	if _triumph_shows: _triumph.draw_texture_rect(Look.picture(_triumph_shows), Rect2(-c.size * 0.65, c.size * 1.3), false)
+	else: _shaded(_triumph, "coin_triumph", Rect2(-c.size / 2, c.size), 72)
 
 func _since(what: String) -> float: return _clock - _started.get(what, -1000.0)
 func _mark(what: String) -> void: _started[what] = _clock
@@ -247,7 +298,8 @@ func call_out(text: String) -> void:
 	_call.accessibility_name = text
 	_mark("call")
 	_call.visible = true
-func triumph(text: String) -> void:
+func triumph(text: String, picture := "") -> void:
+	_triumph_shows = picture
 	_metres.color = Color("#ffd34d")
 	_metres.queue_redraw()
 	_call.visible = false
@@ -339,15 +391,17 @@ var _coin_panel := Rect2()
 
 ## Letters that come up in the middle of a run, and the pictures of the marker. The blur of their shadows is made of many layers of letters:
 ## making them when they are needed stopped the game, most of all with a new record. They are made here, almost invisible, and again when the screen changes.
-const SAID := "¡Una ardilla! ¡Un zorro! ¡Último trozo! ¡Huele un hueso! ¡Medio corazón! ¡Perdiste un trozo! ¡Te engañó! ¡Acelera! ¡Más rápido! ¡Tirón! ¡La frenaste! ¡Eso es! ¡Otra vez! ¡Resbalón! ¡Casi te caes!"
+const TRIUMPHS := "¡Loki es tuyo! ¡Estatuilla dorada!"
+const SAID := "¡Una ardilla! ¡Un zorro! ¡Último trozo! ¡Huele un hueso! ¡Medio corazón! ¡Perdiste un trozo! ¡Te engañó! ¡Acelera! ¡Más rápido! ¡Tirón! ¡La frenaste! ¡Eso es! ¡Otra vez! ¡Resbalón! ¡Casi te caes! ¡Lo frenaste!"
 var _made := ""
 func prepare(record: String) -> void:
 	var now := "%s %s %s %s" % [_call.px, _triumph_words.px, _title.px, _metres.px]
 	if now == _made: return
 	_made = now
 	for name: String in ["coin_triumph", "coin_panel", "coin_face", "goal", "treat", "heart_0", "heart_1", "heart_2", "bone_0", "bone_1", "bone_2", "bone_3", "piece_0", "piece_1", "piece_2", "tug"]: Look.picture(name)
+	for id: String in Goods.LIST: if Goods.LIST[id].has("feat"): Look.picture("good_" + id) # the sign of the walk, and winning it
 	var all: Array[Control] = []
-	for one: Array in [[_call, SAID], [_triumph_words, record], [_title, record + "¡Al suelo! Pausa"], [_metres, "0123456789 m"]]:
+	for one: Array in [[_call, SAID], [_triumph_words, record + TRIUMPHS], [_title, record + "¡Al suelo! Pausa"], [_metres, "0123456789 m"]]:
 		var like: Look.Words = one[0]
 		var seen := ""
 		for c: String in one[1]:
@@ -381,12 +435,13 @@ func panel(title: String, text: String, button: String, mode: String, record := 
 	say(text, button)
 ## What a run gave goes in the panel, under its words. Null for none.
 func gift(run: Rewards.Run, all: Rewards) -> void:
-	_gift.visible = run != null and run.earned() > 0
+	_gift.visible = run != null and (run.earned() > 0 or not run.given.is_empty())
 	if not _gift.visible: return
 	_gift_words[0].text = "+%s croquetas" % Rewards.number(run.earned())
 	_gift_won = []
 	for g: Dictionary in run.won: _gift_won.append(Hall.picture(run.shelf(), Rewards.GOALS[run.shelf()].find(g)))
-	_gift_words[1].text = ("%s son de premio. " % Rewards.number(run.prizes) if run.prizes else "") + "Tienes %s." % Rewards.number(all.treats)
+	for id in run.given: _gift_won.append("good_" + id)
+	_gift_words[1].text = ("Ganaste: %s. Mira la colección. " % " y ".join(run.given.map(func(id: String) -> String: return Goods.LIST[id].name)) if run.given else "") + ("%s son de premio. " % Rewards.number(run.prizes) if run.prizes else "") + "Tienes %s." % Rewards.number(all.treats)
 	_gift.accessibility_name = ", ".join(run.won.map(func(g: Dictionary) -> String: return Rewards.title(g)))
 	_gift.queue_redraw()
 func _draw_gift() -> void:
@@ -394,7 +449,9 @@ func _draw_gift() -> void:
 	_gift.draw_texture_rect(Look.picture("treat"), Rect2((_gift.size.x - w.across(w.text) - 38) / 2, w.position.y + 1, 30, 30), false)
 	var one := 44.0 if _short else 58.0
 	var step := minf(one * 0.9, _gift.size.x / maxf(1, _gift_won.size()))
-	for i in _gift_won.size(): _gift.draw_texture_rect(Look.picture(_gift_won[i]), Rect2(_gift.size.x / 2 + (i - _gift_won.size() / 2.0) * step + (step - one / 1.2) / 2, 0, one / 1.2, one), false)
+	for i in _gift_won.size():
+		var w1 := one if _gift_won[i].begins_with("good_") else one / 1.2
+		_gift.draw_texture_rect(Look.picture(_gift_won[i]), Rect2(_gift.size.x / 2 + (i - _gift_won.size() / 2.0) * step + (step - w1) / 2, 0, w1, one), false)
 func hide_panel() -> void:
 	_panel.visible = false
 	if _cover.visible: _cover.visible = false
@@ -449,6 +506,8 @@ func _place() -> void:
 	_bone.size = Vector2(bone_wide, bone_wide * 41 / 86)
 	_bone.position = Vector2(right - 18 - bone_wide, (122 if _small and _bar.visible else 70) + top)
 	_bone.pivot_offset = _bone.size / 2
+	_feat.size = Vector2(FEAT, FEAT)
+	_feat.position = Vector2(_hearts.position.x, (112 if _small and _bar.visible else 62) + top)
 	_bone.visible = _bone_state != ""
 	_call.px = roundf(clampf(5.4 * vw, 30, 64))
 	_call.fit(size.x)

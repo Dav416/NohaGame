@@ -130,6 +130,7 @@ var spotted := false
 var last_move := ""
 var dangers := false
 var slips := 0
+var hits := 0 ## times he has lost life: see Feats
 var _luck: int # chance of the dangers, apart from that of the path
 var _next_danger := DANGER_FROM
 var _last_danger := 1
@@ -391,6 +392,7 @@ func _take_hit() -> void:
 		pieces -= 1
 		events.append("boneLost")
 	hp -= 1
+	hits += 1
 	safe = SAFE_TIME
 	speed *= HIT_SLOW
 	events.append("hit")

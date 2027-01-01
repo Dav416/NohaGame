@@ -227,6 +227,7 @@ class Choice extends Control:
 	var disabled := false: set = _set_disabled
 	var narrow := false
 	var letters := 17
+	var only: Array = [] ## the ones that can be chosen now, or all of them
 	var _options := {}
 	func _init(options: Dictionary) -> void:
 		mouse_filter = MOUSE_FILTER_IGNORE
@@ -247,13 +248,22 @@ class Choice extends Control:
 			_options[k].words.color = DARK if k == v else PALE
 			_options[k].words.queue_redraw()
 			_options[k].queue_redraw()
-	## Returns how wide it is.
-	func arrange() -> float:
+	## Returns how wide it is. within: where it goes on below.
+	func arrange(within := INF) -> float:
 		var x := 0.0
-		for t: Tap in _options.values():
+		var y := 0.0
+		var most := 0.0
+		for v: String in _options:
+			var t: Tap = _options[v]
+			t.visible = only.is_empty() or v in only
+			if not t.visible: continue
 			t.words.px = letters
 			var w := maxf(44 if narrow else 52, t.wide(0)) + (18 if narrow else 28)
-			t.place(Rect2(x, 0, w, 44))
+			if x > 0 and x + w > within:
+				x = 0
+				y += 44
+			t.place(Rect2(x, y, w, 44))
 			x += w + 4
-		size = Vector2(x - 4, 44)
+			most = maxf(most, x - 4)
+		size = Vector2(most, y + 44)
 		return size.x

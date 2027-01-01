@@ -1,0 +1,31 @@
+# Achievements, Loki and his golden statuette (stage 9, second delivery)
+
+In the app only. Branch: `feat/achievements`, from `feat/store`. Delivery: ask-on-risk; the user pushes and approves merges.
+Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a window.
+
+## Specs
+
+- S1. A system of achievements, "hacer ese sistema de logros para regalar varias razas y sus estatuilla coleccionables": data (metres, condition, prize), so that a breed is added without touching the rules.
+- S2. The first: "llegar a 2200 metros sin perder vida en modo libre dificultad difícil" gives "a 'Loki' un perro salchicha"; "si en competitivo logran el logro se da una estatuilla dorada de esa raza para tenerlo en una colección", besides the breed.
+- S3. Loki looks like his photos: "es un salchicha blue, rojo fuego". Long body, short legs; almost black back, blue-grey head with a silver muzzle; fire on brows, sides of the muzzle, chest, legs and under the tail; long ears with wavy fringes, brown nose, dark eyes, long thin tail held high.
+- S4. Breeds and statuettes live in the collection. What is missing is an outline with its achievement. They are never sold. From there he chooses who he walks.
+- S5. "no cambiamos dificultad": with Loki the rules are the same.
+- S6 (proposals in docs/PLAN.md, told to the user without objection). Without losing life is without any hit until the goal: a bone does not mend it, and slipping does not count. During the walk he sees whether it still stands, and it is celebrated when it is done.
+- S7. Nothing already won or bought may be lost; harness, scarf and animals also work with Loki.
+
+## Tasks
+
+- [x] T1 (S3) Loki: shape, coat, bones, fringes, his harness and scarf. Inline.
+- [x] T2 (S1, S2, S6, S7) Achievements and breeds without graphics. Inline.
+- [x] T3 (S3, S5, S7) Loki in the game: choosing, framing, sounds, words. Inline.
+- [x] T4 (S2) The golden statuette. Inline.
+- [x] T5 (S4, S6) Collection, sign during the walk, celebration and panel. Inline.
+- [ ] T6 Trial APK 0.11.0 for the Redmi.
+
+## Log
+
+- L1 (2026-12-31), the user, about 0.10.0: "Funciona bien, me gustan sigue con la entrega  2". The earlier requests are in store.md and quoted above.
+- L2 (2027-01-01): T1-T5 done. Loki is made by app/tools/loki, in Blender, with the coat at 2048; 41,496 triangles against Noha's 39,896 (far away 10,646 and 10,010). Observed: feats 29, goods 18, rewards 42, steps 47, lesson 24, keeps 13, dangers 39 in each of three modes, setout 22, warm 6, danger_sound 27, touch by parts menu 27, run 26, lesson 9, shop 23, feats 20. All pass.
+- L3 (2027-01-01): found on the way and fixed: the pictures of the prizes were loaded when setting out (setout), and the rim light shone on what faces the ground, which shows in so low a dog (pbr.gdshaderinc; Noha's menu changes in 0.22 % of its values).
+- L4 (2027-01-01): tests/fair.gd now says how many walks reach 2200 m unhurt: with dangers, the veteran 10 % in hard and 4 % in competitive, the skilled 10.7 % and 9.3 %, of 150 walks each.
+- L5 (2027-01-01): T6, APK 0.11.0 (code 22) built. It stays open until the user has tried it on the Redmi: frames per second with Loki are not measured.

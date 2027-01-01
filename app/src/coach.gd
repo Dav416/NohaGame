@@ -10,13 +10,14 @@ const SAID := {
 	"jump": ["Desliza hacia arriba", "Salta el tronco.", Vector2(0, -1)],
 	"duck": ["Desliza hacia abajo", "Agáchate bajo la rama.", Vector2(0, 1)],
 	"dodge": ["Esquiva el árbol", "Cambia de carril antes de llegar.", Vector2.ZERO],
-	"hold": ["¡Noha jala! Frénala", "Ve hacia el lado contrario de la flecha.", Vector2.ZERO],
+	"hold": ["¡%s jala! Frénal%s", "Ve hacia el lado contrario de la flecha.", Vector2.ZERO],
 	"bones": ["Atrapa los tres trozos", "Con un hueso completo recuperas medio corazón.", Vector2.ZERO],
 }
 const KEYS := { "left": "Pulsa la flecha izquierda", "right": "Ahora, la flecha derecha", "jump": "Pulsa la flecha arriba", "duck": "Pulsa la flecha abajo" } # with a keyboard
 const HELLO := ["Vamos a practicar", "Tu paseo empieza después: estos metros no cuentan."]
 const BYE := ["¡Listo! Ya sabes jugar", "Cada golpe quita medio corazón. Llega lo más lejos que puedas."]
 
+var dog := ["Noha", "a"] ## who he walks, and how its words end
 var way := 0 # for what depends on where he is
 var calm := false
 var touch := DisplayServer.is_touchscreen_available()
@@ -47,7 +48,8 @@ func start() -> void:
 	_say("", HELLO[0], HELLO[1])
 func ask(what: String, step: int) -> void:
 	_step = step
-	_say(what, SAID[what][0] if touch else KEYS.get(what, SAID[what][0]), SAID[what][1])
+	var title: String = SAID[what][0] if touch else KEYS.get(what, SAID[what][0])
+	_say(what, title % dog if what == "hold" else title, SAID[what][1])
 ## Between one thing and the next only what is said about how it went is seen.
 func rest(done: bool) -> void:
 	if done: _step += 1

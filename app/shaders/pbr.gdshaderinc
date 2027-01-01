@@ -161,14 +161,22 @@ void fragment() {
 #ifdef GLEAM
 		direct = min(direct, GLEAM);
 #endif
+#ifdef METAL
+		c = min(direct * 25., vec3(2.5)) * dc; // no colour of its own but that of what it mirrors
+#else
 		c += direct;
+#endif
 #ifdef MIRROR
 		vec3 around = mirrored(n, 1.) * reflect_much * dim, seen = mirrored(normalize(mix(reflect(-eye, n), n, r * r)), r) * reflect_much * dim;
 		vec4 k = r * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04);
 		float a004 = min(k.x * k.x, exp2(-9.28 * ahead)) * k.x + k.y;
 		vec2 fab = vec2(-1.04, 1.04) * a004 + k.zw;
 		float single = .04 * fab.x + fab.y, Ems = 1. - (fab.x + fab.y), Favg = .04 + .96 * .047619, multi = single * Favg / (1. - Ems * Favg) * Ems;
+#ifdef METAL
+		c += seen * (dc * fab.x + fab.y) + around * dc * .25;
+#else
 		c += seen * single + multi * around + dc * (1. - (single + multi)) * around;
+#endif
 #endif
 	}
 #endif
@@ -176,7 +184,7 @@ void fragment() {
 	c += EMISSIVE;
 #endif
 #ifdef RIM
-	c += vec3(1., .68, .38) * pow(1. - ahead, 3.) * dim * RIM * (.25 + .75 * max(dot(n, TO_SUN), 0.));
+	c += vec3(1., .68, .38) * pow(1. - ahead, 3.) * dim * RIM * smoothstep(-.95, -.15, n.y) * (.25 + .75 * max(dot(n, TO_SUN), 0.));
 #endif
 #ifdef FILL
 	c += dc * dim * FILL;

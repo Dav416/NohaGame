@@ -1,0 +1,64 @@
+extends SceneTree
+## The achievements: what each one asks for, what it gives in each mode, that it is given once, and that breeds and statuettes are never sold.
+##   godot --headless --path app -s res://tests/feats.gd
+
+var _bad := 0
+
+func _init() -> void:
+	# What the achievement of Loki asks for
+	for m: String in ["hard", "competitive"]:
+		var r := Rewards.new()
+		var run := r.run(m)
+		_is("%s: nothing one metre before the goal" % m, run.dare(2199.9, 0).is_empty() and not r.owns("loki"))
+		var won := run.dare(2200, 0)
+		_is("%s: 2200 m without losing life give Loki%s" % [m, " and his golden statuette" if m == "competitive" else ", and no statuette"], r.owns("loki") and won == (["loki", "gold_loki"] if m == "competitive" else ["loki"]) and r.owns("gold_loki") == (m == "competitive"))
+		_is("%s: only once" % m, run.dare(2300, 0).is_empty() and r.run(m).dare(5000, 0).is_empty() and run.given == won)
+		_is("%s: and it is not put on in the middle of a walk" % m, r.worn("breed") == "noha")
+		var hurt := Rewards.new()
+		_is("%s: with one hit, nothing" % m, hurt.run(m).dare(9000, 1).is_empty() and not hurt.owns("loki"))
+	for m: String in ["easy", "free"]:
+		var r := Rewards.new()
+		_is("%s gives none" % m, r.run(m).dare(9000, 0).is_empty() and not r.owns("loki") and Feats.pending(m, r) == "")
+	var late := Rewards.new()
+	late.run("hard").dare(2200, 0)
+	_is("whoever won him in hard still gets the statuette in competitive", late.run("competitive").dare(2200, 0) == ["gold_loki"] and late.owns("gold_loki"))
+
+	# The sign of the walk
+	var r := Rewards.new()
+	_is("the walk shows it while there is something to win", Feats.pending("hard", r) == "unhurt" and Feats.pending("competitive", r) == "unhurt")
+	r.run("hard").dare(2200, 0)
+	_is("in hard no more, in competitive for the statuette", Feats.pending("hard", r) == "" and Feats.pending("competitive", r) == "unhurt")
+	_is("a hit breaks it", Feats.stands("unhurt", 0) and not Feats.stands("unhurt", 1))
+
+	# They are not sold
+	var rich := Rewards.new("{\"treats\":999999}")
+	_is("neither Loki nor the statuette can be bought", not rich.buy("loki") and not rich.buy("gold_loki") and rich.treats == 999999 and not rich.owns("loki"))
+	_is("nor worn without winning them", not rich.wear("loki") and rich.worn("breed") == "noha")
+	_is("the store does not show them, the collection does", not "breed" in Goods.shelves(true) and not "statue" in Goods.shelves(true) and Goods.shelves(true) == ["harness", "clothes", "prey"] and "breed" in Goods.shelves(false) and "statue" in Goods.shelves(false))
+	_is("what is missing says how to win it", "2200 m" in Goods.asks("loki") and "ifícil" in Goods.asks("loki") and "ompetitivo" in Goods.asks("loki") and "ompetitivo" in Goods.asks("gold_loki") and not "ifícil" in Goods.asks("gold_loki"))
+	for f: Dictionary in Feats.LIST.values():
+		for m: String in f.gives:
+			_is("what an achievement gives exists, and only it gives it", f.gives[m].all(func(id: String) -> bool: return Goods.LIST.has(id) and Goods.LIST[id].has("feat") and Feats.LIST[Goods.LIST[id].feat] == f))
+
+	# Kept
+	late.treats = 5000
+	_is("Loki can be chosen, with any harness and clothes", late.wear("loki") and late.buy("blue") and late.buy("scarf") and late.worn("breed") == "loki" and late.worn("harness") == "blue" and late.worn("clothes") == "scarf")
+	var same := Rewards.new(late.save())
+	_is("and is remembered", same.owns("loki") and same.owns("gold_loki") and same.worn("breed") == "loki" and same.treats == 2600)
+	_is("Noha comes back", same.wear("noha") and same.worn("breed") == "noha" and same.owns("loki"))
+	_is("a statuette is not worn, and a breed is not taken off", not same.wear("gold_loki") and not same.take_off("breed"))
+	_is("what was won before there were achievements stays", Rewards.new("{\"treats\":7,\"won\":[\"free 250\"],\"owned\":[\"fox\"],\"worn\":{\"prey\":\"fox\"}}").worn("prey") == "fox")
+
+	# The rules count the hits: a bone does not mend them, and slipping is not one
+	var game := Rules.new("hard", 3, true)
+	_is("a walk starts without hits", game.hits == 0)
+	game.phase = "chase"
+	game._take_hit()
+	game.hp = Rules.MAX_HP
+	_is("a hit counts, even if life comes back", game.hits == 1)
+	print("PASS" if _bad == 0 else "FAIL %d" % _bad)
+	quit(_bad)
+
+func _is(what: String, ok: bool) -> void:
+	if not ok: _bad += 1
+	print("  ok   " if ok else "  BAD  ", what)
