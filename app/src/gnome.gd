@@ -5,6 +5,8 @@ var body: Node3D ## pivots at the feet
 var hand := Vector3.ZERO ## where he holds the leash
 var phase := 0.0
 var air := 0.0
+var _rise := 0.0 # in a jump, from 1, as he takes off, to -1, as he lands
+var _feet := 0.0
 var low := 0.0
 var fallen := 0.0
 var _torn := 0.0
@@ -39,6 +41,9 @@ func update(dt: float, speed: float, at: Vector3, dx: float, ducking: bool, pull
 	var move := smoothstep(0.05, 0.6, speed)
 	phase = fmod(phase + dt * lerpf(0.5 + speed * 0.75, 2.7 + speed * 0.07, run) * move, 1)
 	air = damp(air, 1.0 if at.y > 0.04 else 0.0, 18, dt)
+	if dt > 0: _rise = damp(_rise, clampf((at.y - _feet) / dt / Rules.JUMP_SPEED, -1, 1), 30, dt)
+	_feet = at.y
+	var tuck := 1 - _rise * _rise # he pushes, gathers his legs, and reaches for the ground: still, he would look stuck in the air
 	low = damp(low, 1.0 if ducking else 0.0, 20, dt)
 	_trip = maxf(0, _trip - dt * 1.25)
 	_torn = maxf(0, _torn - dt * 1.7)
@@ -59,7 +64,7 @@ func update(dt: float, speed: float, at: Vector3, dx: float, ducking: bool, pull
 		var g := f + (PI if side == "R" else 0.0)
 		var hip := 0.18 * run + 0.85 * sin(g) * stride
 		var knee := -1.25 * maxf(0, cos(g)) * stride - 0.1
-		hip = lerpf(hip, 0.95 + k * 0.25, air); knee = lerpf(knee, -1.35, air) # knees up
+		hip = lerpf(hip, lerpf(0.4, 1.0, tuck) + k * lerpf(0.55, 0.2, tuck), air); knee = lerpf(knee, lerpf(-0.5, -1.4, tuck), air) # knees up
 		hip = lerpf(hip, 1.75 + 0.25 * sin(g), low); knee = lerpf(knee, -2.25, low) # squatting, with quick little steps
 		hip = lerpf(hip, -0.15 + sin(_t * 9 + k) * 0.12, down); knee = lerpf(knee, -0.5 - 0.3 * k, down)
 		hip = lerpf(hip, 0.5 + 0.9 * sin(_t * 26 + k * 1.6), fling); knee = lerpf(knee, -0.9 + 0.6 * cos(_t * 26 + k), fling) # feet scrambling for the ground
@@ -67,7 +72,7 @@ func update(dt: float, speed: float, at: Vector3, dx: float, ducking: bool, pull
 		turn("leg2" + side, knee)
 		# Arms are locked on the leash and get yanked by it
 		var jerk := sin(f * 2 + 0.6) * 0.10 * run
-		var arm := lerpf(0.22 * run + jerk + 0.25 * air + 0.35 * low, 0.75, fling)
+		var arm := lerpf(0.22 * run + jerk + (0.25 + 0.3 * _rise) * air + 0.35 * low, 0.75, fling)
 		turn("arm1" + side, lerpf(arm, 1.35, down) + wob * 0.3, 0, k * (0.10 * run + 0.5 * _trip * absf(wob)))
 		turn("arm2" + side, lerpf(0.10 * run - jerk * 0.5, 0.5, down))
 	# Leaning back against the pull; bent forward while ducking

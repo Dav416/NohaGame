@@ -120,7 +120,7 @@ godot --headless --path app -s res://setup/build_assets.gd -- dangers
 | `tests/danger_sound.gd` | Que cada uno suene cuando le toca, por encima del viento y la música, y sin saturar |
 | `tests/danger_cost.gd` | Cuánto suma cada uno al dibujo |
 | `tests/warm.gd` | Que la carga dibuje una vez cada cambio de paisaje y cada obstáculo, y que sus mallas no se lean otra vez, para que nada se prepare a media carrera |
-| `tests/prey.gd` | Que el animal que se persigue rodee, salte o pase por debajo de lo que hay en el camino, sin atravesarlo, y que sus saltos sean arcos enteros. Con `--mode=` y con `--wear=fox` o `squirrel` |
+| `tests/prey.gd` | Que el animal que se persigue rodee, salte o pase por debajo de lo que hay en el camino, sin atravesarlo, que sus saltos sean arcos enteros y que siga corriendo aunque se frene a la perra. Con `--mode=` y con `--wear=fox` o `squirrel` |
 | `tests/hint.gd` | Que ese animal no muestre el camino: hasta dónde llega quien solo lo copia |
 | `tests/setout.gd` | Que al salir a pasear no quede nada por pintar ni cargar: el banderín del récord y los dibujos de su barra están listos antes |
 
@@ -133,6 +133,10 @@ godot --headless --path app -s res://setup/build_assets.gd -- dangers
 **El animal que se persigue (0.11.12):** por dónde pasa lo decide `src/flight.gd`, que solo lee las reglas y no las cambia. No debe mostrar el camino: salta las rocas, los basureros y los barriles, que el jugador tiene que rodear, y pasa rozando los troncos sin elegir el carril libre. En la 0.11.11 sí lo mostraba: bastaba con copiarlo para llegar a 6000 m. Vale igual para la ardilla y el zorro.
 
 **Sus saltos (0.11.13):** cada uno es un arco entero que se decide al despegar y que nada corta. Antes la altura se calculaba en cada cuadro según el carril: subía de golpe, se quedaba quieta arriba y podía caer 1,59 m en un solo cuadro. Si Noha tropieza, el animal termina el salto a su velocidad y se adelanta un poco, en vez de quedar colgado. Dos obstáculos muy seguidos se pasan de un solo salto, si hay lugar. `tests/prey.gd` falla si cambia más de 0,30 m de altura en un cuadro o si pasa más de un segundo en el aire.
+
+**El jalón (0.11.14):** la perra tira porque el animal se lanza hacia un lado. Frenarla la detiene a ella, no a él: el animal sigue su carrera 1,2 segundos (`Flight.aim`). Antes la cortaba al mismo tiempo. Lo comprueba `tests/prey.gd`.
+
+**El hielo y el charco (0.11.14):** al saltarlos en competitivo el paisaje parecía detenerse. En pleno salto ocupan media pantalla, y el charco era de un solo color: nada pasaba de largo. Ahora, vistos desde arriba, dejan ver las baldosas; de lejos no cambian. Además se dibujaban con todos los puntos de la pantalla y ahora van con el paisaje, a su escala, y su ruido sale de una textura (`Materials.grains`) en vez de calcularse en cada punto. En esta computadora, a escala 60 %, el hielo pasó de sumar 10,7 % a 5,9 %, y el charco, de 11,5 % a 7,9 %; en el Redmi no está medido. El enano ya no mantiene una sola pose en el aire: empuja, recoge las piernas y las estira al caer.
 
 **En el Redmi (0.11.11, 01/01/2027, Normal, Media, escala 60 %):** con Loki, 42 a 46 cuadros por segundo en 3111 m; con Noha, 40 a 45 en 3255 m, y parejo por minuto. Sin tirones al llegar a la noche ni al pasar los banderines. Queda un cuadro de 98 ms al salir a pasear con Loki; con Noha, no.
 
@@ -180,7 +184,7 @@ Qué tan difícil es lo dice `tests/fair.gd`: el jugador simulado que se ajustó
 
 ## Qué falta comprobar
 
-- **La 0.11.13 en el Redmi:** cómo se ven los saltos del animal, el cartel del logro durante el paseo y llegar de verdad a 1000 y 1250 m sin golpes.
+- **La 0.11.14 en el Redmi:** el salto sobre el hielo y el charco, el animal después de un jalón, el cartel del logro durante el paseo y llegar de verdad a 1000 y 1250 m sin golpes.
 
 - **La 0.9.1 en el Redmi:** los cuadros por segundo del modo libre con peligros. La dificultad ya se aprobó, por ahora.
 - **La 0.8.1 en el Redmi:** que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.

@@ -11,12 +11,25 @@ const LATE := 0.35 # seconds before something in which it no longer changes side
 const LEAP := 0.85 # metres, over what is low
 const PULL := 20.0 # m/s2 with which it comes down. She has 19
 const LONGEST := 0.5 # seconds up, in a leap over two things at once
+const DART := 1.2 # seconds that it runs to a side when she pulls after it, though he holds her
 const CROUCH := 1.2 # metres before a branch in which it has to be on the ground
 
 var _leap := {} # the one it is in: row, off (metres from the row to the top of the leap), from and to (metres before and after the top), top, speed
 var _left := {} # rows that it has decided not to leap over, by id: they close their lanes
 var _gained := 0.0 # metres that it gets further ahead when she is stopped short while it is in the air
 var _pitch := 0.0
+var _tug: Rules.Yank = null # the last pull, and where and for how long it still runs because of it
+var _darts := 0
+var _darting := 0.0
+
+## Where it wants to go, from side to side by itself. When she pulls it is because it darts to a side: to hold her does not stop it.
+func aim(game: Rules, t: float, dt: float) -> float:
+	_darting = maxf(0, _darting - dt)
+	if game.yank and (game.yank != _tug or game.yank.dir != _darts):
+		_darts = game.yank.dir
+		_darting = DART
+	_tug = game.yank
+	return _darts * 2.0 if game.yank or _darting > 0 else sin(t * 0.7) * 1.5
 
 ## at: the metre where it would be, always as far from him. want: where it would go with nothing in the way.
 ## Returns at: the metre where it is; x: where to go; rate: how quickly, for Character.damp; lift: metres over the ground; air: from 0 to 1, how much it is in a leap; gone: from 0 to 1, how much of the leap is done; pitch: its nose up or down; low: from 0 to 1, how much it crouches.

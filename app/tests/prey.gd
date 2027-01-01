@@ -37,6 +37,7 @@ func _run() -> void:
 	var air := 0.0
 	var g: Rules = _main.game
 	while g.phase == "walk": _main._tick(1 / 60.0, true)
+	var bolts := _bolts()
 	for k in Landscapes.ROUTE.size():
 		var from := k * Landscapes.EVERY + 90.0
 		g.dist = from
@@ -73,7 +74,30 @@ func _run() -> void:
 	print("%s %s: %d of %d" % [mode, "PASS" if through.is_empty() and met.size() > 50 else "FAIL", through.size(), met.size()])
 	var smooth := snap < SNAP and hang < HANG
 	print("%s %s: at most %.2f m up or down in a frame, and %.2f s in the air" % [mode, "PASS" if smooth else "FAIL", snap, hang])
-	quit(0 if smooth and through.is_empty() and met.size() > 50 else 1)
+	print("%s %s: when he holds her, it still runs to the side where it was going" % [mode, "PASS" if bolts else "FAIL"])
+	quit(0 if bolts and smooth and through.is_empty() and met.size() > 50 else 1)
+
+## She pulls because it darts to a side. To hold her stops her, not it.
+func _bolts() -> bool:
+	var g: Rules = _main.game
+	var good := true
+	for dir: int in [-1, 1]:
+		g.rows.clear()
+		g.next_row_at = 1e9
+		g.lane = 1
+		for i in 90: _main._tick(1 / 60.0)
+		g.yank = Rules.Yank.new()
+		g.yank.dir = dir
+		g.yank.limit = 0.8
+		g.yank.row = Rules.Row.new()
+		for i in 8: _main._tick(1 / 60.0)
+		_main._press = { "left" if dir > 0 else "right": true }
+		_main._tick(1 / 60.0)
+		if g.yank or g.lane != 1: good = false
+		for i in 50: _main._tick(1 / 60.0)
+		if _main._prey_x * dir < 1.5: good = false
+		if _main.args.has("log"): print("  it darts to %d: it gets to %.2f" % [dir, _main._prey_x])
+	return good
 
 func _crossed(prey: Node3D, thing: Node3D) -> bool:
 	var to := prey.global_transform.affine_inverse()

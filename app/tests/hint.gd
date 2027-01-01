@@ -33,7 +33,7 @@ func _walk(g: Rules, looks: bool) -> float:
 		var input := {}
 		if g.phase == "chase":
 			var at := g.dist + AHEAD
-			var want: float = g.yank.dir * 2.0 if g.yank else sin(g.t * 0.7) * 1.5
+			var want := flight.aim(g, g.t, DT)
 			var way := flight.plan(g, at, x, want, DT)
 			at = way.at
 			x = Character.damp(x, way.x if looks else want, way.rate if looks else 3.0, DT)

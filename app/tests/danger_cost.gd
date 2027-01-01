@@ -1,6 +1,6 @@
 extends SceneTree
 ## What each thing that falls, slips or crosses adds to the drawing, next to the obstacles that were already there. It needs a window and the computer at rest.
-##   godot --path app --rendering-method gl_compatibility --resolution 540x960 -s res://tests/danger_cost.gd -- --seed=7 --fixed --quality=medium --dpr=1 [--only=autumn] [--rounds=5]
+##   godot --path app --rendering-method gl_compatibility --resolution 540x960 -s res://tests/danger_cost.gd -- --seed=7 --fixed --quality=medium --dpr=1 [--only=autumn] [--rounds=5] [--near=0.5, seconds to it: with 0.1 it is under his feet] [--scale=0.6, of the scenery]
 
 var _main: Node3D
 
@@ -17,6 +17,7 @@ func _run() -> void:
 	_main.set_process(false)
 	_main._start()
 	_main.ui.visible = false
+	_main.stage.set_scale(float(_main.args.get("scale", _main.stage.scale)))
 	for i in 200: _main._tick(1 / 60.0, true)
 	for i in Landscapes.ROUTE.size():
 		var place: String = Landscapes.ROUTE[i]
@@ -44,7 +45,7 @@ func _put(metres: float, type: String, look: String) -> Node3D:
 	_main._tick(1 / 120.0, true)
 	if not look: return null
 	var row: Rules.Row
-	var z := game.dist + game.speed * 0.5 # near, where it covers the most
+	var z := game.dist + game.speed * float(_main.args.get("near", 0.5)) # near, where it covers the most
 	if type: row = game.put_danger(z, type, look, [0, 1, 2] if type in ["slip", "drop"] else [1], 1)
 	else:
 		row = Rules.Row.new()

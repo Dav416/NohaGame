@@ -116,6 +116,17 @@ func _init(p_shadows: Texture2D) -> void:
 func tint(grove: String, landscape: String) -> Vector3: return tints.get(grove, {}).get(landscape, Landscapes.LOOKS[landscape].get("dim", Vector3.ONE))
 
 static var _sceneries := {} # kept, as the meshes are: the shader of the ice would be prepared again for each piece of it
+## Chance for shaders/slick.gdshader, worked out once: in red, what it mixes into slow noise; in green and blue, two more for what is scattered.
+static var _grains: ImageTexture
+static func grains() -> Texture2D:
+	if _grains: return _grains
+	var i := Image.create_empty(128, 128, false, Image.FORMAT_RGBA8)
+	var chance := func(x: int, y: int, a: float, b: float, by: float) -> float: return fposmod(sin(x * a + y * b) * by, 1)
+	for y in 128:
+		for x in 128: i.set_pixel(x, y, Color(chance.call(x, y, 12.7, 31.1, 437.585), chance.call(x, y, 41.3, 17.9, 311.7), chance.call(x, y, 23.1, 57.7, 311.7)))
+	_grains = ImageTexture.create_from_image(i)
+	return _grains
+
 ## A material of its own with one of the shaders of the scenery.
 static func scenery(shader: String, values: Dictionary) -> ShaderMaterial:
 	if not _sceneries.has(shader): _sceneries[shader] = load("res://shaders/%s.gdshader" % shader)

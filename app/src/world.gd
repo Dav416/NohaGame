@@ -498,7 +498,7 @@ func _make_danger(g: Node3D, row: Rules.Row) -> void:
 		var to: float = Rules.LANES[row.lanes.max()] + 0.88
 		var ice := row.look == "ice"
 		var size := Vector2(minf(to, HALF) - maxf(from, -HALF), row.depth * 2 + (0.5 if ice else 1.6))
-		var o := _add(g, _sole, Materials.scenery("slick", { "size": size, "ice": 1.0 if ice else 0.0, "which": rnd(row.id, 3) * 9, "heaven": Vector3(0.24, 0.52, 0.86) if ice else Vector3(0.36, 0.60, 0.98) }), Stage.ACTORS)
+		var o := _add(g, _sole, Materials.scenery("slick", { "grains": Materials.grains(), "size": size, "ice": 1.0 if ice else 0.0, "which": rnd(row.id, 3) * 9, "heaven": Vector3(0.24, 0.52, 0.86) if ice else Vector3(0.36, 0.60, 0.98) })) # with the scenery: with every pixel of the screen, as what he looks at, it was the dearest thing of the game just as he jumped it
 		o.scale = Vector3(size.x, 1, size.y)
 		o.position = Vector3((maxf(from, -HALF) + minf(to, HALF)) / 2, 0.02, 0)
 	elif row.type == "roll" or row.look == "boulder":

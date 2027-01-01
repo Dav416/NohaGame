@@ -894,7 +894,7 @@ func _prey(dt: float, dist: float, over: bool) -> void:
 	s.visible = mode != "menu" and not over and (game.phase == "chase" or game.t > Rules.SPOT_TIME - 0.5)
 	if not s.visible: return
 	var enter := smoothstep(Rules.SPOT_TIME - 0.5, Rules.WALK_TIME, game.t) if game.phase == "walk" else 1.0
-	var want := game.yank.dir * 2.0 if game.yank else sin(_clock * 0.7) * 1.5
+	var want := _flight.aim(game, _clock, dt)
 	var z := dist + LEAD + 6.5 + 2 * _burst
 	var way := _flight.plan(game, z, _prey_x, want, dt)
 	z = way.at

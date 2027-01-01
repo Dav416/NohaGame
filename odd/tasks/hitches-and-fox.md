@@ -10,6 +10,8 @@ Objective: no hitch on entering the night park or on passing the record flag, a 
 - S4. "no vaya a ser que persiguiendo la zorro sea más fácil esquivar todo, revisa eso"
 - S5. "si uno escoge otra raza y vuelve no debería salir el resumen si no la pantalla de Noha Game para no confundir"
 - S6. "El zorro hace saltos raros, pareciera que se tildara en el aire y luego baja rápido y hay algunos saltos de objetos no cuadran bien" and "la ardilla también se traba al saltar hasta por un momento desapareció"
+- S7. "Cuando Perro te tira un jalón y mueves al lado contrario para detenerlo, no solo evitas el tiron o detienes al Perro, noté que cancelabamos el movimiento del animal que estamos persiguiendo."
+- S8. "al brincar el charco o el charco congelado mientras el enano esta en el aire se nota como pegado esa animación, el juego no se pega, pero se nota que se ve afectada la animación de ese brinco visualmente como si el paisaje se tildara un poco mientras estás en el aire."
 
 ## Tasks
 
@@ -19,6 +21,8 @@ Objective: no hitch on entering the night park or on passing the record flag, a 
 - [x] T4 (S4) The chased animal does not show the way. Inline.
 - [x] T5 (S5) Back from the store, the start and not the last summary. Inline.
 - [x] T6 (S6) The leaps of the chased animal are whole arcs. Inline.
+- [x] T7 (S7) The animal goes on with its dart when he holds the dog. Inline.
+- [x] T8 (S8) Ice and puddles: cheaper, and the tiles go by under them; the gnome moves in the air. Inline.
 
 ## Log
 
@@ -30,3 +34,5 @@ Objective: no hitch on entering the night park or on passing the record flag, a 
 - L6 (2027-01-01): T4 and T5 done, version 0.11.12 (code 34). The user was right: in 0.11.11 both animals took the open lane, and whoever only copied them got to 6000 m; before it, to about 190. Now they leap over rocks, bins and barrels and slip by the trunks; tests/hint.gd fails with 0.11.11 in the four modes and passes now (466 m in normal, and 383 with an animal that looks at nothing). prey.gd: none through in 18 runs. The store always comes back to the start, also with the same dog, for the kibble of the summary was old too. Observed: touch in its five parts, goods, feats, rewards, lesson. Risk: none.
 - L7 (2027-01-01), the user, with 0.11.12: "El zorro hace saltos raros, pareciera que se tildara en el aire y luego baja rápido y hay algunos saltos de objetos no cuadran bien, el cambio de raza funciona mejor ahora la pantalla principal aparece luego de cambiar, la ardilla también se traba al saltar hasta por un momento desapareció". Then: "El celular está vez no se pegó la estar en calidad media" and "Haz las pruebas para que verifiques que todo quede en orden una vez acabas el arreglo".
 - L8 (2027-01-01): T6 done, version 0.11.13 (code 35). Causes: the height was worked out in each frame from the lane, with a flat top, so changing lanes cut it (1.59 m in a frame, 250 times in 6 km); the animal slowed down with her after a blow, in the air; after a branch it got up in one frame. It was never hidden nor out of the picture in 6 km; what could hide the squirrel is a rock that it lands behind. Now at most 0.26 m in a frame. Not run: cost.gd, danger_cost.gd (this computer draws by software) and fair.gd (the rules did not change). Risk: none.
+- L9 (2027-01-01), the user, with 0.11.13 in competitive: "Los movimientos del zorro y la ardilla mejoraron y se ve bien", S7, S8, "La dificultad de competitivo esta muy bien.", "Hice las pruebas con Noha, Loki, y con la ardilla y el zorro y los saltos se vieron naturales hasta donde logre apreciar." and "No llegué a los 3mil kilometros."
+- L10 (2027-01-01): T7 and T8 done, version 0.11.14 (code 36). S7: the animal ran to a side only while there was a pull; the new check in prey.gd failed before (-1.05 and -0.78 m instead of 1.5 or more to the side of the pull) and passes now. S8: pictures of the whole jump showed half of the screen in one plain blue, and they were drawn at full resolution while the scenery goes at 60 %. Cost not measured on the phone. Risk: none.
