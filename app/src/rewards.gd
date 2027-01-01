@@ -1,5 +1,5 @@
 class_name Rewards
-## Kibble, medals and trophies: what the metres of each run give, and what has been won so far. Without graphics.
+## Kibble, medals and trophies: what the metres of each run give, and what has been won or bought so far. Without graphics.
 ## To change what a run is worth, change the numbers of this first part.
 
 const METRES := 10.0 # for each piece of kibble
@@ -23,6 +23,8 @@ const NAMES := { "medal": "Medalla", "trophy": "Trofeo" }
 var treats := 0
 var _won := {} # "mode metres": true
 var _paid := {} # "mode metres": the kibble it has given. Those won before there were levels are not here: see paid()
+var _owned := {} # what has been bought, by its name in Goods: true
+var _worn := {} # shelf: what is on. It may be of a newer version: see worn()
 var _rest := {} # what a newer version may have kept: it goes back as it came
 
 ## `saved`: what save() returned another day. Anything strange counts as nothing.
@@ -40,10 +42,39 @@ func _init(saved := "") -> void:
 	if p is Dictionary:
 		for id: Variant in p:
 			if p[id] is float and is_finite(p[id]) and p[id] > 0: _paid[id] = int(p[id])
+	var o: Variant = old.get("owned")
+	if o is Array:
+		for id: Variant in o:
+			if id is String: _owned[id] = true
+	var on: Variant = old.get("worn")
+	if on is Dictionary:
+		for shelf: Variant in on:
+			if on[shelf] is String: _worn[shelf] = on[shelf]
 
-func save() -> String: return JSON.stringify(_rest.merged({ "treats": treats, "won": _won.keys(), "paid": _paid }, true))
+func save() -> String: return JSON.stringify(_rest.merged({ "treats": treats, "won": _won.keys(), "paid": _paid, "owned": _owned.keys(), "worn": _worn }, true))
 func has(mode: String, at: int) -> bool: return _won.has(_id(mode, at))
 static func _id(mode: String, at: int) -> String: return "%s %d" % [mode, at]
+
+func owns(id: String) -> bool: return Goods.LIST.has(id) and (Goods.LIST[id].price == 0 or _owned.has(id))
+## What is on in that shelf, or "" for nothing.
+func worn(shelf: String) -> String:
+	var id: String = _worn.get(shelf, Goods.START[shelf])
+	return id if id == "" and Goods.START[shelf] == "" or owns(id) and Goods.LIST[id].shelf == shelf else Goods.START[shelf]
+## Pays for it and puts it on. False, and nothing changes, when it is already his or there is not enough.
+func buy(id: String) -> bool:
+	if not Goods.LIST.has(id) or owns(id) or treats < Goods.LIST[id].price: return false
+	treats -= Goods.LIST[id].price
+	_owned[id] = true
+	return wear(id)
+func wear(id: String) -> bool:
+	if not owns(id): return false
+	_worn[Goods.LIST[id].shelf] = id
+	return true
+func take_off(shelf: String) -> bool:
+	if Goods.START[shelf] != "": return false
+	_worn[shelf] = ""
+	return true
+
 ## Kibble that a goal gives in that mode, only the first time, in fives.
 static func prize(goal: Dictionary, played := "free") -> int: return ceili(goal.at / (TROPHY if goal.kind == "trophy" else MEDAL) * TIMES[played] / 5) * 5
 ## What a goal has given so far. Before there were levels, every mode gave what the normal one does now.

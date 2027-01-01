@@ -1,5 +1,5 @@
 class_name Creature extends Node3D
-## An animal that crosses the path, in a few pieces that swing. The models are made by tools/dangers.mjs and look at -z.
+## An animal that crosses the path, or that Noha chases, in a few pieces that swing. The models are made by tools/dangers.mjs and look at -z.
 
 ## body: how big. limbs: [mesh, place, how much it swings, when in the stride], once for each side. tail: [mesh, place]. pace: strides for each metre. hops: whether it goes in leaps.
 const KINDS := {
@@ -39,6 +39,20 @@ func _piece(mesh: String, at: Vector3, side: int, solid: Callable, material: Sha
 	solid.call(g, mesh, material)
 	add_child(g)
 	return g
+
+## Runs ahead of her, one leap at a time. hop: how high it is now.
+func flee(t: float, at: Vector3, hop: float) -> void:
+	position = at + Vector3(0, hop, 0)
+	var f := t * 22 # a whole stride for each leap of Main._prey
+	rotation = Vector3(0.10 * cos(f), 0, 0)
+	for l: Array in _limbs: l[0].rotation.x = sin(f + TAU * l[2][3] + (0.5 if l[1] > 0 else 0.0)) * minf(1.0, l[2][2] * 1.15)
+	if _tail: _tail.rotation = Vector3(-0.30 + 0.12 * sin(f + 1), 0.16 * sin(t * 5), 0)
+## Still, to be looked at.
+func pose(t: float, at: Vector3) -> void:
+	position = at
+	rotation = Vector3.ZERO
+	for l: Array in _limbs: l[0].rotation.x = 0
+	if _tail: _tail.rotation = Vector3(-0.15 + 0.05 * sin(t * 1.3), 0.25 * sin(t * 2.1), 0)
 
 ## come: from 0, out of the path on the side `from`, to 1, still in the lane at `x`. hit: he ran into it, and it leaps away, unharmed.
 func update(dt: float, t: float, from: int, x: float, come: float, hit: bool) -> void:

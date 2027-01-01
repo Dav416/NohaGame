@@ -30,6 +30,10 @@ func put(mat: Materials, name: String, material: ShaderMaterial, tiny := false, 
 	_parts.append([o, o.mesh, simple, { "full": material, "run": material, "matte": material if tiny else mat.matte(material), "light": material if tiny else mat.light(material) }])
 	if casts: _part(simple, mat.depth_both if double else mat.depth, Stage.CASTERS)
 
+## Shows or hides one of its parts, by the name of its mesh.
+func show_part(name: String, on: bool) -> void:
+	for p in _parts: if p[1] == Shapes.get_mesh(name): p[0].visible = on
+
 func _part(mesh: Mesh, material: ShaderMaterial, layer: int) -> MeshInstance3D:
 	var o := MeshInstance3D.new()
 	o.mesh = mesh

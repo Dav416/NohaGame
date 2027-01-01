@@ -4,7 +4,7 @@ Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el mo
 
 **La app nativa:** el juego ya existe también como app de Android hecha en Godot, en `app/`. Partió como réplica del prototipo y ya lo mejora en calidad, carga, corazones y la cara de Noha, aprobada el 30/12/2026. Su versión actual es la 0.8.1: ver [APP.md](APP.md).
 
-**Ahora:** la app tiene seis paisajes, y en competitivo cada uno trae su peligro y su animal. Todo está aprobado en el Redmi, donde Media va a unos 44 cuadros por segundo, sin tirones. Las etapas 1, 2, 5 y 6 están terminadas, y la 7 y la 8, hechas en la app. **Lo que sigue:** la tienda y la colección (etapa 9). De la 3 queda lo que está en [Para retomar](#para-retomar).
+**Ahora:** la app tiene seis paisajes, y en competitivo cada uno trae su peligro y su animal. Todo está aprobado en el Redmi, donde Media va a unos 44 cuadros por segundo, sin tirones. Las etapas 1, 2, 5 y 6 están terminadas, y la 7 y la 8, hechas en la app. **Lo que sigue:** la tienda, los logros y la colección (etapa 9). De la 3 queda lo que está en [Para retomar](#para-retomar).
 
 ## Etapas
 
@@ -30,9 +30,9 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 
 | Etapa | Qué trae | Estado |
 |---|---|---|
-| 9. Tienda y colección | Comprar con croquetas lo que no se gana por distancia, y ver lo desbloqueado | Pendiente |
+| 9. Tienda, logros y colección | Comprar con croquetas, ganar razas y estatuillas con logros, y ver lo desbloqueado | Entrega 1 hecha en la app (0.10.0), por probar en el Redmi |
 | 10. Más paisajes | El mundo cambia a medida que se avanza | Pendiente |
-| 11. Más para desbloquear | Paseadores, razas, animales, ropa y música | Pendiente |
+| 11. Más para desbloquear | Más paseadores, razas, arneses, ropa, animales y logros | Pendiente |
 | 12. Puntuaciones | Tabla competitiva, con un trofeo especial para los tres primeros | Pendiente |
 | 13. Online y pantalla dividida | Carreras contra otra persona | A futuro |
 | 14. Publicación | Play Store y Steam | A futuro |
@@ -220,39 +220,70 @@ Metas propuestas, según lo que alcanzan los jugadores simulados:
 
 El competitivo está medido con los peligros de la etapa 6 (`tests/fair.gd`). La primera medalla la alcanza el 91 % de los paseos del principiante; el primer trofeo, el 60 % de los del normal, y el último, el 17 % de los del experto. Por eso las metas se quedaron como estaban.
 
-### 9. Tienda y colección
+### 9. Tienda, logros y colección
 
-- [ ] **Tienda de recompensas:** con las croquetas se compra lo que no se gana por distancia.
+Decidido el 31/12/2026: no hay premios de música ni de paisajes, lo desbloqueado nunca cambia la dificultad y todo se paga con croquetas, sin dinero real.
+
+- [ ] **Tienda de recompensas:** paseadores, razas, arneses y ropa de la mascota, y animales para perseguir.
   - Dividida en las mismas categorías que la colección.
   - Muestra las croquetas que tienes, el precio y una vista previa antes de comprar.
   - Se abre desde el inicio y al terminar un paseo.
-- [ ] Recompensas por metros superados.
-- [ ] Cada elemento se consigue de una sola manera: por metros o en la tienda.
+- [ ] **Logros:** retos de metros con una condición, en Difícil y en competitivo. Regalan razas y estatuillas: ver [la tabla](#logros).
+- [ ] Cada elemento se consigue de una sola manera: por metros, con un logro o en la tienda. Las razas de los logros no se venden.
 - [ ] **Colección** de elementos desbloqueados, dividida por categorías. Desde ahí se elige cuál usar.
-- [ ] Lo que falta se ve en silueta, con la meta de metros o el precio en la tienda.
-- [ ] Propuesta: lo desbloqueado cambia la apariencia, nunca la dificultad. Así el competitivo es igual para todos.
-- [ ] Propuesta: solo croquetas, sin dinero real.
+- [ ] Lo que falta se ve en silueta, con su meta, su logro o su precio.
 
-| Categoría | Ejemplos | Cómo se consigue (propuesta) |
+| Categoría | Ejemplos | Cómo se consigue |
 |---|---|---|
 | Medallas y trofeos | Ver la etapa 8 | Metros; nunca se compran |
-| Paisajes | Los que ya se alcanzaron, para empezar ahí un paseo libre | Metros |
-| Animales para perseguir | Gato, paloma, lagartija | Metros en libre |
 | Paseadores | Otros personajes que llevan la correa | Tienda |
-| Razas | Otros perros | Tienda |
-| Ropa de la mascota | Pañuelo, arnés, gorro, abrigo | Tienda |
-| Música | Otras melodías del inicio | Tienda |
+| Razas | Otros perros | Unas en la tienda y otras, como Loki, con logros |
+| Arneses y ropa de la mascota | Colores y modelos de arnés, pañuelo, gorro, abrigo | Tienda |
+| Animales para perseguir | Gato, paloma, lagartija | Tienda |
+| Estatuillas doradas | Una por cada raza de los logros | Logros en competitivo |
 
-**Precios (propuesta, por conversar):** según la rareza, pensados en paseos. Solo cuentan las croquetas por metros; las medallas y los trofeos adelantan, pero se cobran una vez.
+**Precios, aprobados por ahora:** según la rareza, pensados en paseos. Solo cuentan las croquetas por metros; las medallas y los trofeos adelantan, pero se cobran una vez.
 
 | Rareza | Ejemplos | Precio | Jugador normal, en Normal (130 por paseo) | Veterano, en competitivo (970 por paseo) |
 |---|---|---|---|---|
-| Común | Colores del arnés | 300 | 3 paseos | 1 |
-| Raro | Ropa, música | 2000 | 16 | 3 |
-| Épico | Paseadores | 8000 | 62 | 9 |
+| Común | Colores del arnés | 400 | 4 paseos | 1 |
+| Raro | Ropa | 2000 | 16 | 3 |
+| Épico | Paseadores, animales para perseguir | 8000 | 62 | 9 |
 | Legendario | Razas, personajes especiales | 20 000 | 154 | 21 |
 
 Ganar todas las medallas y trofeos de Normal da 7365 croquetas: no alcanza para un épico.
+
+#### Logros
+
+Cada logro regala una raza. Cumplirlo en Difícil da la raza; cumplirlo en competitivo da la raza y además su **estatuilla dorada**, para la colección.
+
+| Logro | En Difícil | En competitivo |
+|---|---|---|
+| Llegar a 2200 m sin perder vida | Loki, perro salchicha | Loki y su estatuilla dorada |
+| Otros, por definir | Otra raza | Esa raza y su estatuilla dorada |
+
+- [ ] Los logros son datos (metros, condición y premio), para sumar razas sin tocar las reglas.
+- [ ] Propuesta: «sin perder vida» es no recibir ningún golpe hasta la meta. Recuperar el corazón con un hueso no lo arregla, y resbalar no cuenta, porque no quita vida.
+- [ ] Propuesta: durante el paseo se ve si el logro sigue en pie, y se celebra en el momento de cumplirlo.
+
+Cuántos paseos llegan sin perder vida, con jugadores simulados y los peligros de la 0.9.1 (300 paseos del principiante y del normal; 100 de los otros, así que son cifras aproximadas):
+
+| Jugador simulado | 1000 m, Difícil | 2200 m, Difícil | 1000 m, competitivo | 2200 m, competitivo |
+|---|---|---|---|---|
+| Principiante | 0 % | 0 % | 0 % | 0 % |
+| Normal | 0,3 % | 0 % | 0 % | 0 % |
+| Experto | 24 % | 11 % | 26 % | 10 % |
+| Veterano, ajustado a las marcas del Redmi | 35 % | 11 % | 17 % | 3 % |
+
+Los 2200 m son un reto para expertos: el veterano lo logra en 1 de cada 9 paseos en Difícil y en 1 de cada 33 en competitivo.
+
+**Loki, según sus fotos y videos:** salchicha azul y fuego. Cuerpo largo y patas cortas; lomo muy oscuro, casi negro, y cabeza gris azulada con el hocico plateado. Fuego en las cejas, los lados del hocico, el pecho, las patas y debajo de la cola. Orejas largas con flecos ondulados, trufa marrón, ojos oscuros y cola larga y fina, que lleva en alto. Arnés azul oscuro con cintas grises y ribete reflectante.
+
+#### Entregas
+
+1. **Tienda y colección, con una tanda chica:** cuatro colores de arnés, un pañuelo y el zorro. Hecha en la 0.10.0, por probar en el Redmi.
+2. **Logros y Loki:** el sistema de logros, la raza y su estatuilla.
+3. **Más razas con sus logros**, paseadores y el resto, en la etapa 11.
 
 ### 10. Más paisajes
 
@@ -262,8 +293,8 @@ Ganar todas las medallas y trofeos de Normal da 7365 croquetas: no alcanza para 
 
 ### 11. Más para desbloquear
 
-- [ ] Paseadores, razas, animales para perseguir, ropa de la mascota y música.
-- [ ] Propuesta: empezar con dos por categoría y sumar en tandas.
+- [ ] Más paseadores, razas, arneses, ropa y animales para perseguir, en tandas.
+- [ ] Más logros, cada uno con su raza y su estatuilla dorada.
 - [ ] Propuesta: que los animales para perseguir no incluyan conejos, para no confundirlos con el peligro del competitivo.
 - [ ] Solo se carga lo que el jugador eligió.
 

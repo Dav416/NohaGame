@@ -10,6 +10,7 @@ signal mode_chosen(k: String)
 signal quality_chosen(k: String)
 signal defaults_asked
 signal settings_closed
+signal shop_asked ## the store, from the menu or from the end of a walk
 
 const PAD := Look.PAD
 
@@ -66,6 +67,7 @@ var _coin_at := Rect2()
 var coach := Coach.new()
 var _settings: Sheet
 var _hall: Hall
+var shop := Shop.new()
 var _quality := Look.Choice.new({ "low": "Baja", "medium": "Media", "high": "Alta" })
 var _switch := Switch.new()
 var _rows := {}
@@ -90,6 +92,8 @@ func _init(sound: GameSound, store: Store) -> void:
 	_make_settings()
 	_hall = Hall.new()
 	add_child(_hall)
+	add_child(shop)
+	shop.closed.connect(func() -> void: _panel.visible = true)
 	_show_volumes()
 	set_sound(_sound.on)
 	accessibility_live = AccessibilityServer.LIVE_POLITE
@@ -284,7 +288,7 @@ func _make_panel() -> void:
 	_go.box.shadow_size = 11
 	_go.box.shadow_offset = Vector2(0, 5)
 	_go.tapped.connect(gone.emit)
-	for one: Array in [["Cómo jugar", lesson_asked.emit], ["Configuración", _open_settings], ["Salir", left.emit], ["Trofeos", open_hall]]:
+	for one: Array in [["Cómo jugar", lesson_asked.emit], ["Configuración", _open_settings], ["Salir", left.emit], ["Trofeos", open_hall], ["Tienda", shop_asked.emit]]:
 		var t := Look.Tap.new(one[0], 17, 600)
 		t.underlined = true
 		t.tapped.connect(one[1])
@@ -335,7 +339,7 @@ var _coin_panel := Rect2()
 
 ## Letters that come up in the middle of a run, and the pictures of the marker. The blur of their shadows is made of many layers of letters:
 ## making them when they are needed stopped the game, most of all with a new record. They are made here, almost invisible, and again when the screen changes.
-const SAID := "¡Una ardilla! ¡Último trozo! ¡Huele un hueso! ¡Medio corazón! ¡Perdiste un trozo! ¡Te engañó! ¡Acelera! ¡Más rápido! ¡Tirón! ¡La frenaste! ¡Eso es! ¡Otra vez! ¡Resbalón! ¡Casi te caes!"
+const SAID := "¡Una ardilla! ¡Un zorro! ¡Último trozo! ¡Huele un hueso! ¡Medio corazón! ¡Perdiste un trozo! ¡Te engañó! ¡Acelera! ¡Más rápido! ¡Tirón! ¡La frenaste! ¡Eso es! ¡Otra vez! ¡Resbalón! ¡Casi te caes!"
 var _made := ""
 func prepare(record: String) -> void:
 	var now := "%s %s %s %s" % [_call.px, _triumph_words.px, _title.px, _metres.px]
@@ -401,6 +405,7 @@ func ready_to_play(_with_quality: bool) -> void:
 	_place()
 ## Where the title starts, or the panel when it is at one side: the camera frames her in what is left. See Framing.
 func room() -> Dictionary:
+	if shop.visible: return shop.room()
 	if _lying: return { "left": -0.95, "right": 2 * _panel.position.x / size.x - 0.95, "bottom": -0.9, "top": 0.9 }
 	var top := _panel.position.y + (_coin_panel.position.y if _coin_panel.has_area() else _title.position.y)
 	return { "left": -0.9, "right": 0.9, "bottom": 1 - 2 * (top - 8) / size.y, "top": 0.9 }
@@ -473,6 +478,7 @@ func _place() -> void:
 	coach.arrange(size, top)
 	_settings.arrange(size, _edge, _small, _short)
 	_hall.arrange(size, _edge, _small, _short)
+	shop.arrange(size, _edge, _short)
 
 ## without: what is left out for the rest to fit. 1, the coin; 2, also the levels, which are still in the menu, or in the menu its title.
 func _place_panel(without := 0) -> void:
@@ -546,6 +552,9 @@ func _place_panel(without := 0) -> void:
 		while row and (line.is_empty() or across + row[0].wide(inside) <= wide):
 			across += row[0].wide(inside)
 			line.append(row.pop_front())
+		if row.size() == 1 and line.size() > 2: # never one alone below
+			row.push_front(line.pop_back())
+			across -= row[0].wide(inside)
 		var x := from + (wide - across) / 2
 		for t in line:
 			t.place(Rect2(x, y, t.wide(inside), 44))
@@ -568,7 +577,7 @@ func _place_panel(without := 0) -> void:
 
 func _process(dt: float) -> void:
 	_clock += dt
-	_tune.visible = _ready_now and _mode == "menu"
+	_tune.visible = _ready_now and _mode == "menu" and not shop.visible
 	var icon := Look.picture("loud" if _heard() else "quiet")
 	if _tune.visible and _tune.icon != icon:
 		_tune.icon = icon
@@ -661,6 +670,9 @@ static func _put(o: Control, x: float, y: float) -> void: o.set_meta("at", Vecto
 func settings_open() -> bool: return _settings.visible
 ## Closes the page that is open. False when there was none.
 func close_sheet() -> bool:
+	if shop.visible:
+		shop.close()
+		return true
 	if _hall.visible and _hall.put_away(): return true
 	for s: Sheet in [_settings, _hall]:
 		if s.visible:
@@ -668,6 +680,11 @@ func close_sheet() -> bool:
 			return true
 	return false
 func hall_open() -> bool: return _hall.visible
+## Over the menu, whose panel makes room for her.
+func open_shop() -> void:
+	shop.all = rewards
+	_panel.visible = false
+	shop.open()
 ## Shows what has been won. `rewards` and `records` are those of the game.
 var rewards: Rewards
 var records: Records
