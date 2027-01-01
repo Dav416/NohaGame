@@ -187,7 +187,6 @@ Qué tan difícil es lo dice `tests/fair.gd`: el jugador simulado que se ajustó
 
 ## Qué falta comprobar
 
-- **La 0.11.15 en el Redmi:** los cinco arneses nuevos, las dos filas de la tienda y lo que paga Fácil.
 - **Los logros en el Redmi:** el cartel durante el paseo y llegar de verdad a 1000 y 1250 m sin golpes.
 - **El cuadro de 98 ms al salir con Loki:** encontrar la causa, si algún día se nota.
 - **Lo general en el Redmi:** que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla.

@@ -4,7 +4,7 @@ Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el mo
 
 **La app nativa:** el juego ya existe también como app de Android hecha en Godot, en `app/`. Partió como réplica del prototipo y ya lo mejora en calidad, carga, corazones y la cara de Noha, aprobada el 30/12/2026. Su versión actual es la 0.8.1: ver [APP.md](APP.md).
 
-**Ahora:** la app tiene seis paisajes, y en competitivo cada uno trae su peligro y su animal. Todo está aprobado en el Redmi, donde Media va a unos 44 cuadros por segundo, sin tirones. Las etapas 1, 2, 5 y 6 están terminadas, y la 7 y la 8, hechas en la app. La versión integrada es la 0.11.14: ya no hay tirones con Loki ni animales que atraviesen objetos. **Lo que sigue:** decidir lo pendiente del [ritmo de las croquetas](#ritmo-de-las-croquetas) y seguir con la entrega 3 de la etapa 9. De la 3 queda lo que está en [Para retomar](#para-retomar).
+**Ahora:** la app tiene seis paisajes, y en competitivo cada uno trae su peligro y su animal. Todo está aprobado en el Redmi, donde Media va a unos 44 cuadros por segundo, sin tirones. Las etapas 1, 2, 5 y 6 están terminadas, y la 7 y la 8, hechas en la app. La versión integrada es la 0.11.15: cinco arneses más, los arneses a 800 croquetas y Fácil a la mitad de lo que paga Normal. **Lo que sigue:** decidir lo pendiente del [ritmo de las croquetas](#ritmo-de-las-croquetas) y seguir con la entrega 3 de la etapa 9. De la 3 queda lo que está en [Para retomar](#para-retomar).
 
 ## Etapas
 
@@ -288,7 +288,7 @@ Difícil comparte las metas con Normal: a quien ya las ganó ahí le paga solo l
 
 **Por decidir:**
 
-- [ ] Bajar a la mitad los premios de medallas y trofeos de competitivo, sin tocar lo ya ganado. Pedido el 01/01/2027, para después de integrar la 0.11.15. Medido: el veterano vaciaría la tienda en 37 minutos, y el jugador normal, en 1 h 14 min.
+- [ ] Bajar a la mitad los premios de medallas y trofeos de competitivo, sin tocar lo ya ganado. Pedido el 01/01/2027; es lo que sigue. Medido: el veterano vaciaría la tienda en 37 minutos, y el jugador normal, en 1 h 14 min.
 - [x] Ajustar lo que paga Fácil: 50 croquetas cada 1000 m, y los arneses pasan de 400 a 800 (0.11.15).
 - [ ] Que las razas de los logros también se puedan ganar en Normal, con una meta más moderada, pedido el 01/01/2027. La estatuilla sigue siendo solo de competitivo.
 - [ ] Volver a medir estas tablas después de cualquier cambio.
@@ -326,7 +326,7 @@ Con 2200 m resultó demasiado difícil en el Redmi (el mejor intento en competit
 
 #### Entregas
 
-1. **Tienda y colección, con una tanda chica:** cuatro colores de arnés, un pañuelo y el zorro. Hecha en la 0.10.0 y aprobada en el Redmi. La 0.11.15 agrega cinco arneses, cuatro de ellos con las correas de otro color, según fotos de una tienda; falta probarla en el Redmi.
+1. **Tienda y colección, con una tanda chica:** cuatro colores de arnés, un pañuelo y el zorro. Hecha en la 0.10.0 y aprobada en el Redmi. La 0.11.15 agrega cinco arneses, cuatro de ellos con las correas de otro color, según fotos de una tienda, aprobada en el Redmi el 01/01/2027.
 2. **Logros y Loki:** el sistema de logros, la raza y su estatuilla. Hecha en la 0.11.0; desde la 0.11.2, Loki se gana a los 1000 m y la estatuilla a los 1250 m; la 0.11.3 le da el pelaje gris, el cuello más corto y los mechones sin blanco. Aprobada para integrar en la 0.11.10; falta medir en el Redmi los cuadros por segundo con Loki.
 3. **Más razas con sus logros**, paseadores y el resto, en la etapa 11.
 
