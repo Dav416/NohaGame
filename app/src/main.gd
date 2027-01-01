@@ -94,6 +94,8 @@ func _ready() -> void:
 	records = Records.new(store.read("noha-records"))
 	rewards = Rewards.new("" if args.has("at") else store.read("noha-rewards"))
 	rewards.treats += int(args.get("treats", 0))
+	if Meter.wanted(args):
+		for id: String in Goods.on("breed"): rewards._owned[id] = true # lent, to measure each one
 	if args.has("wear"):
 		for id in String(args.wear).split(","):
 			rewards._owned[id] = true
@@ -445,7 +447,7 @@ func _measured(ms: float) -> void:
 	if mode == "play" and not _hidden and not stage.kept: _meter.frame(ms, game, game.t)
 	elif mode in ["menu", "end"]: _meter.rest(ms)
 	var show := mode in ["pause", "end"]
-	if show and not _meter.visible: _meter.text = _meter.report("%s %s, escala %d %%, %d m" % [ProjectSettings.get_setting("application/config/version", ""), preset, roundi(stage.scale * 100), floori(game.dist)])
+	if show and not _meter.visible: _meter.text = _meter.report("%s %s, %s, escala %d %%, %d m" % [ProjectSettings.get_setting("application/config/version", ""), Goods.LIST[noha.breed].name, preset, roundi(stage.scale * 100), floori(game.dist)])
 	_meter.visible = show
 
 func _tune(ms: float) -> void:
@@ -887,16 +889,16 @@ func _prey(dt: float, dist: float, over: bool) -> void:
 	if not s.visible: return
 	var enter := smoothstep(Rules.SPOT_TIME - 0.5, Rules.WALK_TIME, game.t) if game.phase == "walk" else 1.0
 	var want := game.yank.dir * 2.0 if game.yank else sin(_clock * 0.7) * 1.5
-	_prey_x = Character.damp(_prey_x, 3.2 - 2.6 * enter if game.phase == "walk" else want, 3, dt)
-	var hop := absf(sin(_clock * 11)) * 0.22
 	var z := dist + LEAD + 6.5 + 2 * _burst
-	for r in game.rows:
-		if r.type == "low" and absf(r.z - z) < 1.6: hop += 0.75 * (1 - absf(r.z - z) / 1.6)
-	if s is Creature:
-		s.flee(_clock, Vector3(_prey_x, 0, -z), hop)
-		return
-	s.position = Vector3(_prey_x, hop, -z)
-	s.rotation = Vector3(cos(_clock * 11) * 0.25, 0, 0)
+	var way := Flight.plan(game, z, _prey_x, want)
+	var was := _prey_x
+	_prey_x = Character.damp(_prey_x, 3.2 - 2.6 * enter if game.phase == "walk" else way.x, way.rate, dt)
+	var hop: float = absf(sin(_clock * 11)) * 0.22 * (1 - way.low) + way.lift
+	if s is Creature: s.flee(_clock, Vector3(_prey_x, 0, -z), hop, way.low)
+	else:
+		s.position = Vector3(_prey_x, hop, -z)
+		s.rotation = Vector3(cos(_clock * 11) * 0.25, 0, 0)
+	if dt > 0: s.rotation.y = clampf((was - _prey_x) / dt / maxf(game.speed, 1), -0.5, 0.5) # it looks where it goes
 
 ## A golden statuette on its base.
 func _cast(id: String) -> Node3D:

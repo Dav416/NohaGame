@@ -765,6 +765,8 @@ func warm_up(at: Vector3) -> Callable:
 		var row := Rules.Row.new()
 		row.id = -20 - all.size(); row.type = one[0]; row.look = one[1]; row.lanes = [1]; row.depth = 1
 		all.append(_make_row(row))
+	for o in all: # a part beside the path may be out of sight from here, and what is out of sight is not drawn: the falling lamp was not ready
+		for part: GeometryInstance3D in o.find_children("", "GeometryInstance3D", true, false): part.custom_aabb = Shapes.EVERYWHERE
 	for o: Node3D in all + ([squirrel, _flag, _puffs[0].node] as Array[Node3D]): o.position = at
 	var shown: Array[Node3D] = [_flakes, _rays, _drift, squirrel, _flag, _puffs[0].node, _confetti]
 	shown.append_array(all)

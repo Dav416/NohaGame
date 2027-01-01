@@ -3,7 +3,10 @@ class_name Shapes
 
 const EVERYWHERE := AABB(Vector3(-1e5, -1e5, -1e5), Vector3(2e5, 2e5, 2e5)) ## for what is always drawn
 
-static func get_mesh(name: String) -> Mesh: return load("res://assets/meshes/%s.res" % name)
+static var _meshes := {} # kept: let go with the last obstacle that used it, each one would be read from the disk again in the middle of a run
+static func get_mesh(name: String) -> Mesh:
+	if not _meshes.has(name): _meshes[name] = load("res://assets/meshes/%s.res" % name)
+	return _meshes[name]
 
 static func _build(vertices: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array, index: PackedInt32Array) -> ArrayMesh:
 	var a := []

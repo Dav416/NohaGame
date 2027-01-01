@@ -37,6 +37,8 @@ func _run() -> void:
 		main._pause()
 		main._measured(16.0)
 		_is("it shows in the pause", main._meter.visible and "fps" in main._meter.text)
+		_is("it says which dog it was", Goods.LIST[main.noha.breed].name in main._meter.text)
+		_is("every dog can be measured", Goods.on("breed").all(func(id: String) -> bool: return main.rewards.owns(id)))
 		main._go()
 		main._measured(16.0)
 		_is("and goes away with it", not main._meter.visible)

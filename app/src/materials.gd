@@ -115,10 +115,12 @@ func _init(p_shadows: Texture2D) -> void:
 ## Those that are not in the table take what is left of the painted light.
 func tint(grove: String, landscape: String) -> Vector3: return tints.get(grove, {}).get(landscape, Landscapes.LOOKS[landscape].get("dim", Vector3.ONE))
 
+static var _sceneries := {} # kept, as the meshes are: the shader of the ice would be prepared again for each piece of it
 ## A material of its own with one of the shaders of the scenery.
 static func scenery(shader: String, values: Dictionary) -> ShaderMaterial:
+	if not _sceneries.has(shader): _sceneries[shader] = load("res://shaders/%s.gdshader" % shader)
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/%s.gdshader" % shader)
+	m.shader = _sceneries[shader]
 	for key: String in values: m.set_shader_parameter(key, values[key])
 	return m
 
