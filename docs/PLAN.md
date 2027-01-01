@@ -251,7 +251,51 @@ Decidido el 31/12/2026: no hay premios de música ni de paisajes, lo desbloquead
 | Épico | Paseadores, animales para perseguir | 8000 | 62 | 9 |
 | Legendario | Razas, personajes especiales | 20 000 | 154 | 21 |
 
-Ganar todas las medallas y trofeos de Normal da 7365 croquetas: no alcanza para un épico. Los de competitivo dan 13 750, más que toda la tienda de hoy (11 600): falta decidir si se ajusta.
+Ganar todas las medallas y trofeos de Normal da 7365 croquetas: no alcanza para un épico. Los de competitivo dan 13 750, más que toda la tienda de hoy (11 600): falta decidir si se ajusta. Ver [el ritmo de las croquetas](#ritmo-de-las-croquetas).
+
+#### Ritmo de las croquetas
+
+Medido el 01/01/2027 con la 0.11.4, para decidir más adelante. **No se cambió ningún número.** Son jugadores simulados, con peligros y entre 60 y 300 paseos por caso, así que las cifras son aproximadas. El veterano está ajustado a las marcas del Redmi.
+
+**Cuánto se gana:**
+
+| | Fácil | Normal | Difícil | Competitivo |
+|---|---|---|---|---|
+| Croquetas cada 1000 m | 10 | 100 | 150 | 200 |
+| Todas las medallas y trofeos, una sola vez | 0 | 7365 | 11 050 | 13 750 |
+| Por minuto, jugador normal | 5 | 69 | 125 | 193 |
+| Por minuto, veterano | 8 | 107 | 195 | 294 |
+
+Difícil comparte las metas con Normal: a quien ya las ganó ahí le paga solo la diferencia. Las filas por minuto no incluyen los premios.
+
+**Cuánto hay que jugar para desbloquear algo de cada categoría,** desde cero, ahorrando solo para eso y con los premios incluidos:
+
+| Objeto | Cuesta | Jugador normal, en Normal | Jugador normal, en competitivo | Veterano, en competitivo |
+|---|---|---|---|---|
+| Arnés | 400 | 5 min | 2 min | 3 min |
+| Ropa (pañuelo) | 2000 | 26 min | 5 min | 4 min |
+| Animal para perseguir (zorro) | 8000 | 1 h 52 min | 32 min | 7 min |
+| Toda la tienda | 11 600 | 2 h 44 min | 50 min | 13 min |
+| Raza (Loki) | 1000 m sin perder vida | No se puede | Casi imposible | 17 min |
+| Estatuilla de Loki | 1250 m sin perder vida | No se puede | Casi imposible | 20 min |
+
+**Lo que se observó:**
+
+- Los premios de competitivo suman más que toda la tienda: un veterano la vacía en 13 minutos.
+- Fácil paga 14 veces menos por minuto que Normal: un arnés lleva más de una hora.
+- Loki queda fuera del alcance del jugador normal: en Difícil lo logra cerca de 1 de cada 300 paseos.
+- El jugador normal, en Normal, tiene un ritmo razonable. Subir los precios lo castigaría; al veterano le falta catálogo.
+
+**Por decidir:**
+
+- [ ] Propuesta: bajar a la mitad los premios de medallas y trofeos de competitivo, sin tocar lo ya ganado.
+- [ ] Ajustar lo que paga Fácil, pedido el 01/01/2027. Propuesta: el triple, 30 croquetas cada 1000 m.
+- [ ] Que las razas de los logros también se puedan ganar en Normal, con una meta más moderada, pedido el 01/01/2027. La estatuilla sigue siendo solo de competitivo.
+- [ ] Volver a medir estas tablas después de cualquier cambio.
+
+**Ya decidido:** reiniciar desde la pausa hace perder las croquetas, las medallas y el récord de ese paseo, para que no sirva para acumular. Salir los conserva.
+
+Los números están al principio de `app/src/rewards.gd` (`TIMES`, `MEDAL`, `TROPHY`); los precios, en `app/src/goods.gd`, y los jugadores simulados, en `app/tests/fair.gd`.
 
 #### Logros
 
