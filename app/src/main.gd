@@ -843,7 +843,6 @@ func _tick(dt: float, by_itself := false) -> void:
 		ui.progress(minf(1, game.dist / _record) if _record else 0.0)
 		ui.bone(game.bone_state(), game.pieces)
 		ui.metres(floori(game.dist))
-		if _prize: ui.kibble(_prize.worth(game.dist) if game.phase != "walk" else 0)
 	if mode == "play" and end.get("done", false):
 		mode = "end"
 		if _broke() and not _beaten: sound.cheer() # the first one, which had no flag to pass

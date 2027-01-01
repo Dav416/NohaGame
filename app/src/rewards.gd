@@ -149,15 +149,9 @@ class Run:
 		given.append_array(new)
 		return new
 	func earned() -> int: return metres_pay + prizes
-	func _pay(metres: float) -> int: return maxi(metres_pay, floori(floori(metres / METRES) * TIMES.get(mode, 1.0)))
-	## What it will have earned at those metres, without giving it yet: for the counter of the walk.
-	func worth(metres: float) -> int:
-		var all := _pay(metres) + prizes
-		for g: Dictionary in GOALS.get(shelf(), []): if metres >= g.at: all += maxi(0, Rewards.prize(g, mode) - _all.paid(shelf(), g))
-		return all
 	## True when there is something new to remember.
 	func reach(metres: float) -> bool:
-		var pay := _pay(metres)
+		var pay := maxi(metres_pay, floori(floori(metres / METRES) * TIMES.get(mode, 1.0)))
 		var more := pay - metres_pay
 		metres_pay = pay
 		_all.treats += more
