@@ -4,7 +4,7 @@ config_version=5
 
 config/name="Noha"
 run/main_scene="res://main.tscn"
-config/version="0.11.12"
+config/version="0.11.13"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://assets/icon/main.png"
 boot_splash/bg_color=Color(0.16862746, 0.11372549, 0.078431375, 1)

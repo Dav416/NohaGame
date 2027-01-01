@@ -27,13 +27,15 @@ func _half(mode: String, looks: bool) -> float:
 func _walk(g: Rules, looks: bool) -> float:
 	const DT := 1 / 60.0
 	var x := 0.6
+	var flight := Flight.new()
 	var did := [] # [metre, lane, jumps, crouches]
 	while g.phase != "lost" and g.dist < 6000:
 		var input := {}
 		if g.phase == "chase":
 			var at := g.dist + AHEAD
 			var want: float = g.yank.dir * 2.0 if g.yank else sin(g.t * 0.7) * 1.5
-			var way := Flight.plan(g, at, x, want)
+			var way := flight.plan(g, at, x, want, DT)
+			at = way.at
 			x = Character.damp(x, way.x if looks else want, way.rate if looks else 3.0, DT)
 			did.append([at, _nearest(x), way.lift > 0.3, way.low > 0.5])
 			while did.size() > 1 and did[1][0] <= g.dist + 0.5: did.pop_front()

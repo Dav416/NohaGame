@@ -120,7 +120,7 @@ godot --headless --path app -s res://setup/build_assets.gd -- dangers
 | `tests/danger_sound.gd` | Que cada uno suene cuando le toca, por encima del viento y la música, y sin saturar |
 | `tests/danger_cost.gd` | Cuánto suma cada uno al dibujo |
 | `tests/warm.gd` | Que la carga dibuje una vez cada cambio de paisaje y cada obstáculo, y que sus mallas no se lean otra vez, para que nada se prepare a media carrera |
-| `tests/prey.gd` | Que el animal que se persigue rodee, salte o pase por debajo de lo que hay en el camino, sin atravesarlo. Con `--mode=` y con `--wear=fox` o `squirrel` |
+| `tests/prey.gd` | Que el animal que se persigue rodee, salte o pase por debajo de lo que hay en el camino, sin atravesarlo, y que sus saltos sean arcos enteros. Con `--mode=` y con `--wear=fox` o `squirrel` |
 | `tests/hint.gd` | Que ese animal no muestre el camino: hasta dónde llega quien solo lo copia |
 | `tests/setout.gd` | Que al salir a pasear no quede nada por pintar ni cargar: el banderín del récord y los dibujos de su barra están listos antes |
 
@@ -131,6 +131,8 @@ godot --headless --path app -s res://setup/build_assets.gd -- dangers
 **Tirones al entrar a la noche y al pasar el récord (0.11.11, confirmado en el Redmi):** no dependían de Loki. El farol que cae quedaba fuera de la vista durante la carga, y su shader se preparaba al aparecer el primero. Las letras doradas del récord tenían un shader propio, que se preparaba al pasar los banderines. Además, las mallas de cada obstáculo se leían otra vez del disco. Ahora todo queda listo en la carga.
 
 **El animal que se persigue (0.11.12):** por dónde pasa lo decide `src/flight.gd`, que solo lee las reglas y no las cambia. No debe mostrar el camino: salta las rocas, los basureros y los barriles, que el jugador tiene que rodear, y pasa rozando los troncos sin elegir el carril libre. En la 0.11.11 sí lo mostraba: bastaba con copiarlo para llegar a 6000 m. Vale igual para la ardilla y el zorro.
+
+**Sus saltos (0.11.13):** cada uno es un arco entero que se decide al despegar y que nada corta. Antes la altura se calculaba en cada cuadro según el carril: subía de golpe, se quedaba quieta arriba y podía caer 1,59 m en un solo cuadro. Si Noha tropieza, el animal termina el salto a su velocidad y se adelanta un poco, en vez de quedar colgado. Dos obstáculos muy seguidos se pasan de un solo salto, si hay lugar. `tests/prey.gd` falla si cambia más de 0,30 m de altura en un cuadro o si pasa más de un segundo en el aire.
 
 **En el Redmi (0.11.11, 01/01/2027, Normal, Media, escala 60 %):** con Loki, 42 a 46 cuadros por segundo en 3111 m; con Noha, 40 a 45 en 3255 m, y parejo por minuto. Sin tirones al llegar a la noche ni al pasar los banderines. Queda un cuadro de 98 ms al salir a pasear con Loki; con Noha, no.
 
@@ -178,7 +180,7 @@ Qué tan difícil es lo dice `tests/fair.gd`: el jugador simulado que se ajustó
 
 ## Qué falta comprobar
 
-- **La 0.11.12 en el Redmi:** cómo se ven los saltos del animal, volver de la tienda al inicio, el cartel del logro durante el paseo y llegar de verdad a 1000 y 1250 m sin golpes.
+- **La 0.11.13 en el Redmi:** cómo se ven los saltos del animal, el cartel del logro durante el paseo y llegar de verdad a 1000 y 1250 m sin golpes.
 
 - **La 0.9.1 en el Redmi:** los cuadros por segundo del modo libre con peligros. La dificultad ya se aprobó, por ahora.
 - **La 0.8.1 en el Redmi:** que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.

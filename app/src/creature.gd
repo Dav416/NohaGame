@@ -40,13 +40,17 @@ func _piece(mesh: String, at: Vector3, side: int, solid: Callable, material: Sha
 	add_child(g)
 	return g
 
-## Runs ahead of her, one leap at a time. hop: how high it is now. low: from 0 to 1, how much it crouches to pass under a branch.
-func flee(t: float, at: Vector3, hop: float, low := 0.0) -> void:
+## Runs ahead of her, one leap at a time. hop: how high it is now. way: what Flight.plan says of its leap, and of how much it crouches to pass under a branch.
+func flee(t: float, at: Vector3, hop: float, way: Dictionary) -> void:
+	var low: float = way.low
+	var air: float = way.air
 	position = at + Vector3(0, hop, 0)
 	scale.y = _how.size * (1 - 0.22 * low)
 	var f := t * 22 # a whole stride for each leap of Main._prey
-	rotation = Vector3(0.10 * cos(f) * (1 - low), 0, 0)
-	for l: Array in _limbs: l[0].rotation.x = sin(f + TAU * l[2][3] + (0.5 if l[1] > 0 else 0.0)) * minf(1.0, l[2][2] * 1.15)
+	rotation = Vector3(0.10 * cos(f) * (1 - low) * (1 - air) + way.pitch, 0, 0)
+	for l: Array in _limbs:
+		var leaps: float = 0.9 if l[2][3] == 0.0 else lerpf(-1.0, 0.5, way.gone) # the fore legs reach ahead; the hind ones push, and come under it to land
+		l[0].rotation.x = lerpf(sin(f + TAU * l[2][3] + (0.5 if l[1] > 0 else 0.0)) * minf(1.0, l[2][2] * 1.15), leaps, air)
 	if _tail: _tail.rotation = Vector3(-0.30 + 0.12 * sin(f + 1), 0.16 * sin(t * 5), 0)
 ## Still, to be looked at.
 func pose(t: float, at: Vector3) -> void:

@@ -66,6 +66,7 @@ var _jolt := 0.0
 var _burst := 0.0
 var _extra := 0.0
 var _prey_x := 0.6
+var _flight := Flight.new()
 var _looked := "" # the animal that the store shows instead of her
 var _snap := true
 var _cam := Vector3.ZERO
@@ -186,6 +187,7 @@ func _load() -> void:
 	_put_on(_worn()) # so that the animal is made now
 	ui.loading(0.2, first)
 	game = Rules.new("free", 5)
+	_flight = Flight.new()
 	mode = "menu"
 	stage.scale = float(args.fixed) if args.get("fixed", "").is_valid_float() else 1.0
 	world.quality(1 if fixed else 3)
@@ -566,6 +568,7 @@ func _set_out(lesson: bool) -> void:
 	_taught = -1
 	if lesson: game = Lesson.new()
 	else: game = Rules.new(kind, int(args.seed) if args.has("seed") else 1 + (int(Time.get_unix_time_from_system() * 1000) + _runs * 7919) % 100000, true)
+	_flight = Flight.new()
 	_record = 0 if lesson else int(args.get("record", 0)) if args.has("at") else records.best(kind)
 	_beaten = false
 	_prize = null if lesson else rewards.run(kind)
@@ -594,6 +597,7 @@ func _leave() -> void:
 	mode = "menu"
 	_finish(TITLE, _about(), "Salir a pasear")
 	game = Rules.new("free", 5)
+	_flight = Flight.new()
 	world.reset()
 	world.mark(0)
 	_clear()
@@ -892,14 +896,15 @@ func _prey(dt: float, dist: float, over: bool) -> void:
 	var enter := smoothstep(Rules.SPOT_TIME - 0.5, Rules.WALK_TIME, game.t) if game.phase == "walk" else 1.0
 	var want := game.yank.dir * 2.0 if game.yank else sin(_clock * 0.7) * 1.5
 	var z := dist + LEAD + 6.5 + 2 * _burst
-	var way := Flight.plan(game, z, _prey_x, want)
+	var way := _flight.plan(game, z, _prey_x, want, dt)
+	z = way.at
 	var was := _prey_x
 	_prey_x = Character.damp(_prey_x, 3.2 - 2.6 * enter if game.phase == "walk" else way.x, way.rate, dt)
-	var hop: float = absf(sin(_clock * 11)) * 0.22 * (1 - way.low) + way.lift
-	if s is Creature: s.flee(_clock, Vector3(_prey_x, 0, -z), hop, way.low)
+	var hop: float = absf(sin(_clock * 11)) * 0.22 * (1 - way.low) * (1 - way.air) + way.lift
+	if s is Creature: s.flee(_clock, Vector3(_prey_x, 0, -z), hop, way)
 	else:
 		s.position = Vector3(_prey_x, hop, -z)
-		s.rotation = Vector3(cos(_clock * 11) * 0.25, 0, 0)
+		s.rotation = Vector3(sin(_clock * 22) * 0.2 * (1 - way.air) + way.pitch, 0, 0) # its nose goes up when it does
 	if dt > 0: s.rotation.y = clampf((was - _prey_x) / dt / maxf(game.speed, 1), -0.5, 0.5) # it looks where it goes
 
 ## A golden statuette on its base.

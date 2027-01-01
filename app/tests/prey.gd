@@ -1,8 +1,11 @@
 extends SceneTree
 ## That the animal that is chased goes around, over or under what is on the path, and never through it: points of the real meshes against its body, in every landscape.
+## And that its leaps are whole arcs: it never changes height at once, nor hangs in the air, though she is stopped short all the time.
 ##   godot --headless --path app -s res://tests/prey.gd -- --seed=7 --fixed --quality=medium --mode=free --wear=fox     and with easy, hard and competitive, and with --wear=squirrel
 
 const METRES := 420.0 # of each landscape
+const SNAP := 0.30 # metres up or down in a frame: that of the shortest arc, at full speed with three things in a row
+const HANG := 1.0 # seconds off the ground
 const APART := 0.13 # metres between the points of a mesh
 
 var _main: Node3D
@@ -28,6 +31,10 @@ func _run() -> void:
 	else: _body = [AABB(Vector3(-0.05, 0.03, -0.14), Vector3(0.10, 0.2, 0.42))]
 	var met := {}
 	var through := {}
+	var snap := 0.0
+	var worst := ""
+	var hang := 0.0
+	var air := 0.0
 	var g: Rules = _main.game
 	while g.phase == "walk": _main._tick(1 / 60.0, true)
 	for k in Landscapes.ROUTE.size():
@@ -39,9 +46,18 @@ func _run() -> void:
 		g._next_danger = from + 40
 		g.surge_end = 0
 		g.gear = int(from / g.spec.gear)
+		_main._flight = Flight.new()
+		_main._tick(1 / 60.0, true)
+		var y := prey.position.y
 		while g.dist < from + METRES:
 			g.hp = 5 # never lost, and there are bones
 			_main._tick(1 / 60.0, true)
+			if absf(prey.position.y - y) > snap:
+				snap = absf(prey.position.y - y)
+				worst = "%d m, at %.1f m/s, from %.2f to %.2f: %s" % [g.dist, g.speed, y, prey.position.y, _main._flight._leap]
+			y = prey.position.y
+			air = air + 1 / 60.0 if y > 0.25 else 0.0
+			hang = maxf(hang, air)
 			for row in g.rows:
 				if row.type in ["yank", "slip"] or not _main.world._rows.has(row.id): continue
 				if absf(row.z + prey.position.z) > row.depth + 4: continue
@@ -53,9 +69,11 @@ func _run() -> void:
 		n[0] += 1
 		if through.has(id): n[1] += 1
 	for look: String in all: print("  %s   %s: %d, through %d" % ["FAIL" if all[look][1] else "ok  ", look, all[look][0], all[look][1]])
-	if _main.args.has("log"): print("\n".join(through.values()))
+	if _main.args.has("log"): print("\n".join(through.values() + ["the quickest: " + worst]))
 	print("%s %s: %d of %d" % [mode, "PASS" if through.is_empty() and met.size() > 50 else "FAIL", through.size(), met.size()])
-	quit(0 if through.is_empty() and met.size() > 50 else 1)
+	var smooth := snap < SNAP and hang < HANG
+	print("%s %s: at most %.2f m up or down in a frame, and %.2f s in the air" % [mode, "PASS" if smooth else "FAIL", snap, hang])
+	quit(0 if smooth and through.is_empty() and met.size() > 50 else 1)
 
 func _crossed(prey: Node3D, thing: Node3D) -> bool:
 	var to := prey.global_transform.affine_inverse()
