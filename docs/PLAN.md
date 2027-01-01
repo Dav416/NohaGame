@@ -4,7 +4,7 @@ Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el mo
 
 **La app nativa:** el juego ya existe también como app de Android hecha en Godot, en `app/`. Partió como réplica del prototipo y ya lo mejora en calidad, carga, corazones y la cara de Noha, aprobada el 30/12/2026. Su versión actual es la 0.8.1: ver [APP.md](APP.md).
 
-**Ahora:** la app tiene seis paisajes, y en competitivo cada uno trae su peligro y su animal. Todo está aprobado en el Redmi, donde Media va a unos 44 cuadros por segundo, sin tirones. Las etapas 1, 2, 5 y 6 están terminadas, y la 7 y la 8, hechas en la app. **Lo que sigue:** probar en el Redmi los logros y Loki (0.11.2), de la etapa 9; la tienda ya está aprobada. De la 3 queda lo que está en [Para retomar](#para-retomar).
+**Ahora:** la app tiene seis paisajes, y en competitivo cada uno trae su peligro y su animal. Todo está aprobado en el Redmi, donde Media va a unos 44 cuadros por segundo, sin tirones. Las etapas 1, 2, 5 y 6 están terminadas, y la 7 y la 8, hechas en la app. **Lo que sigue:** probar en el Redmi los logros y Loki (0.11.3), de la etapa 9; la tienda ya está aprobada. De la 3 queda lo que está en [Para retomar](#para-retomar).
 
 ## Etapas
 
@@ -30,7 +30,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 
 | Etapa | Qué trae | Estado |
 |---|---|---|
-| 9. Tienda, logros y colección | Comprar con croquetas, ganar razas y estatuillas con logros, y ver lo desbloqueado | Entrega 1 aprobada (0.10.0). Entrega 2 hecha en la app (0.11.2), por probar en el Redmi |
+| 9. Tienda, logros y colección | Comprar con croquetas, ganar razas y estatuillas con logros, y ver lo desbloqueado | Entrega 1 aprobada (0.10.0). Entrega 2 hecha en la app (0.11.3), por probar en el Redmi |
 | 10. Más paisajes | El mundo cambia a medida que se avanza | Pendiente |
 | 11. Más para desbloquear | Más paseadores, razas, arneses, ropa, animales y logros | Pendiente |
 | 12. Puntuaciones | Tabla competitiva, con un trofeo especial para los tres primeros | Pendiente |
@@ -283,7 +283,7 @@ Con 2200 m resultó demasiado difícil en el Redmi (el mejor intento en competit
 #### Entregas
 
 1. **Tienda y colección, con una tanda chica:** cuatro colores de arnés, un pañuelo y el zorro. Hecha en la 0.10.0 y aprobada en el Redmi.
-2. **Logros y Loki:** el sistema de logros, la raza y su estatuilla. Hecha en la 0.11.0; desde la 0.11.2, Loki se gana a los 1000 m y la estatuilla a los 1250 m. Por aprobar en el Redmi.
+2. **Logros y Loki:** el sistema de logros, la raza y su estatuilla. Hecha en la 0.11.0; desde la 0.11.2, Loki se gana a los 1000 m y la estatuilla a los 1250 m; la 0.11.3 le da el pelaje gris, el cuello más corto y los mechones sin blanco. Por aprobar en el Redmi.
 3. **Más razas con sus logros**, paseadores y el resto, en la etapa 11.
 
 ### 10. Más paisajes

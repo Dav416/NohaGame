@@ -5,7 +5,7 @@ class_name Noha extends Character
 ## seen: what the portraits frame, its head and chest. top: where its head ends from above. face: where its head is once it has turned back, from the place it had ahead of him. voice: how high it barks.
 const BREEDS := {
 	"noha": { "parts": "dog", "ring": Vector3(0, 1.045, -0.17), "quick": 1.0, "size": 1.0, "tail_up": false, "seen": AABB(Vector3(-0.16, 0.45, -1.02), Vector3(0.32, 0.91, 1.22)), "top": 1.28, "face": Vector3(0, 1.225, 1.242), "voice": 1.0 },
-	"loki": { "parts": "loki", "ring": Vector3(0, 0.525, -0.17), "quick": 1.3, "size": 0.6, "tail_up": true, "seen": AABB(Vector3(-0.15, 0.22, -0.93), Vector3(0.30, 0.65, 1.10)), "top": 0.825, "face": Vector3(0, 0.740, 1.180), "voice": 1.22 },
+	"loki": { "parts": "loki", "ring": Vector3(0, 0.525, -0.17), "quick": 1.3, "size": 0.6, "tail_up": true, "seen": AABB(Vector3(-0.15, 0.22, -0.84), Vector3(0.30, 0.56, 1.01)), "top": 0.730, "face": Vector3(0, 0.645, 1.085), "voice": 1.22 },
 }
 
 const PANTS := 5.0 ## times a second that she breathes, out and in: as in the recording behind prototipo/src/pant.js

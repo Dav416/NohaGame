@@ -1,9 +1,9 @@
 
 /** Loki, a dachshund, standing and looking at -Z. The bones have the names of Noha's, so he moves with her code: app/src/noha.gd. */
 function bakeLoki() {
-  const hd = [0, 0.870, -0.700], HS = 0.90;
+  const hd = [0, 0.775, -0.605], HS = 0.90;
   const earAt = (s, x, y, z) => [hd[0] + s * x * HS, hd[1] + y * HS, hd[2] + z * HS];
-  const dog = [['hips', null, [0, 0.50, 0.36]], ['chest', 'hips', [0, 0.50, -0.04]], ['neck', 'chest', [0, 0.56, -0.37]], ['head', 'neck', [0, 0.84, -0.66]], ['tail1', 'hips', [0, 0.545, 0.50]], ['tail2', 'tail1', [0, 0.70, 0.665]]];
+  const dog = [['hips', null, [0, 0.50, 0.36]], ['chest', 'hips', [0, 0.50, -0.04]], ['neck', 'chest', [0, 0.56, -0.37]], ['head', 'neck', [0, 0.745, -0.565]], ['tail1', 'hips', [0, 0.545, 0.50]], ['tail2', 'tail1', [0, 0.70, 0.665]]];
   for (const [n, s] of [['L', -1], ['R', 1]]) {
     dog.push([`hind1${n}`, 'hips', [s * 0.074, 0.465, 0.40]], [`hind2${n}`, `hind1${n}`, [s * 0.104, 0.315, 0.345]], [`hind3${n}`, `hind2${n}`, [s * 0.098, 0.168, 0.480]], [`hind4${n}`, `hind3${n}`, [s * 0.096, 0.066, 0.458]]);
     dog.push([`fore1${n}`, 'chest', [s * 0.082, 0.455, -0.305]], [`fore2${n}`, `fore1${n}`, [s * 0.106, 0.310, -0.262]], [`fore3${n}`, `fore2${n}`, [s * 0.098, 0.158, -0.290]], [`fore4${n}`, `fore3${n}`, [s * 0.098, 0.066, -0.300]]);
@@ -19,8 +19,8 @@ function bakeLoki() {
     d = smin(d, rc(x, y, z, [0, 0.458, 0.04], [0, 0.480, 0.33], 0.112, 0.100), 0.12);
     d = smin(d, el(x, y, z, [0, 0.482, 0.395], [0.112, 0.110, 0.150]), 0.08);
     d = smin(d, rc(x, y, z, [0, 0.548, -0.28], [0, 0.545, 0.40], 0.046, 0.044), 0.08);
-    d = smin(d, rc(x, y, z, [0, 0.545, -0.355], [0, 0.765, -0.586], 0.104, 0.073), 0.10);
-    d = smin(d, rc(x, y, z, [0, 0.765, -0.586], [0, 0.840, -0.660], 0.073, 0.064), 0.04);
+    d = smin(d, rc(x, y, z, [0, 0.545, -0.355], [0, 0.670, -0.491], 0.106, 0.079), 0.10);
+    d = smin(d, rc(x, y, z, [0, 0.670, -0.491], [0, 0.745, -0.565], 0.079, 0.066), 0.04);
     d = smin(d, el(X, y, z, [0.090, 0.455, -0.265], [0.034, 0.090, 0.068]), 0.04); // shoulder blade
     return smin(d, el(X, y, z, [0.062, 0.560, 0.33], [0.024, 0.020, 0.045]), 0.05); // hip bone
   };
@@ -45,7 +45,7 @@ function bakeLoki() {
   const dogW = (x, y, z) => {
     const w = {}, put = (n, v) => { w[n] = (w[n] || 0) + v; };
     if (y > 0.50 && z > 0.46) { const t = ss(0.49, 0.58, z), u = ss(1.25, 1.48, y + z); return { hips: 1 - t, tail1: t * (1 - u), tail2: t * u }; }
-    const hd1 = ss(0.755, 0.850, y + (-0.635 - z) * 0.5) * (z < -0.44 ? 1 : 0), nk = z < -0.30 ? ss(0.49, 0.67, y - (z + 0.37) * 0.25) : 0;
+    const hd1 = ss(0.6125, 0.7075, y + (-0.635 - z) * 0.5) * (z < -0.345 ? 1 : 0), nk = z < -0.30 ? ss(0.49, 0.67, y - (z + 0.37) * 0.25) : 0;
     const front = 1 - ss(-0.16, 0.24, z), leg = Math.max(ss(0.0, 0.055, torso(x, y, z)), ss(0.335, 0.265, y)), s = x > 0 ? 'R' : 'L', body = 1 - leg * (1 - nk);
     put('head', body * hd1); put('neck', body * (1 - hd1) * nk); put('chest', body * (1 - hd1) * (1 - nk) * front); put('hips', body * (1 - hd1) * (1 - nk) * (1 - front));
     const k = z > 0.06 ? 'hind' : 'fore', names = [1, 2, 3, 4].map((i) => `${k}${i}${s}`), pts = names.map((n) => P[n]), end = [pts[3][0], 0.02, pts[3][2] - 0.06];
@@ -111,11 +111,11 @@ function bakeLoki() {
     for (let i = 0; i <= steps; i++) {
       const t = i / steps, half = wide * (1 - 0.92 * t ** 1.6) * (i ? 1 : 0.8), sway = Math.sin(from + t * 5.2) * wave * t, m = p.clone().addScaledVector(side, sway).addScaledVector(n, 0.25 * sway);
       for (const e of [-1, 1]) { g.position.push(...m.clone().addScaledVector(side, e * half).toArray()); g.normal.push(...n.clone().addScaledVector(side, e * 0.45).normalize().toArray()); g.color.push(...c.map((v) => v * (0.75 + 0.75 * t))); }
-      if (i < steps) { const q = k0 + i * 2; g.index.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+      if (i < steps) { const q = k0 + i * 2; g.index.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } // the visible side is the one that looks at `n`: the other way round, the light comes from behind and they turn white
       w.y -= (0.9 / steps) * falls; w.normalize(); p.addScaledVector(w, long / steps);
     }
   };
-  const DARK = [0.0095, 0.0085, 0.0095], WARM = [0.0230, 0.0125, 0.0080], empty = () => ({ position: [], normal: [], color: [], index: [] });
+  const DARK = [0.0135, 0.0125, 0.0145], WARM = [0.0230, 0.0125, 0.0080], empty = () => ({ position: [], normal: [], color: [], index: [] });
   const fringe = (each, steps) => {
     seed = 77; const on = empty(), under = empty();
     for (const s of [1, -1]) {

@@ -3,7 +3,8 @@ extends SceneTree
 ##   godot --headless --path app -s res://setup/build_scarf.gd
 
 const OUT := "res://assets/meshes/"
-const DOGS := { "dog": Vector3(0, 1.105, -0.580), "loki": Vector3(0, 0.587, -0.492) } # the middle of the neck, where the band goes. All necks lean the same
+const DOGS := { "dog": Vector3(0, 1.105, -0.580), "loki": Vector3(0, 0.556, -0.458) } # the middle of the neck, where the band goes. All necks lean the same
+const LONG := { "dog": 0.190, "loki": 0.142 } # how far the triangle hangs: the strap of the chest must stay below it
 var MIDDLE: Vector3
 var _along := Vector3(0, 0.690, -0.724).normalized() # towards the head
 var _down := Vector3(0, -0.724, -0.690).normalized() # towards the throat
@@ -22,8 +23,8 @@ func _init() -> void:
 		MIDDLE = DOGS[dog]
 		_v = []; _bones = []; _weights = []; _faces = []
 		for name: String in ["BodyLow", "VestLow", "StrapLow"]: _take(dog + name)
-		_make(dog + "Scarf", 72, 8, 12)
-		_make(dog + "ScarfLow", 28, 4, 5)
+		_make(dog + "Scarf", LONG[dog], 72, 8, 12)
+		_make(dog + "ScarfLow", LONG[dog], 28, 4, 5)
 	print("BUILT")
 	quit()
 
@@ -63,7 +64,7 @@ func _sheet(from: int, rows: int, columns: int) -> void:
 			var i := from + r * columns + c
 			_index.append_array([i, i + 1, i + columns, i + 1, i + columns + 1, i + columns])
 
-func _make(name: String, around: int, across: int, rows: int) -> void:
+func _make(name: String, hangs: float, around: int, across: int, rows: int) -> void:
 	_at = []; _b = []; _w = []; _index = []
 	# The band: a roll of cloth, thicker in the middle and with a few folds
 	const WIDE := 0.036
@@ -93,7 +94,7 @@ func _make(name: String, around: int, across: int, rows: int) -> void:
 	var before := []
 	for r in rows + 1:
 		var k := float(r) / rows
-		var centre := MIDDLE - _along * (WIDE * 0.3 + 0.190 * k)
+		var centre := MIDDLE - _along * (WIDE * 0.3 + hangs * k)
 		for c in columns:
 			var angle := lerpf(-1.25, 1.25, float(c) / rows) * (1 - 0.97 * k)
 			var s := _skin(centre, _way(angle))

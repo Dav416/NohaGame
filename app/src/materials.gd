@@ -199,7 +199,7 @@ func furs(breed: String) -> Dictionary:
 		for part: String in ["coat", "liver", "ear", "nose", "eye", "tongue"]:
 			var was: Array = _recipes[get(part)] # the same recipes, so no other shader has to be prepared
 			f[part] = _pbr({ "nose": "#33242a", "eye": "#4c3b35" }.get(part, was[0]), was[1].merged(at, true).merged({ "maps": breed } if was[1].has("maps") else {}, true).merged({ "reflect": 0.3, "normal": 0.6, "rim": 0.35 } if part == "coat" else {}, true)) # sleek and dark
-		f.locks = _pbr("#fff", { "rough": 0.6, "reflect": 0.3, "colors": true, "double": true, "rim": 0.12, "through": 0.12 })
+		f.locks = _pbr("#fff", { "rough": 0.85, "reflect": 0.3, "colors": true, "double": true, "rim": 0.12, "through": 0.12 })
 		_furs[breed] = f
 	return _furs[breed]
 
@@ -212,7 +212,9 @@ func light_her(much: float, breed := "noha") -> void:
 	if much == _lit.get(breed, 0.0): return
 	_lit[breed] = much
 	var f := furs(breed)
-	for part: Array in [[f.liver, 1.1], [f.ear, 1.1], [f.coat, 0.65]]: # the head was the darkest
+	var parts := [[f.liver, 1.1], [f.ear, 1.1], [f.coat, 0.65 if breed == "noha" else 1.1]] # her head was the darkest; the others are of one grey
+	if f.has("locks"): parts.append([f.locks, 1.1])
+	for part: Array in parts:
 		for m: ShaderMaterial in [part[0], matte(part[0]), light(part[0])]: m.set_shader_parameter("color", Vector3.ONE * (1 + part[1] * much))
 
 ## Cheaper version of a material: matte, in plain colours or with the colour texture alone.

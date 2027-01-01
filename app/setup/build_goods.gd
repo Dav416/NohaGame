@@ -21,7 +21,7 @@ func _run() -> void:
 		var from := ANIMAL
 		if g.shelf == "breed":
 			var f := mat.furs(id)
-			mat.light_her(0.9 if id == "noha" else 2.4, id) # as in the portraits: their coats are dark
+			mat.light_her(0.9, id) # as in the portraits: their coats are dark
 			for part: Array in [["Body", f.coat], ["Head", f.liver], ["Jaw", f.liver], ["Ears", f.ear], ["Nose", f.nose], ["Eyes", f.eye], ["Fringe", f.get("locks")]]:
 				if part[1]: _piece(o, Noha.BREEDS[id].parts + part[0], part[1])
 		elif g.shelf == "statue":

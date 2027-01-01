@@ -8,6 +8,7 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 - S1. A system of achievements, "hacer ese sistema de logros para regalar varias razas y sus estatuilla coleccionables": data (metres, condition, prize), so that a breed is added without touching the rules.
 - S2. The first: "llegar a 2200 metros sin perder vida en modo libre dificultad difícil" gives "a 'Loki' un perro salchicha"; "si en competitivo logran el logro se da una estatuilla dorada de esa raza para tenerlo en una colección", besides the breed. Changed on 2027-01-01: "con 1000m sin golpes se consigue a Loki y la estatuilla se consigue con 1250 sin golpes", "Y la estatuilla solo en competitivo", "ganar la estatuilla da croquetas de premio" (L10).
 - S3. Loki looks like his photos: "es un salchicha blue, rojo fuego". Long body, short legs; almost black back, blue-grey head with a silver muzzle; fire on brows, sides of the muzzle, chest, legs and under the tail; long ears with wavy fringes, brown nose, dark eyes, long thin tail held high.
+- S8. Changed on 2027-01-01 after playing 0.11.2 (L12): "el color del cuerpo es como el gris que se ve en la cabeza, el color rojo que le pusiste quedo bien"; "El cuello de Loki recortarlo un poco, quedó muy largo"; "Al final de la escena las orejas de loki se ven con pelos blancos", which must not happen.
 - S4. Breeds and statuettes live in the collection. What is missing is an outline with its achievement. They are never sold. From there he chooses who he walks.
 - S5. "no cambiamos dificultad": with Loki the rules are the same.
 - S6 (proposals in docs/PLAN.md, told to the user without objection). Without losing life is without any hit until the goal: a bone does not mend it, and slipping does not count. During the walk he sees whether it still stands, and it is celebrated when it is done.
@@ -20,7 +21,8 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 - [x] T3 (S3, S5, S7) Loki in the game: choosing, framing, sounds, words. Inline.
 - [x] T4 (S2) The golden statuette. Inline.
 - [x] T5 (S4, S6) Collection, sign during the walk, celebration and panel. Inline.
-- [ ] T6 Trial APK 0.11.0 for the Redmi.
+- [ ] T6 Trial APK for the Redmi, now 0.11.3.
+- [x] T7 (S8) Grey body, shorter neck, no white locks. Inline. Trial APK 0.11.3; the user approves it in T6.
 
 ## Log
 
@@ -35,3 +37,5 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 - L9: for several achievements it was proposed, and not answered: one sign only, which passes to the next one that can still be won, and a screen with all of them and the best attempt at each. To decide when the second achievement is made.
 - L10 (2027-01-01), the user, before trying 0.11.1: "Hagamos esto, con 1000m sin golpes se consigue a Loki y la estatuilla se consigue con 1250 sin golpes", "Y la estatuilla solo en competitivo", "A bueno y ganar la estatuilla da croquetas de premio". He gave no amount: 1000 is an assumption (the trophy of 1000 m in competitive gives 400).
 - L11 (2027-01-01): two achievements, version 0.11.2 (code 24). The sign passes to the next one when one is won, so that part of L9 is done; the screen with all of them is still to decide. tests/fair.gd, with dangers, the veteran: Loki 35 % in hard (120 walks) and 20 % in competitive (150), the statuette 13.3 %. feats 40, goods 18, rewards 42, steps 47, setout 22, touch feats 26 and run 26.
+- L12 (2027-01-01), the user, after playing 0.11.2, with a picture of the end and two photos: "Loki quedó muy bien pero el pelaje es más gris, quedo de color negro, el color del cuerpo es como el gris que se ve en la cabeza, el color rojo que le pusiste quedo bien.", "El cuello de Loki recortarlo un poco, quedó muy largo", "Al final de la escena las orejas de loki se ven con pelos blancos". The store (feat/store) was merged into main and pushed the same day.
+- L13 (2027-01-01): T7 done, version 0.11.3 (code 25). The body has the grey of the head; the neck is 31 % shorter (0.42 to 0.29 m); his scarf hangs less, so that the strap does not show through it. The white locks: all their faces were wound against their normals, so they were lit from behind; feats.gd checks it now (3000 of 3000 wrong before, 0 after). Seen in pictures at the end in autumn and in the mountain, in the run and in the store. feats 42, goods 18, rewards 42, steps 47, lesson 24, keeps 13, dangers 39, setout 22, warm 6, touch 27 + 26 + 9 + 23 + 26. Frames per second on the Redmi are not measured.

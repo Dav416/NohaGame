@@ -74,6 +74,15 @@ func _init() -> void:
 	game._take_hit()
 	game.hp = Rules.MAX_HP
 	_is("a hit counts, even if life comes back", game.hits == 1)
+	# The locks of a breed are seen from both sides, and the one that looks along their normals has to be the visible one (clockwise). Otherwise the sun behind turns them white
+	for name: String in ["lokiFringe", "lokiFringeLow"]:
+		var a := (load("res://assets/meshes/%s.res" % name) as ArrayMesh).surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var wrong := 0
+		for i in range(0, index.size(), 3):
+			if (v[index[i + 1]] - v[index[i]]).cross(v[index[i + 2]] - v[index[i]]).dot(a[Mesh.ARRAY_NORMAL][index[i]] + a[Mesh.ARRAY_NORMAL][index[i + 1]] + a[Mesh.ARRAY_NORMAL][index[i + 2]]) > 0: wrong += 1
+		_is("%s: its locks face outwards (%d of %d do not)" % [name, wrong, index.size() / 3], wrong < index.size() / 3 * 0.02)
 	print("PASS" if _bad == 0 else "FAIL %d" % _bad)
 	quit(_bad)
 
