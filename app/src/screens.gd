@@ -6,6 +6,7 @@ signal gone ## out for a walk, or back to it
 signal left ## out of a run
 signal lesson_asked ## how to play, by playing
 signal paused
+signal again_asked ## the same walk from 0 m, from the pause
 signal mode_chosen(k: String)
 signal quality_chosen(k: String)
 signal defaults_asked
@@ -62,6 +63,7 @@ var _text := Look.Words.new("Cargando…", 18)
 var _modes := Look.Choice.new({ "free": "Libre", "competitive": "Competitivo" })
 var _levels := Look.Choice.new({ "easy": "Fácil", "free": "Normal", "hard": "Difícil" }) # of the free mode: see Rules.LEVELS
 var _go := Look.Tap.new("Salir a pasear", 20, 800, Color.WHITE)
+var _again := Look.Tap.new("Reiniciar", 18, 700, Look.CREAM, Look.pill(Color(0, 0, 0, 0.35), 25, 2, Look.CREAM))
 var _more: Array[Look.Tap] = []
 var _gift := Control.new() # what the run gave: medals, kibble and what comes next
 var _gift_words: Array[Look.Words] = [Look.Words.new("", 22, 800, Look.AMBER), Look.Words.new("", 16, 500, Look.PALE)]
@@ -340,12 +342,13 @@ func _make_panel() -> void:
 	_go.box.shadow_size = 11
 	_go.box.shadow_offset = Vector2(0, 5)
 	_go.tapped.connect(gone.emit)
+	_again.tapped.connect(again_asked.emit)
 	for one: Array in [["Cómo jugar", lesson_asked.emit], ["Configuración", _open_settings], ["Salir", left.emit], ["Trofeos", open_hall], ["Tienda", shop_asked.emit]]:
 		var t := Look.Tap.new(one[0], 17, 600)
 		t.underlined = true
 		t.tapped.connect(one[1])
 		_more.append(t)
-	for o: Control in [_title, _text, _layer(_gift, _draw_gift), _modes, _levels, _go] + _more: _panel.add_child(o)
+	for o: Control in [_title, _text, _layer(_gift, _draw_gift), _modes, _levels, _go, _again] + _more: _panel.add_child(o)
 	_gift.visible = false
 	for w in _gift_words:
 		w.centred = true
@@ -575,6 +578,7 @@ func _place_panel(without := 0) -> void:
 	_modes.visible = _ready_now and _mode != "pause"
 	_levels.visible = _modes.visible and kind in Rules.LEVELS and (without < 2 or _mode == "menu")
 	_go.visible = _ready_now
+	_again.visible = false
 	if _modes.visible:
 		var tight := _lying and _levels.visible # both in one row, if there is room
 		for c: Look.Choice in [_modes, _levels]:
@@ -599,6 +603,11 @@ func _place_panel(without := 0) -> void:
 		var h := 48.0 if _short else 54.0
 		_go.place(Rect2(from + (wide - w) / 2, y, w, h))
 		y += h
+		_again.visible = _mode == "pause"
+		if _again.visible:
+			y += 8 if _short else 12
+			_again.place(Rect2(from + (wide - w) / 2, y, w, h - 4))
+			y += h - 4
 	y += 6 if _short else 12
 	var row: Array[Look.Tap] = []
 	for t in _more:
@@ -627,7 +636,7 @@ func _place_panel(without := 0) -> void:
 		_panel.position = Vector2(size.x * 0.42, 0)
 		_panel.size = Vector2(size.x * 0.58, size.y)
 		var down := 8 + maxf(0, (size.y - 16 - y) / 2)
-		for o: Control in [_title, _text, _gift, _modes, _levels, _go] + _more: o.position.y += down
+		for o: Control in [_title, _text, _gift, _modes, _levels, _go, _again] + _more: o.position.y += down
 		_coin_panel.position.y += down
 	else:
 		y += (10 if _short else 30) + _edge.size.y

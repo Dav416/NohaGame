@@ -138,6 +138,7 @@ func _connect() -> void:
 	ui.lesson_asked.connect(_teach)
 	ui.coach.skipped.connect(_graduate)
 	ui.paused.connect(_pause)
+	ui.again_asked.connect(_again)
 	ui.settings_closed.connect(_listen)
 	ui.mode_chosen.connect(func(k: String) -> void:
 		kind = k
@@ -603,10 +604,17 @@ func _go() -> void:
 	elif store.read("noha-guide") == "" and not args.has("demo"): _teach()
 	else: _start()
 
+## The same walk from 0 m, without going through the menu: an achievement may be lost already. The pause has kept the record and the kibble.
+func _again() -> void:
+	if mode != "pause": return
+	sound.start()
+	_set_out(game is Lesson)
+
 func _pause() -> void:
 	if mode != "play" or game.phase == "lost": return
 	mode = "pause"
 	_keep()
+	if _broke(): world.sew(records.best(kind)) # he may start again from here
 	ui.gift(null, rewards)
 	sound.pause(true)
 	_swipes.clear()

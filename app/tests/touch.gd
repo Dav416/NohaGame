@@ -131,6 +131,7 @@ func _learn() -> void:
 			if what == "jump":
 				_main._pause()
 				_is("the pause hides the words", _main.mode == "pause" and not _ui.coach.visible and _ui._text.text == "Tutorial")
+				_is("and the tutorial can start again too", _ui._again.visible)
 				await _tap(_ui._go)
 				_is("and they come back", _main.mode == "play" and _ui.coach.visible)
 		if what in ["left", "right"] or l.slow() < 1:
@@ -178,6 +179,18 @@ func _play() -> void:
 	_is("and goes on", _main.mode == "play" and _main.game.dist > dist)
 	_back()
 	_is("the back button pauses", _main.mode == "pause")
+	_main.game._take_hit()
+	_main.game.dist = 120
+	_main._record = 100 # passed in this walk
+	_main._keep()
+	var had: int = _main.rewards.treats
+	var level: String = _main.kind
+	_is("the pause can start the walk again, apart from going on and leaving", _ui._again.visible and not _ui._again.get_global_rect().intersects(_ui._go.get_global_rect()) and not _ui._again.get_global_rect().intersects(_ui._more[2].get_global_rect()))
+	await _tap(_ui._again)
+	_is("from 0 m, with every heart and at the same level", _main.mode == "play" and _main.game.dist < 20 and _main.game.hp == 6 and _main.kind == level and _main.game.mode == level and not _ui._panel.visible and _ui._hud.visible)
+	_is("with sound", not _main.sound.paused)
+	_is("what was won stays, and is not paid twice", _main.rewards.treats == had and had >= 12 and _main.records.best(level) == 120 and _main._record == 120 and _main._prize.metres_pay < 12)
+	_back()
 	await _tap(_ui._more[2])
 	_is("leaves to the menu", _main.mode == "menu" and not _ui._hud.visible)
 	await _tap(_ui._go)
@@ -200,6 +213,7 @@ func _play() -> void:
 	_is("the gnome is only seen while she drags him", sliding and not _main.gnome.visible and _main.noha.visible)
 	await _wait(0.2)
 	_is("falls, and the panel comes", _main.mode == "end" and _ui._panel.visible and _ui._record)
+	_is("no starting again there: the big button does it", not _ui._again.visible)
 	_is("and nothing of the walk stays over the dog: hearts, metres, bar nor pause", not _ui._hud.visible)
 	_is("after the fall both have all their detail", _wears(_main.noha, "full") and _wears(_main.gnome, "full"))
 	var look: String = _main._look
@@ -340,6 +354,9 @@ func _win() -> void:
 	_main.game.dist = 1300
 	_main._tick(1 / 60.0)
 	_is("and a bone does not bring it back", not _main.rewards.owns("loki") and not _ui._feat_stands)
+	_main._pause()
+	await _tap(_ui._again)
+	_is("starting again from the pause does", _ui._feat.visible and _ui._feat_gives == "loki" and _ui._feat_stands and _main.game.mode == "hard" and _main.game.dist < 20)
 	walk.call("hard", 1010)
 	_main._record = 1011 # passed while Loki is being celebrated
 	_main._beaten = false

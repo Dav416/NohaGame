@@ -22,7 +22,7 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 - [x] T3 (S3, S5, S7) Loki in the game: choosing, framing, sounds, words. Inline.
 - [x] T4 (S2) The golden statuette. Inline.
 - [x] T5 (S4, S6) Collection, sign during the walk, celebration and panel. Inline.
-- [ ] T6 Trial APK for the Redmi, now 0.11.7.
+- [ ] T6 Trial APK for the Redmi, now 0.11.8.
 - [x] T7 (S8) Grey body, shorter neck, no white locks. Inline. Trial APK 0.11.3; the user approves it in T6.
 - [x] T8 (S9) Titles. Inline. The user approves it in T6.
 
@@ -46,3 +46,4 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 - L16 (2027-01-01), the user: "quitemos el contador, no me gusta". Taken out whole, with Run.worth() and its tests; the hearts and the metres are again as in 0.11.3. Version 0.11.5 (code 27).
 - L17 (2027-01-01), the user, with a picture of a record of 138 m with Loki in 0.11.5: "Me gusta como queda", and "Vi que se deformo la foto a la que normalmente se ve al final del juego". With a record the coin and the medals push the panel up, and Main._portrait() lowered the camera to fit the dog above it: 0.2 to 1.9 m under the ground, with both dogs. Now it looks further down instead, and never leaves the path, where a lamp came in between; the coin may cover half its height of the dog. touch run checks it with both dogs, the three lanes and six heights of the panel (seen failing first). The tip of his scarf no longer goes under the strap. Version 0.11.6 (code 28).
 - L18 (2027-01-01), the user, with a picture of the end in 0.11.6: "la final sobra la linea de meta, el botón de pausa también, los metros la lado de ese botón también, pues ya se muestra en el resumen, incluso los corazones vacíos también están de más". Screens.panel() hides the whole layer of the walk at the end, with the bone and the sign of the achievement; the pause keeps it. touch run checks it (seen failing first). Version 0.11.7 (code 29).
+- L19 (2027-01-01), the user: "en el menú de pausa del juego, agreguemos un botón de reiniciar, ya que tenemos logros que literalmente se pierden al perder una vida u otra cosa pues a futuro. [...] para que la persona, el usuario no tenga que darle salir y volver a darle a jugar, sino que una vez pueda reiniciar la partida." Main._again(), from Screens._again, only in the pause and without asking first, as "Salir" does. What the walk had given stays, and the sign of the achievement comes back. touch run, feats and lesson check it (seen failing first). Version 0.11.8 (code 30).
