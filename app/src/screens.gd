@@ -432,6 +432,7 @@ func panel(title: String, text: String, button: String, mode: String, record := 
 	_title.shadows = [[6, 16, Color(0, 0, 0, 0.667)], [3, 2, Color("#5a1206")]] if record else [[4, 18, Color(0, 0, 0, 0.667)]]
 	_triumph.visible = false if mode == "pause" else _triumph.visible
 	_panel.visible = true
+	if mode == "end": _hud.visible = false # the panel says it all, and the dog is seen whole
 	say(text, button)
 ## What a run gave goes in the panel, under its words. Null for none.
 func gift(run: Rewards.Run, all: Rewards) -> void:

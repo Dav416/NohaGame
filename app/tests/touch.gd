@@ -200,6 +200,7 @@ func _play() -> void:
 	_is("the gnome is only seen while she drags him", sliding and not _main.gnome.visible and _main.noha.visible)
 	await _wait(0.2)
 	_is("falls, and the panel comes", _main.mode == "end" and _ui._panel.visible and _ui._record)
+	_is("and nothing of the walk stays over the dog: hearts, metres, bar nor pause", not _ui._hud.visible)
 	_is("after the fall both have all their detail", _wears(_main.noha, "full") and _wears(_main.gnome, "full"))
 	var look: String = _main._look
 	_main._look = "normal"
@@ -226,7 +227,7 @@ func _play() -> void:
 	_is("and its medals", kept.has("free", 250) == (_main.game.dist >= 250) and _ui._gift_won.size() == _main._prize.won.size())
 	_is("everything fits in the panel", _ui._go.position.y > _ui._gift.position.y + _ui._gift.size.y)
 	await _tap(_ui._go)
-	_is("another try, now with something to beat", _main.mode == "play" and _ui._bar.visible and _main.game.hp == 6)
+	_is("another try, now with something to beat", _main.mode == "play" and _ui._hud.visible and _ui._bar.visible and _main.game.hp == 6)
 	_main._tick(1 / 60.0)
 	_is("with the gnome back and the scenery alive", _main.gnome.visible and not _main.stage.kept and _main.stage.scenery.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
 	for i in 6000: # and falls again
