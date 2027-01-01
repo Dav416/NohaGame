@@ -644,10 +644,10 @@ func _papers() -> void:
 		wears.append(Color(["#ffc933", "#e8263a", "#fff6e6", "#f0701c", "#ffe27a"][i % 5]).srgb_to_linear())
 	_confetti = _many(self, Shapes.plane(0.13, 0.085), Materials.scenery("paper", { "dyed": true }), places, wears, Stage.ACTORS)
 	_confetti.visible = false
-## from: at how many metres, or else at the mark.
-func celebrate(speed: float, from := -1.0) -> void:
+## from: at how many metres.
+func celebrate(speed: float, from: float) -> void:
 	_party = 0
-	_party_from = -(from if from >= 0 else goalpost)
+	_party_from = -from
 	_bits.clear()
 	for i in 160: _bits.append({ "x": (randf() - 0.5) * FLAG_WIDE, "y": 2.6 + randf() * 2, "vx": (randf() - 0.5) * 5, "vy": 1 + randf() * 3.5, "vz": speed * (0.75 + randf() * 0.75), "spin": 4 + randf() * 9 })
 func _rain(dt: float) -> void:

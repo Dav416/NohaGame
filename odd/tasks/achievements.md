@@ -29,3 +29,4 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 - L3 (2027-01-01): found on the way and fixed: the pictures of the prizes were loaded when setting out (setout), and the rim light shone on what faces the ground, which shows in so low a dog (pbr.gdshaderinc; Noha's menu changes in 0.22 % of its values).
 - L4 (2027-01-01): tests/fair.gd now says how many walks reach 2200 m unhurt: with dangers, the veteran 10 % in hard and 4 % in competitive, the skilled 10.7 % and 9.3 %, of 150 walks each.
 - L5 (2027-01-01): T6, APK 0.11.0 (code 22) built. It stays open until the user has tried it on the Redmi: frames per second with Loki are not measured.
+- L6 (2027-01-01): the native review (risk, reliability) of 1955a5d..3fa05d1 approved it with one warning, fixed afterwards: a record passed while the prize is being celebrated waits, and its confetti fell behind him. touch feats, now 21.

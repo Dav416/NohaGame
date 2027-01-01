@@ -476,7 +476,7 @@ func _overtake() -> void:
 	sound.cheer()
 	sound.bark(_dog_x * 0.3, 2)
 	_vibrate([50, 60, 120])
-	world.celebrate(game.speed)
+	world.celebrate(game.speed, game.dist)
 	_party = _clock + 2.6
 	ui.triumph(RECORD)
 

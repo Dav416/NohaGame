@@ -327,10 +327,17 @@ func _win() -> void:
 	_main._tick(1 / 60.0)
 	_is("and a bone does not bring it back", not _main.rewards.owns("loki") and not _ui._feat_stands)
 	walk.call("hard", 2230)
+	_main._record = 2231 # passed while Loki is being celebrated
+	_main._beaten = false
 	_main._tick(1 / 60.0)
 	_is("without a blow Loki is won, there and then", _main.rewards.owns("loki") and not _main.rewards.owns("gold_loki") and _main._prize.given == ["loki"])
 	_is("it is celebrated, and the sign goes", _ui._triumph_words.text == "¡Loki es tuyo!" and not _ui._feat.visible)
 	_is("it is on the disk before the walk ends", kept.call().owns("loki"))
+	for i in 200: # without falling
+		_main.game.hp = 6
+		_main._tick(1 / 60.0)
+		if _main._beaten: break
+	_is("a record passed meanwhile waits, and its confetti falls where he is", _main._beaten and absf(-_main.world._party_from - _main.game.dist) < 2 and _main.game.dist > 2240)
 	_is("she goes on walking", _main.noha.breed == "noha" and kept.call().worn("breed") == "noha")
 	walk.call("hard", 2230)
 	_is("once won, the hard one has no sign", not _ui._feat.visible)
