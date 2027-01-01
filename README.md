@@ -6,7 +6,7 @@ Hoy tiene dos paisajes (un parque en otoño y un bosque nevado) y dos modos sin 
 
 Hay dos versiones: el **prototipo** para el navegador, en `prototipo/`, que es lo que explica esta página, y la **app para Android** hecha en Godot, en `app/`: ver [la app nativa](docs/APP.md).
 
-El estado de cada etapa, lo que viene y cómo retomar el desarrollo están en el [plan por etapas](docs/PLAN.md). La investigación está en dos documentos: [optimización, realismo y paisajes](docs/OPTIMIZACION.md), y [online, pantalla dividida y tiendas](docs/ONLINE.md).
+El estado de cada etapa, lo que viene y cómo retomar el desarrollo están en el [plan por etapas](docs/PLAN.md). La investigación está en dos documentos: [optimización, realismo y paisajes](docs/OPTIMIZACION.md), y [online, pantalla dividida y tiendas](docs/ONLINE.md). También hay un [recuerdo de las primeras versiones](docs/historia/README.md), con imágenes.
 
 ## Cómo jugar
 
