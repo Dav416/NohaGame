@@ -1,6 +1,6 @@
 extends SceneTree
 ## Turns the models of the prototype, and what app/tools/bake.html took from it, into resources of Godot. After changing any of them:
-## Noha has a face of her own in the app: tools/noha/noha.sh makes it, and `-- noha` takes only her.
+## Noha has a face of her own in the app: tools/noha/noha.sh makes it, and `-- noha` takes only her. `-- loki` takes only him: see tools/loki/loki.sh.
 ##   node app/tools/studio.mjs app/tools/bake.html app/build/bake && godot --headless --path app -s res://setup/build_assets.gd
 
 const OUT := "res://assets/meshes/"
@@ -19,8 +19,19 @@ func _init() -> void:
 		print("BUILT")
 		quit()
 		return
+	if "loki" in OS.get_cmdline_user_args():
+		var him: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(here + "build/loki/loki.json"))
+		var all := FileAccess.get_file_as_bytes(here + "build/loki/loki.bin")
+		for part: String in him.parts: _mesh(part, him.parts[part], all)
+		rigs = JSON.parse_string(FileAccess.get_file_as_string("res://assets/rigs.json"))
+		rigs.loki = him.skeletons.loki
+		rigs.loki_head = { "at": him.headAt, "scale": him.headScale, "eyes": him.eyes }
+		_rigs(rigs)
+		print("BUILT")
+		quit()
+		return
 	var only := "noha" in OS.get_cmdline_user_args()
-	if only: rigs = JSON.parse_string(FileAccess.get_file_as_string("res://assets/rigs.json"))
+	rigs = JSON.parse_string(FileAccess.get_file_as_string("res://assets/rigs.json")) # those of the others stay
 	if not FileAccess.file_exists(here + "build/noha/noha.json"):
 		push_error("Noha is missing: run app/tools/noha/noha.sh first")
 		quit(1)

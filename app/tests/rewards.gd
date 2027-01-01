@@ -105,6 +105,22 @@ func _init() -> void:
 	_is("records from before win their medals", old.catch_up("free", 1200) and old.has("free", 1000) and not old.has("free", 1500))
 	_is("with their prizes, once", old.treats > 0 and not old.catch_up("free", 1200))
 	_is("numbers are easy to read", Rewards.number(1950) == "1950" and Rewards.number(12345) == "12\u00a0345" and Rewards.number(1000000) == "1\u00a0000\u00a0000")
+	var tried := Rewards.new("{\"treats\":50,\"won\":[\"free 250\"]}")
+	var as_it_was := tried.save()
+	for i in 3: # again and again
+		var walk := tried.run("hard")
+		walk.reach(300)
+		walk.reach(1200)
+		walk.undo()
+	_is("a walk given up leaves no kibble and no goals, however many times", tried.save() == as_it_was)
+	var usual := tried.run("hard")
+	_is("and its goals can still be won", usual.reach(600) and tried.has("free", 500) and tried.treats == 50 + usual.earned())
+	var brave := tried.run("competitive")
+	var had := tried.treats
+	brave.reach(1250)
+	brave.dare(1250, 0)
+	brave.undo()
+	_is("but the achievements stay, with what they gave", tried.owns("loki") and tried.owns("gold_loki") and tried.treats == had + Goods.LIST.gold_loki.treats and not tried.has("competitive", 250))
 	print("PASS" if _bad == 0 else "FAIL %d" % _bad)
 	quit(_bad)
 

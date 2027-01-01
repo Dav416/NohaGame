@@ -204,11 +204,12 @@ func _swell(g: Glide, level: float) -> void:
 func _play(lane: String, sound: String, level := 1.0, pace := 1.0) -> void:
 	if _voices.has(lane): _voices[lane].play_stream(_sounds[sound], 0, linear_to_db(level * _gains[sound]), pace)
 
+var voice := 1.0 ## how high the dog of now sounds
 ## She starts to pull towards `dir` (-1 or 1): the leash creaks tighter and tighter while she growls with the effort.
 func pull(dir: int) -> void:
 	if not live(): return
 	_hush()
-	_play("pulls", "pull_l" if dir < 0 else "pull_r")
+	_play("pulls", "pull_l" if dir < 0 else "pull_r", 1.0, voice)
 ## The leash throws him towards `dir`.
 func tug(dir: int) -> void:
 	if not live(): return
@@ -221,7 +222,7 @@ func crash() -> void:
 	_play("crashes", "crash_%d" % (randi() % 4))
 ## Barks once or twice. `pan`: -1 left, 1 right.
 func bark(pan := 0.0, times := 1) -> void:
-	if live(): _play("barks", "bark_%d_%d_%d" % [times, roundi(clampf(pan, -0.6, 0.6) / 0.2) + 3, randi() % 3])
+	if live(): _play("barks", "bark_%d_%d_%d" % [times, roundi(clampf(pan, -0.6, 0.6) / 0.2) + 3, randi() % 3], 1.0, voice)
 ## What falls, slips or crosses: "creak", "thud", "slide", "splash", or the animal by its name.
 func danger(what: String) -> void:
 	if live(): _play("barks" if Creature.KINDS.has(what) else "crashes", "danger_" + what, 1.0, 0.94 + 0.12 * randf())

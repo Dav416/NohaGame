@@ -1,17 +1,19 @@
 extends Node3D
 ## The game: joins the rules with what is seen and heard. See prototipo/src/main.js.
-## For tests, after `--`: --at=seconds [--dist=metres] [--route=landscape,landscape...] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--danger=type,look,lanes,side,seconds left, as in fall,falling,01,-1,0.5] [--cam=x,y,z,...] [--ui] [--lesson=step, and stops at the last moment of it] [--touch] [--treats=n] [--do=settings|hall|badge|shop|pause|end|triumph|pull] [--good=what is chosen in the store] [--mine, for the collection] [--wear=blue,scarf,fox] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
+## For tests, after `--`: --at=seconds [--dist=metres] [--route=landscape,landscape...] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--danger=type,look,lanes,side,seconds left, as in fall,falling,01,-1,0.5] [--cam=x,y,z,...] [--ui] [--lesson=step, and stops at the last moment of it] [--touch] [--treats=n] [--do=settings|hall|badge|shop|pause|end|triumph|pull] [--good=what is chosen in the store] [--mine, for the collection] [--wear=loki,blue,scarf,fox] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
 
 const LEAD := 2.3 # metres between the walker and the dog
 const GREETING := Vector3(0.62, -0.62, 2.6) # where the camera of the menu looks: almost straight at her face, and down on her
 const LOOKING_BACK := Vector3(1.35, -0.1, 2.6) # and the one of the end
+const GROUND := 0.1 # metres: a portrait whose camera would be lower than this is taken from LOW instead, looking further down
+const LOW := 0.3
+const BESIDE := 2.7 # metres from the middle of the path, at most: the lamps stand at 3.05, and would come in between
 const SHOWN := Vector3(1.25, -0.62, 1.9) # the one of the store, more from her side
-const HEAD_AND_CHEST := AABB(Vector3(-0.16, 0.45, -1.02), Vector3(0.32, 0.91, 1.22)) # what the menu frames of her
-const ANIMALS := { "squirrel": AABB(Vector3(-0.15, 0, -0.30), Vector3(0.3, 0.44, 0.86)), "fox": AABB(Vector3(-0.17, 0, -0.82), Vector3(0.34, 1.0, 1.85)) } # and the store, of each animal
-const FACE := Vector3(0, 1.225, 1.242) # where her head is once she has turned back, from the place she had ahead of him
+const ANIMALS := { "squirrel": AABB(Vector3(-0.15, 0, -0.30), Vector3(0.3, 0.44, 0.86)), "fox": AABB(Vector3(-0.17, 0, -0.82), Vector3(0.34, 1.0, 1.85)), "gold_loki": AABB(Vector3(-0.3, 0, -0.95), Vector3(0.6, 1.1, 1.77)) } # what the store frames of each animal, and of each statuette
 const BUDGET := 10.0 # ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
 const ENOUGH := 16.7 # medium is worth it even without that margin
 const KINDS := { "easy": ["Modo libre, fácil", "Para relajarse: va despacio. Solo da croquetas, y pocas."], "free": ["Modo libre, normal", "Sin final y tranquilo. Se complica poco a poco."], "hard": ["Modo libre, difícil", "Más rápido y con menos respiro."], "competitive": ["Modo competitivo", "Sin final. Se acelera el doble de rápido."] }
+const TITLE := "Noha Game" # of the game. At the end of a walk, the panel says the name of the dog instead
 const RECORD := "¡Nuevo récord!"
 const KEYS := { KEY_LEFT: "left", KEY_A: "left", KEY_RIGHT: "right", KEY_D: "right", KEY_UP: "jump", KEY_W: "jump", KEY_SPACE: "jump", KEY_DOWN: "duck", KEY_S: "duck" }
 
@@ -20,10 +22,13 @@ var store := Store.new()
 var records: Records
 var rewards: Rewards
 var _prize: Rewards.Run = null # what the run of now has given
+var _feat := "" # the achievement that can still be won in it
 var stage: Stage
 var mat: Materials
 var world: World
-var noha: Noha
+var noha: Noha ## the dog of now, of any breed
+var _dogs := {} # breed: Noha. Only those that have been chosen
+var _statues := {} # its name in Goods: node
 var gnome: Gnome
 var game: Rules
 var ui: Screens
@@ -133,6 +138,7 @@ func _connect() -> void:
 	ui.lesson_asked.connect(_teach)
 	ui.coach.skipped.connect(_graduate)
 	ui.paused.connect(_pause)
+	ui.again_asked.connect(_again)
 	ui.settings_closed.connect(_listen)
 	ui.mode_chosen.connect(func(k: String) -> void:
 		kind = k
@@ -146,8 +152,8 @@ func _connect() -> void:
 	ui.shop_asked.connect(func() -> void:
 		if mode == "end": _leave()
 		ui.open_shop())
-	ui.shop.tried.connect(func(look: Dictionary, animal: bool) -> void:
-		_looked = look.prey if animal else ""
+	ui.shop.tried.connect(func(look: Dictionary, instead: String) -> void:
+		_looked = instead
 		_put_on(look))
 	ui.shop.traded.connect(func(bought: bool) -> void:
 		if not args.has("at"): store.write("noha-rewards", rewards.save())
@@ -169,9 +175,8 @@ func _load() -> void:
 	await get_tree().process_frame
 	world = World.new(stage, mat)
 	add_child(world)
-	noha = Noha.new(rigs.dog, mat)
+	_bring(rewards.worn("breed"))
 	gnome = Gnome.new(rigs.gnome, mat)
-	add_child(noha)
 	add_child(gnome)
 	stage.dress(world, world.floor)
 	_put_on(_worn()) # so that the animal is made now
@@ -193,7 +198,7 @@ func _load() -> void:
 	_snap = true
 	_tick(0.001)
 	ui.kind = kind
-	ui.panel("Noha", _about(), "Salir a pasear", "menu")
+	ui.panel(TITLE, _about(), "Salir a pasear", "menu")
 	world.sew(records.best(kind))
 	ui.ready_to_play(not fixed)
 	if args.has("at"):
@@ -206,12 +211,34 @@ func _load() -> void:
 ## shelf: what goes on it. See Goods.
 func _put_on(look: Dictionary) -> void:
 	mat.dye(mat.vest, Goods.LIST[look.harness].color)
-	noha.show_part("dogScarf", look.clothes == "scarf")
+	_bring(look.breed)
+	noha.scarf(look.clothes == "scarf")
 	world.hunt(look.prey)
 func _worn() -> Dictionary:
 	var look := {}
 	for shelf: String in Goods.SHELVES: look[shelf] = rewards.worn(shelf)
 	return look
+
+## The dog that is walked. Each breed is made the first time it is wanted, for its pictures are big.
+func _bring(breed: String) -> void:
+	if noha and noha.breed == breed: return
+	var before := noha
+	var fresh := not _dogs.has(breed)
+	if fresh:
+		_dogs[breed] = Noha.new((load("res://assets/rigs.json") as JSON).data[Noha.BREEDS[breed].parts], mat, breed)
+		add_child(_dogs[breed])
+	noha = _dogs[breed]
+	for d: Noha in _dogs.values(): d.visible = d == noha
+	ui.coach.dog = [Goods.LIST[breed].name, "o" if Goods.LIST[breed].him else "a"]
+	sound.voice = noha.how.voice
+	if before == null: return
+	noha.update(0.001, 0, Vector2(_dog_x, -game.dist - LEAD), 0, 0, 0.45, -0.2)
+	if fresh: # drawn in all its versions, out of sight, or the next walk would stop to prepare them
+		for v: String in Character.VERSIONS:
+			noha.wear(v)
+			stage.frame()
+			RenderingServer.force_draw(false)
+	_dress()
 
 ## A frozen moment, to compare it with the same one of the prototype.
 func _freeze() -> void:
@@ -275,6 +302,9 @@ func _freeze() -> void:
 			ui.open_hall()
 			ui._hall._blocks.free[2][int(args.get("badge", 0))].tapped.emit()
 		"pause": _pause()
+		"again":
+			_pause()
+			ui._ask_again()
 		"end": # falls, and the panel has time to come and settle
 			if mode == "menu": _start()
 			while mode != "end": _tick(1 / 60.0)
@@ -388,7 +418,7 @@ func _recall() -> bool:
 
 ## Draws one of everything once, so nothing has to be prepared in the middle of a run.
 func _warm_up(first: bool) -> void:
-	noha.show_part("dogScarf", true) # he may buy it later
+	noha.scarf(true) # he may buy it later
 	var back := world.warm_up(camera.global_position - camera.global_basis.z * 6)
 	var all := World.THINGS + 2.0 * Character.VERSIONS.size() # each one is a shader or a few
 	for i in World.THINGS:
@@ -443,20 +473,42 @@ func _finish(title: String, text: String, button: String) -> void:
 	var metres := floori(game.dist)
 	world.sew(records.best(kind)) # while he reads the panel, and not on setting out
 	ui.gift(_prize, rewards)
-	if _broke(): ui.panel(RECORD, "Llegaste a %d m. %s" % [metres, "Superaste tu récord de %d m." % _record if _record else "Es tu primer récord."], button, mode, true)
+	if _broke(): ui.panel(Goods.LIST[noha.breed].name, RECORD + " Llegaste a %d m. %s" % [metres, "Superaste tu récord de %d m." % _record if _record else "Es tu primer récord."], button, mode, true)
 	else: ui.panel(title, text, button, mode)
 
 func _overtake() -> void:
-	if not _record or _beaten or game.dist <= _record: return
+	if not _record or _beaten or game.dist <= _record or _clock < _party: return # one party at a time
 	_beaten = true
 	_shake = 0.6
 	_kick = 1
 	sound.cheer()
 	sound.bark(_dog_x * 0.3, 2)
 	_vibrate([50, 60, 120])
-	world.celebrate(game.speed)
+	world.celebrate(game.speed, game.dist)
 	_party = _clock + 2.6
 	ui.triumph(RECORD)
+
+## An achievement, if it has just been done: it is celebrated there and then, and kept at once.
+func _dare() -> void:
+	if _prize == null or args.has("demo") or game.phase == "walk": return
+	if _feat: ui.daring(minf(1, game.dist / Feats.LIST[_feat].at), Feats.stands(_feat, game.hits))
+	var won := _prize.dare(game.dist, game.hits)
+	if won.is_empty(): return
+	if not args.has("at"): store.write("noha-rewards", rewards.save())
+	_sign(Feats.pending(kind, rewards)) # only one sign: it passes to the next
+	_shake = 0.6
+	_kick = 1
+	sound.cheer()
+	_vibrate([50, 60, 120])
+	world.celebrate(game.speed, game.dist)
+	_party = _clock + 2.6
+	var g: Dictionary = Goods.LIST[won[0]]
+	ui.triumph("¡Estatuilla dorada!" if g.shelf == "statue" else "¡%s es %s!" % [g.name, "tuyo" if g.him else "tuya"], "good_" + won[-1])
+
+## The achievement that the sign of the walk shows, or "" for none.
+func _sign(feat: String) -> void:
+	_feat = feat
+	ui.dare(feat, Feats.missing(feat, kind, rewards)[-1] if feat else "")
 
 ## Milliseconds buzzing and quiet, in turns.
 func _vibrate(pattern: Array) -> void:
@@ -520,6 +572,7 @@ func _set_out(lesson: bool) -> void:
 	mode = "play"
 	_party = 0
 	ui.play(_record > 0, lesson)
+	_sign("" if lesson else Feats.pending(kind, rewards))
 	ui.hearts(game.hp)
 	_dress()
 
@@ -535,7 +588,7 @@ func _clear() -> void:
 ## From the pause back to the start. The pause has already kept the record.
 func _leave() -> void:
 	mode = "menu"
-	_finish("Noha", _about(), "Salir a pasear")
+	_finish(TITLE, _about(), "Salir a pasear")
 	game = Rules.new("free", 5)
 	world.reset()
 	world.mark(0)
@@ -553,6 +606,18 @@ func _go() -> void:
 		ui.coach.visible = game is Lesson
 	elif store.read("noha-guide") == "" and not args.has("demo"): _teach()
 	else: _start()
+
+## The same walk from 0 m, without going through the menu: an achievement may be lost already. What the pause has kept of this one, the record and the kibble, goes back.
+func _again() -> void:
+	if mode != "pause": return
+	if _prize and not args.has("demo"):
+		_prize.undo()
+		records.all[game.mode] = mini(_record, records.best(game.mode))
+		if not args.has("at"):
+			store.write("noha-rewards", rewards.save())
+			store.write("noha-records", records.save())
+	sound.start()
+	_set_out(game is Lesson)
 
 func _pause() -> void:
 	if mode != "play" or game.phase == "lost": return
@@ -692,7 +757,7 @@ func _react() -> void:
 				for i in 14: world.puff(game.x + (randf() - 0.5) * 0.5, 0.06, z, 0.4, 1.7)
 			"held":
 				ui.tug(0)
-				_call("¡La frenaste!")
+				_call("¡Lo frenaste!" if Goods.LIST[noha.breed].him else "¡La frenaste!")
 			"lost":
 				ui.quiet()
 				_dress()
@@ -744,6 +809,7 @@ func _tick(dt: float, by_itself := false) -> void:
 		_press = {}
 		_react()
 		if game is Lesson: _learn()
+		_dare()
 		_overtake()
 	var over := game.phase == "lost"
 	var end := Ending.at(_end_t + dt - _fall.stops) if over else {}
@@ -765,7 +831,7 @@ func _tick(dt: float, by_itself := false) -> void:
 	var turned: float = end.get("turned", 0.0)
 	var lead := LEAD + 0.45 * _burst - 0.5 * turned # she stretches the leash when she bolts
 	noha.update(dt, 1.1 if turned > 0.02 and turned < 0.98 else speed, Vector2(_dog_x, -dist - lead), _dog_dx, turned, tired, 0.0 if over else -0.2 if mode == "menu" else clampf((_prey_x - _dog_x) * 0.3, -0.5, 0.5)) # in the menu, at whoever is playing
-	mat.light_her(turned)
+	mat.light_her(turned, noha.breed)
 	gnome.update(dt, speed, Vector3(game.x, game.y, -dist), dx, game.duck > 0, game.yank.dir if game.yank else 0, _dog_x, over)
 	# Once they stop only she is seen: the gnome is out of the picture, and what is behind her becomes one
 	var close: bool = end.get("close", false)
@@ -799,10 +865,17 @@ func _tick(dt: float, by_itself := false) -> void:
 	if mode == "play" and end.get("done", false):
 		mode = "end"
 		if _broke() and not _beaten: sound.cheer() # the first one, which had no flag to pass
-		_finish("¡Al suelo!", "Noha te arrastró %d m. Tu récord: %d m." % [floori(game.dist), _record], "Intentar otra vez")
+		_finish(Goods.LIST[noha.breed].name, "¡Al suelo! Te arrastró %d m. Tu récord: %d m." % [floori(game.dist), _record], "Intentar otra vez")
 
 func _prey(dt: float, dist: float, over: bool) -> void:
 	var s := world.prey
+	for id: String in _statues: _statues[id].visible = id == _looked
+	if _looked and Goods.LIST[_looked].shelf == "statue":
+		s.visible = false
+		if not _statues.has(_looked): _statues[_looked] = _cast(_looked)
+		_statues[_looked].position = Vector3(0, 0, -dist - LEAD)
+		_statues[_looked].rotation.y = sin(_clock * 0.5) * 0.5 # so that the light runs over the gold
+		return
 	if _looked: # in the store, in her place
 		s.visible = true
 		if s is Creature: s.pose(_clock, Vector3(0, 0, -dist - LEAD))
@@ -825,16 +898,32 @@ func _prey(dt: float, dist: float, over: bool) -> void:
 	s.position = Vector3(_prey_x, hop, -z)
 	s.rotation = Vector3(cos(_clock * 11) * 0.25, 0, 0)
 
+## A golden statuette on its base.
+func _cast(id: String) -> Node3D:
+	var o := Node3D.new()
+	add_child(o)
+	world._solid(o, id + "Dog", mat.gold)
+	world._solid(o, id + "Base", mat.plinth)
+	return o
+
 ## In the menu and, on a phone, under the panel of the end: all of her head and chest in the room that is left, above the title or, on its side, next to it.
+## The higher the panel, the lower the camera has to be to leave her above it: before going under the ground, it looks down instead. And before leaving the path, it looks more from the front.
 ## x, z: where she stands. way: 1 when she looks ahead, -1 when she looks back. looks: where the camera looks, as if she looked ahead. box: what has to be seen.
-func _portrait(x: float, z: float, way: float, looks: Vector3, box := HEAD_AND_CHEST) -> Array[Vector3]:
-	var aside := looks.normalized()
-	var sideways := aside.cross(Vector3.UP).normalized()
+func _portrait(x: float, z: float, way: float, looks: Vector3, box: AABB = noha.how.seen, room := ui.room()) -> Array[Vector3]:
 	var points: Array[Vector3] = []
 	for px: float in [box.position.x, box.end.x]:
-		for py: float in [box.position.y, box.end.y if way > 0 else 1.28]: # from above, the top of her head needs more room
+		for py: float in [box.position.y, box.end.y if way > 0 else noha.how.top]: # from above, the top of her head needs more room
 			for pz: float in [box.position.z, box.end.z]: points.append(Vector3(px, py, pz))
-	var at := Framing.stand_at(points, sideways, sideways.cross(aside), aside, ui.room(), camera.fov, stage.aspect())
+	var stand := func(aside: Vector3) -> Vector3:
+		var sideways := aside.cross(Vector3.UP).normalized()
+		return Framing.stand_at(points, sideways, sideways.cross(aside), aside, room, camera.fov, stage.aspect())
+	var at: Vector3 = stand.call(looks.normalized())
+	var lowest := LOW if at.y < GROUND else GROUND
+	while (at.y < lowest and looks.y > -4) or (absf(x + way * at.x) > BESIDE and looks.x > 0):
+		if at.y < lowest: looks.y -= 0.05
+		if absf(x + way * at.x) > BESIDE: looks.x = maxf(0, looks.x - 0.05) # more from the front
+		at = stand.call(looks.normalized())
+	var aside := looks.normalized()
 	var out: Array[Vector3] = []
 	for v: Vector3 in [at, at + aside * 3]: out.append(Vector3(x + way * v.x, v.y, z + way * v.z))
 	return out
@@ -846,11 +935,11 @@ func _view(dt: float, dist: float, speed: float, close: bool) -> void:
 	var rush := maxf(_burst, sin(_kick * PI) * 0.8)
 	var phone := tall or ui.size.y <= 480
 	var to: Array[Vector3]
-	if mode == "menu" and ui.shop.visible: to = _portrait(0, -dist - LEAD, 1, SHOWN, ANIMALS[_looked] if _looked else HEAD_AND_CHEST)
+	if mode == "menu" and ui.shop.visible: to = _portrait(0, -dist - LEAD, 1, SHOWN, ANIMALS[_looked] if _looked else noha.how.seen)
 	elif mode == "menu": to = _portrait(0, -dist - LEAD, 1, GREETING)
 	elif mode == "end" and phone: to = _portrait(_dog_x, noha.position.z, -1, LOOKING_BACK)
 	elif close:
-		var face := Vector3(_dog_x, 0, -dist - LEAD) + FACE
+		var face: Vector3 = Vector3(_dog_x, 0, -dist - LEAD) + noha.how.face
 		if tall: # far enough for her nose, which goes 1.06 m to the left as she turns, and looking a little to that side to go no further
 			var half := tan(deg_to_rad(40 * 1.32) / 2) * stage.aspect() # of what is seen, for each metre away
 			to = [face + Vector3(0.32, 0.02, maxf(2.5, 0.86 / half - 0.45)), face + Vector3(-0.2, -0.13, -0.45)]

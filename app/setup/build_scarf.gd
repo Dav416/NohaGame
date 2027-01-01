@@ -1,9 +1,11 @@
 extends SceneTree
-## Noha's scarf: a band around her neck, a triangle over her chest and a knot behind, laid over her body and her harness. Each point moves with the piece of her it rests on.
+## The scarf of each dog: a band around the neck, a triangle over the chest and a knot behind, laid over the body and the harness. Each point moves with the piece of the dog it rests on.
 ##   godot --headless --path app -s res://setup/build_scarf.gd
 
 const OUT := "res://assets/meshes/"
-const MIDDLE := Vector3(0, 1.105, -0.580) # of the neck, where the band goes
+const DOGS := { "dog": Vector3(0, 1.105, -0.580), "loki": Vector3(0, 0.556, -0.458) } # the middle of the neck, where the band goes. All necks lean the same
+const LONG := { "dog": 0.190, "loki": 0.122 } # how far the triangle hangs: the strap of the chest must stay below it
+var MIDDLE: Vector3
 var _along := Vector3(0, 0.690, -0.724).normalized() # towards the head
 var _down := Vector3(0, -0.724, -0.690).normalized() # towards the throat
 var _v := PackedVector3Array()
@@ -17,9 +19,12 @@ var _w := PackedFloat32Array()
 var _index := PackedInt32Array()
 
 func _init() -> void:
-	for name: String in ["dogBodyLow", "dogVestLow", "dogStrapLow"]: _take(name)
-	_make("dogScarf", 72, 8, 12)
-	_make("dogScarfLow", 28, 4, 5)
+	for dog: String in DOGS:
+		MIDDLE = DOGS[dog]
+		_v = []; _bones = []; _weights = []; _faces = []
+		for name: String in ["BodyLow", "VestLow", "StrapLow"]: _take(dog + name)
+		_make(dog + "Scarf", LONG[dog], 72, 8, 12)
+		_make(dog + "ScarfLow", LONG[dog], 28, 4, 5)
 	print("BUILT")
 	quit()
 
@@ -59,7 +64,7 @@ func _sheet(from: int, rows: int, columns: int) -> void:
 			var i := from + r * columns + c
 			_index.append_array([i, i + 1, i + columns, i + 1, i + columns + 1, i + columns])
 
-func _make(name: String, around: int, across: int, rows: int) -> void:
+func _make(name: String, hangs: float, around: int, across: int, rows: int) -> void:
 	_at = []; _b = []; _w = []; _index = []
 	# The band: a roll of cloth, thicker in the middle and with a few folds
 	const WIDE := 0.036
@@ -89,7 +94,7 @@ func _make(name: String, around: int, across: int, rows: int) -> void:
 	var before := []
 	for r in rows + 1:
 		var k := float(r) / rows
-		var centre := MIDDLE - _along * (WIDE * 0.3 + 0.190 * k)
+		var centre := MIDDLE - _along * (WIDE * 0.3 + hangs * k)
 		for c in columns:
 			var angle := lerpf(-1.25, 1.25, float(c) / rows) * (1 - 0.97 * k)
 			var s := _skin(centre, _way(angle))
@@ -146,7 +151,9 @@ func _make(name: String, around: int, across: int, rows: int) -> void:
 	a[Mesh.ARRAY_BONES] = _b
 	a[Mesh.ARRAY_WEIGHTS] = _w
 	a[Mesh.ARRAY_INDEX] = _index
-	a[Mesh.ARRAY_CUSTOM0] = _at.to_byte_array().to_float32_array() # the pattern sticks to the cloth
+	var at_hers := _at.duplicate() # the pattern sticks to the cloth, and is drawn around the neck of Noha: see Materials.SPOTS
+	for i in at_hers.size(): at_hers[i] += DOGS.dog - MIDDLE
+	a[Mesh.ARRAY_CUSTOM0] = at_hers.to_byte_array().to_float32_array()
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	m.resource_name = name

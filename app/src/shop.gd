@@ -1,7 +1,7 @@
 class_name Shop extends Control
 ## The store and the collection: the same shelves, to buy from in one and to choose from in the other. It leaves room for Noha, who tries on what is chosen. See Goods.
 
-signal tried(look: Dictionary, animal: bool) ## shelf: what to show on it. animal: what she chases is seen instead of her
+signal tried(look: Dictionary, instead: String) ## shelf: what to show on it. instead: an animal or a statuette that is seen in the place of the dog, or none
 signal traded(bought: bool) ## something to remember: he bought it, or changed what is worn
 signal closed
 
@@ -26,7 +26,7 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	_views.value = "shop"
 	_shelves.value = shelf
-	_views.chosen.connect(func(_v: String) -> void: _open_shelf(shelf))
+	_views.chosen.connect(func(_v: String) -> void: _open_shelf(shelf if shelf in Goods.shelves(_selling()) else "harness"))
 	_shelves.chosen.connect(_open_shelf)
 	_act.tapped.connect(_do)
 	_done.underlined = true
@@ -44,7 +44,7 @@ func open() -> void:
 	_open_shelf("harness")
 func close() -> void:
 	visible = false
-	tried.emit(_worn(), false)
+	tried.emit(_worn(), "")
 	closed.emit()
 
 func _selling() -> bool: return _views.value == "shop"
@@ -57,19 +57,21 @@ func _open_shelf(s: String) -> void:
 	shelf = s
 	_shelves.value = s
 	var here := Goods.on(shelf, _selling())
+	_shelves.only = Goods.shelves(_selling())
 	_choose(all.worn(shelf) if all.worn(shelf) in here else here[0])
 
 func _choose(id: String) -> void:
 	chosen = id
 	var look := _worn()
 	if _selling() or all.owns(id): look[shelf] = id
-	tried.emit(look, shelf == "prey")
+	tried.emit(look, look.prey if shelf == "prey" else id if shelf in Goods.KEPT and all.owns(id) else "")
 	_show()
 
 func _do() -> void:
 	if not all.owns(chosen):
 		if not _selling():
 			_views.value = "shop"
+			_shelves.only = Goods.shelves(true)
 			_choose(chosen)
 			return
 		if not all.buy(chosen): return
@@ -79,7 +81,7 @@ func _do() -> void:
 		else: all.wear(chosen)
 		traded.emit(false)
 		if all.worn(shelf) == "": # seen without it
-			tried.emit(_worn(), false)
+			tried.emit(_worn(), "")
 			_show()
 			return
 	_choose(chosen)
@@ -87,19 +89,26 @@ func _do() -> void:
 func _show() -> void:
 	var g: Dictionary = Goods.LIST[chosen]
 	var on := all.worn(shelf) == chosen
-	var missing: int = g.price - all.treats
+	var price := Goods.price(chosen)
+	var missing := price - all.treats
 	_have.text = Rewards.number(all.treats)
 	_have.accessibility_name = "Tienes %s croquetas" % _have.text
 	_name.text = g.name
-	_tells.text = g.tells if _selling() or all.owns(chosen) else "Cuesta %s croquetas en la tienda." % Rewards.number(g.price)
+	_tells.text = g.tells if _selling() or all.owns(chosen) else Goods.asks(chosen) if g.has("feat") else "Cuesta %s croquetas en la tienda." % Rewards.number(price)
 	_act.disabled = false
-	var says := "Comprar por %s" % Rewards.number(g.price)
-	if all.owns(chosen):
+	var says := "Comprar por %s" % Rewards.number(price)
+	if all.owns(chosen) and shelf in Goods.KEPT:
+		says = "Ganada"
+		_act.disabled = true
+	elif all.owns(chosen):
 		says = "Usar"
 		if on and Goods.START[shelf] == "": says = "Quitar"
 		elif on:
 			says = "En uso"
 			_act.disabled = true
+	elif g.has("feat"):
+		says = "Falta el logro"
+		_act.disabled = true
 	elif not _selling(): says = "Ver en la tienda"
 	elif missing > 0:
 		says = "Te faltan %s" % Rewards.number(missing)
@@ -126,16 +135,16 @@ func arrange(whole: Vector2, edge: Rect2, short: bool) -> void:
 	# From the top of the plate, and then all of it down to its place
 	var y := 8.0 if _lying else 14.0
 	for c: Look.Choice in [_views, _shelves]:
-		c.narrow = whole.x < 350
-		c.letters = 15 if whole.x < 350 else 17
+		c.narrow = whole.x < 350 or _lying
+		c.letters = 15 if whole.x < 350 or _lying else 17
 	_views.arrange()
 	_views.position = Vector2(x, y)
 	_have.fit(_have.across(_have.text) + 2)
 	_have.position = Vector2(x + wide - _have.size.x, y + (44 - _have.size.y) / 2)
 	y += 44 + gap / 2
-	_shelves.arrange()
+	_shelves.arrange(wide)
 	_shelves.position = Vector2(x, y)
-	y += 44 + gap
+	y += _shelves.size.y + gap
 	var here := Goods.on(shelf, _selling())
 	var one := minf(92, wide / COLUMNS)
 	for i in here.size():
@@ -182,15 +191,18 @@ class Tile extends Look.Tap:
 		id = p_id
 	func show_as(picked: bool, his: bool, on: bool, selling: bool) -> void:
 		_picked = picked; _his = his; _on = on; _selling = selling
-		accessibility_name = "%s, %s" % [Goods.LIST[id].name, "en uso" if on else "tuyo" if his else "%d croquetas" % Goods.LIST[id].price]
+		accessibility_name = "%s, %s" % [Goods.LIST[id].name, "en uso" if on else "tuyo" if his else "con un logro" if Goods.LIST[id].has("feat") else "%d croquetas" % Goods.price(id)]
 		queue_redraw()
 	func _draw() -> void:
 		draw_style_box(Look.pill(Color(1, 1, 1, 0.13 if _picked else 0.06), 14, 2 if _picked else 0, Look.AMBER), Rect2(Vector2.ZERO, size))
 		draw_texture_rect(Look.picture("good_" + id), Rect2((size.x - 58) / 2, 4, 58, 58), false, Color.WHITE if _his or _selling else Color(0, 0, 0, 0.6))
 		var f := Look.font(700)
-		var says := "En uso" if _on else "Tuyo" if _his else Rewards.number(Goods.LIST[id].price)
-		var wide := f.get_string_size(says, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		var bit := 0.0 if _his else 17.0
+		var says := "En uso" if _on else ("Ganada" if Goods.LIST[id].shelf in Goods.KEPT else "Tuyo" if Goods.LIST[id].get("him", true) else "Tuya") if _his else "Logro" if Goods.LIST[id].has("feat") else Rewards.number(Goods.price(id))
+		var px := 14
+		while px > 11 and f.get_string_size(says, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > size.x - 8: px -= 1
+		var wide := f.get_string_size(says, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var costs: bool = not _his and not Goods.LIST[id].has("feat")
+		var bit := 17.0 if costs else 0.0
 		var from := (size.x - wide - bit) / 2
-		if not _his: draw_texture_rect(Look.picture("treat"), Rect2(from, 66, 15, 15), false)
-		draw_string(f, Vector2(from + bit, 79), says, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Look.AMBER if _on else Look.CREAM)
+		if costs: draw_texture_rect(Look.picture("treat"), Rect2(from, 66, 15, 15), false)
+		draw_string(f, Vector2(from + bit, 79), says, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Look.AMBER if _on else Look.CREAM)

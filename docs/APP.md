@@ -55,7 +55,10 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 - **Tercer paisaje (0.4.0, aprobado):** a los 1200 m aparece el lago de montaña en primavera. Desde la 0.5.0 siguen el pueblo, la alta montaña y el parque de noche, aprobados en la 0.5.1. El prototipo todavía tiene dos paisajes.
 - **Final de la carrera más liviano (0.4.0, aprobado):** cuando Noha frena, la cámara corta directo a ella y se queda quieta. El paisaje se dibuja una sola vez, a resolución completa, y queda como una imagen detrás (`Stage.keep`); solo Noha se sigue moviendo, y su sombra se agrega sobre el camino. El gnomo ya no se ve en ese momento.
 - **Tres dificultades en el modo libre, con peligros (0.9.1):** desde ahí, Normal ya no usa los números del prototipo; ver [PLAN.md](PLAN.md#dificultades-del-modo-libre).
-- **Tienda y colección (0.10.0, por probar en el Redmi):** qué se vende está en `src/goods.gd`; la pantalla, en `src/shop.gd`, y las compras se guardan junto con las croquetas, en `src/rewards.gd`. Ver [Tienda](#tienda).
+- **Tienda y colección (0.10.0, aprobada en el Redmi):** qué se vende está en `src/goods.gd`; la pantalla, en `src/shop.gd`, y las compras se guardan junto con las croquetas, en `src/rewards.gd`. Ver [Tienda](#tienda).
+- **Logros, Loki y su estatuilla (0.11.10, aprobada para integrar):** ver [Logros y razas](#logros-y-razas).
+- **Títulos (0.11.10, aprobada para integrar):** el inicio dice «Noha Game» y el final del paseo, el nombre del perro. Al final no quedan los corazones, los metros, la barra ni la pausa: el resumen ya lo dice.
+- **Reiniciar (0.11.10, aprobada para integrar):** la pausa tiene un botón que empieza el mismo paseo desde 0 m, con las vidas completas y sin pasar por el menú. Se pierden las croquetas, las medallas y el récord del paseo que se deja, para que reiniciar no sirva para acumular; un logro ya ganado se conserva. Al salir, en cambio, todo queda guardado. En el tutorial, empieza el tutorial otra vez. Antes pregunta «¿Reiniciar?», con «Seguir» en su mismo lugar; dos toques rápidos no confirman y el botón atrás vuelve a la pausa.
 - **Botón de volver:** al terminar un paseo, lleva al inicio.
 - **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
 
@@ -139,9 +142,36 @@ El pañuelo se hace con `setup/build_scarf.gd`, apoyado sobre el cuerpo y el arn
 
 `tests/goods.gd` comprueba los precios, que nada se cobre dos veces y que lo comprado no se pierda. `tests/touch.gd`, con `--part=shop`, compra con el dedo.
 
+## Logros y razas
+
+Un logro es una meta en metros con una condición, y entrega razas o estatuillas, que no se venden. Hay dos, sin perder vida: llegar a 1000 m, en Difícil o en competitivo, da a Loki; llegar a 1250 m, solo en competitivo, da su estatuilla dorada y 1000 croquetas. El paseo muestra un solo cartel, el del más cercano, y al ganarlo pasa al siguiente. Un golpe lo pierde hasta el próximo paseo aunque un hueso cure; resbalar no cuenta. Los logros no cambian la dificultad.
+
+Para agregar otro:
+
+1. Anotarlo en `LIST`, en `src/feats.gd`, con sus metros, su condición y lo que da en cada modo.
+2. Anotar sus premios en `src/goods.gd`, con `feat` en lugar de `price`, y `treats` si trae croquetas.
+3. Una raza nueva necesita su modelo, con los mismos huesos que Noha, y su entrada en `BREEDS`, en `src/noha.gd`. La estatuilla sale de ese modelo con `setup/build_statue.gd`.
+4. Hacer las imágenes con `setup/build_goods.gd`; con nombres al final, hace solo esas.
+
+Para rehacer a Loki (necesita Blender 4.5; `keep` en lugar de 2048 conserva el pelaje):
+
+```bash
+app/tools/loki/loki.sh ~/loki 2048
+godot --headless --path app -s res://setup/build_assets.gd -- loki
+godot --headless --path app -s res://setup/build_scarf.gd
+godot --headless --path app -s res://setup/build_statue.gd
+godot --headless --path app -s res://setup/build_colors.gd -- loki_color
+godot --headless --path app --import
+```
+
+Qué tan difícil es lo dice `tests/fair.gd`: el jugador simulado que se ajustó con marcas reales gana a Loki en el 35 % de los paseos en Difícil y en el 20 % en competitivo, y la estatuilla, en el 13 % (120 y 150 paseos).
+
+`tests/feats.gd` comprueba las reglas, y `tests/touch.gd`, con `--part=feats`, gana los premios y elige a Loki con el dedo.
+
 ## Qué falta comprobar
 
-- **La 0.10.0 en el Redmi:** la tienda, el pañuelo al correr y los cuadros por segundo con el zorro.
+- **La 0.11.10 en el Redmi:** los cuadros por segundo con Loki, el cartel del logro durante el paseo y llegar de verdad a 1000 y 1250 m sin golpes.
+
 - **La 0.9.1 en el Redmi:** los cuadros por segundo del modo libre con peligros. La dificultad ya se aprobó, por ahora.
 - **La 0.8.1 en el Redmi:** que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
 - **Letra:** la app usa la del celular, como el navegador. Se comparó con la de Windows.

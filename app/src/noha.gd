@@ -1,5 +1,12 @@
 class_name Noha extends Character
-## The dog: how she walks, gallops, jumps, pants and lets her ears fly. See prototipo/src/noha.js.
+## The dog: how she walks, gallops, jumps, pants and lets her ears fly. See prototipo/src/noha.js. The other breeds move with the same bones.
+
+## parts: how the names of its meshes start. ring: where the leash is tied, at rest. quick: strides for each of hers. size: how much its body rises with them, next to hers. tail_up: it is held high, and wags from side to side.
+## seen: what the portraits frame, its head and chest. top: where its head ends from above. face: where its head is once it has turned back, from the place it had ahead of him. voice: how high it barks.
+const BREEDS := {
+	"noha": { "parts": "dog", "ring": Vector3(0, 1.045, -0.17), "quick": 1.0, "size": 1.0, "tail_up": false, "seen": AABB(Vector3(-0.16, 0.45, -1.02), Vector3(0.32, 0.91, 1.22)), "top": 1.28, "face": Vector3(0, 1.225, 1.242), "voice": 1.0 },
+	"loki": { "parts": "loki", "ring": Vector3(0, 0.525, -0.17), "quick": 1.3, "size": 0.6, "tail_up": true, "seen": AABB(Vector3(-0.15, 0.22, -0.84), Vector3(0.30, 0.56, 1.01)), "top": 0.730, "face": Vector3(0, 0.645, 1.085), "voice": 1.22 },
+}
 
 const PANTS := 5.0 ## times a second that she breathes, out and in: as in the recording behind prototipo/src/pant.js
 
@@ -33,6 +40,8 @@ const LEGS := [["hind", "L", 0.0, 0.0], ["hind", "R", 0.09, 0.5], ["fore", "L", 
 const REACH := { "hind": [-0.75, 0.35, -0.45, 0.2], "fore": [0.95, 0.35, -0.25, -0.2] } # stretched over an obstacle
 const TUCK := { "hind": [0.75, -0.9, 0.7, -0.2], "fore": [0.35, 0.9, -1.5, -0.4] }
 
+var breed := "noha"
+var how: Dictionary ## its line in BREEDS
 var phase := 0.0
 var t := 0.0
 var gallop := 0.0
@@ -50,11 +59,18 @@ var _ears: Array[Ear] = [Ear.new("L"), Ear.new("R")]
 var _tongue: Array[Swing] = [Swing.new(130, 9, -0.35, 0.9), Swing.new(95, 7, -0.5, 0.9)]
 var _sway: Array[Swing] = [Swing.new(110, 8, -0.6, 0.6), Swing.new(80, 6, -0.7, 0.7)]
 
-func _init(rig: Array, mat: Materials) -> void:
+func _init(rig: Array, mat: Materials, p_breed := "noha") -> void:
 	super(rig, self)
-	put(mat, "dogBody", mat.coat); put(mat, "dogStrap", mat.strap, false, false); put(mat, "dogVest", mat.vest, false, false); put(mat, "dogHead", mat.liver); put(mat, "dogJaw", mat.liver)
-	put(mat, "dogMouth", mat.mouth, false, false); put(mat, "dogTongue", mat.tongue); put(mat, "dogNose", mat.nose, true, false); put(mat, "dogEyes", mat.eye, true, false); put(mat, "dogEars", mat.ear, false, true, true)
-	put(mat, "dogScarf", mat.scarf, false, false)
+	breed = p_breed
+	how = BREEDS[breed]
+	var f := mat.furs(breed)
+	_add(mat, "Body", f.coat); _add(mat, "Strap", mat.strap, false, false); _add(mat, "Vest", mat.vest, false, false); _add(mat, "Head", f.liver); _add(mat, "Jaw", f.liver)
+	_add(mat, "Mouth", mat.mouth, false, false); _add(mat, "Tongue", f.tongue); _add(mat, "Nose", f.nose, true, false); _add(mat, "Eyes", f.eye, true, false); _add(mat, "Ears", f.ear, false, true, true)
+	_add(mat, "Scarf", mat.scarf, false, false)
+	if f.has("locks"): _add(mat, "Fringe", f.locks, false, false)
+
+func _add(mat: Materials, part: String, material: ShaderMaterial, tiny := false, casts := true, double := false) -> void: put(mat, how.parts + part, material, tiny, casts, double)
+func scarf(on: bool) -> void: show_part(how.parts + "Scarf", on)
 
 func jump() -> void:
 	if y <= 0:
@@ -79,7 +95,7 @@ func update(dt: float, speed: float, at: Vector2, dx: float, turned: float, tire
 	still = damp(still, 1.0 if speed < 0.15 else 0.0, 6, dt)
 	var g := gallop
 	var move := 1 - still
-	phase = fmod(phase + dt * lerpf(0.35 + speed * 0.62, 2.0 + speed * 0.065, g) * move, 1)
+	phase = fmod(phase + dt * lerpf(0.35 + speed * 0.62, 2.0 + speed * 0.065, g) * how.quick * move, 1)
 	var f := phase * TAU
 
 	if y > 0 or vy > 0:
@@ -108,7 +124,7 @@ func update(dt: float, speed: float, at: Vector2, dx: float, turned: float, tire
 	var pant := sin(t * TAU * PANTS) * tired
 	var pitch := air * (vy * 0.075)
 	lean = damp(lean, clampf(dx * 0.055, -0.4, 0.4), 9, dt)
-	shift("hips", -0.035 * g + 0.055 * bob * g + 0.012 * sin(f * 2) * (1 - g) * move + pant * 0.004)
+	shift("hips", (-0.035 * g + 0.055 * bob * g + 0.012 * sin(f * 2) * (1 - g) * move + pant * 0.004) * how.size)
 	turn("hips", 0.15 * flex + pitch + 0.03 * bob * g, -lean * 0.3, -lean * 0.45)
 	turn("chest", -0.27 * flex + pant * 0.012, -lean * 0.5, 0)
 	stretch("chest", Vector3.ONE * (1 + pant * 0.016))
@@ -118,13 +134,17 @@ func update(dt: float, speed: float, at: Vector2, dx: float, turned: float, tire
 	turn("head", 0.10 * flex - reach * 0.75 - pitch * 0.6 + pant * 0.035 - 0.02 - 0.10 * tired, -looks * 0.6, looks * 0.12 + 0.07 * sin(t * 0.9) * tired)
 	turn("jaw", -(0.10 + 0.16 * g + (0.26 + 0.07 * sin(t * TAU * PANTS)) * tired))
 	var wag := sin(t * (11 if tired else 15))
-	turn("tail1", 0.25 * g + 0.12 * flex, wag * lerpf(0.28, 0.12, g) * (1 + tired), 0)
-	turn("tail2", 0.15 * flex, wag * 0.3, 0)
+	if how.tail_up: # the faster, the lower behind
+		turn("tail1", 0.45 * g + 0.12 * flex, 0, wag * lerpf(0.22, 0.10, g) * (1 + tired))
+		turn("tail2", 0.25 * g + 0.15 * flex, 0, wag * 0.26)
+	else:
+		turn("tail1", 0.25 * g + 0.12 * flex, wag * lerpf(0.28, 0.12, g) * (1 + tired), 0)
+		turn("tail2", 0.15 * flex, wag * 0.3, 0)
 
 	position = Vector3(at.x, y, at.y)
 	rotation.y = PI * turned - lean * 0.9 * (1 - turned)
 	_bounce(dt, speed, dx, tired)
-	ring = place("chest", Vector3(0, 1.045, -0.17))
+	ring = place("chest", how.ring)
 
 func _bounce(dt: float, speed: float, dx: float, tired: float) -> void:
 	var up := bone_at("head").origin.y

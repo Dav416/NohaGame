@@ -1,6 +1,6 @@
 extends SceneTree
-## Plays with a finger, from the menu to the end of a run: every button, the settings, what is remembered and the back button. In four parts, to make each one short. It needs a window: without one nothing is drawn, and the load waits for that.
-##   godot --path app --resolution 393x800 -s res://tests/touch.gd -- --seed=7 --fixed --quality=low --dpr=1 --part=menu     (or --part=run, or --part=lesson, or --part=shop)
+## Plays with a finger, from the menu to the end of a run: every button, the settings, what is remembered and the back button. In five parts, to make each one short. It needs a window: without one nothing is drawn, and the load waits for that.
+##   godot --path app --resolution 393x800 -s res://tests/touch.gd -- --seed=7 --fixed --quality=low --dpr=1 --part=menu     (or --part=run, or --part=lesson, or --part=shop, or --part=feats)
 ## The memory of this computer's game is put back at the end.
 
 var _main: Node3D
@@ -18,6 +18,7 @@ func _run() -> void:
 	var run := "--part=run" in OS.get_cmdline_user_args()
 	var lesson := "--part=lesson" in OS.get_cmdline_user_args()
 	if run: Store.new().write("noha-guide", "1")
+	elif "--part=feats" in OS.get_cmdline_user_args(): Store.new().write("noha-guide", "1")
 	elif "--part=shop" in OS.get_cmdline_user_args():
 		Store.new().write("noha-guide", "1")
 		Store.new().write("noha-rewards", "{\"treats\":10500}")
@@ -35,6 +36,7 @@ func _run() -> void:
 	elif run: await _play()
 	elif lesson: await _learn()
 	elif "--part=shop" in OS.get_cmdline_user_args(): await _buy()
+	elif "--part=feats" in OS.get_cmdline_user_args(): await _win()
 	else: await _menu()
 	_main.queue_free()
 	DirAccess.remove_absolute(Store.FILE)
@@ -70,7 +72,7 @@ func _menu() -> void:
 	_is("how to play is a walk that teaches", _main.mode == "play" and _main.game is Lesson and _ui.coach.visible)
 	_back()
 	await _tap(_ui._more[2])
-	_is("and can be left", _main.mode == "menu" and not _ui.coach.visible)
+	_is("and can be left, back to the name of the game", _main.mode == "menu" and not _ui.coach.visible and _ui._title.text == "Noha Game")
 	await _tap(_ui._more[3])
 	_is("the hall opens, with nothing won", _ui.hall_open() and not _ui._hall._blocks.free[2][0].won and _ui._hall._have.text.contains(" 0 "))
 	await _tap(_ui._hall._blocks.free[2][8])
@@ -129,6 +131,7 @@ func _learn() -> void:
 			if what == "jump":
 				_main._pause()
 				_is("the pause hides the words", _main.mode == "pause" and not _ui.coach.visible and _ui._text.text == "Tutorial")
+				_is("and the tutorial can start again too", _ui._again.visible)
 				await _tap(_ui._go)
 				_is("and they come back", _main.mode == "play" and _ui.coach.visible)
 		if what in ["left", "right"] or l.slow() < 1:
@@ -176,6 +179,40 @@ func _play() -> void:
 	_is("and goes on", _main.mode == "play" and _main.game.dist > dist)
 	_back()
 	_is("the back button pauses", _main.mode == "pause")
+	_main._leave()
+	_main._start()
+	_main._record = 100
+	_main.records.all[_main.kind] = 100
+	var had: int = _main.rewards.treats
+	var medals: Dictionary = _main.rewards._won.duplicate()
+	while _main.game.phase == "walk": _main._tick(1 / 60.0)
+	_main.game._take_hit()
+	_main.game.dist = 260 # with a record, and a medal
+	_main._pause()
+	_is("the pause keeps what there is, in case the game is closed", _main.rewards.treats > had and _main.records.best(_main.kind) == 260)
+	var level: String = _main.kind
+	_is("the pause can start the walk again, apart from going on and leaving", _ui._again.visible and not _ui._again.get_global_rect().intersects(_ui._go.get_global_rect()) and not _ui._again.get_global_rect().intersects(_ui._more[2].get_global_rect()))
+	var place: Rect2 = _ui._go.get_global_rect()
+	var halted: float = _main.game.dist
+	await _tap(_ui._again)
+	_is("it asks first, with going on where it was", _main.mode == "pause" and _ui._title.text == "¿Reiniciar?" and _ui._go.words.text == "Seguir" and _ui._go.get_global_rect().is_equal_approx(place) and not _ui._more[2].visible)
+	await _tap(_ui._again)
+	_is("two quick touches do not answer", _main.mode == "pause" and _main.game.dist == halted)
+	_back()
+	_is("the back button returns to the pause", _main.mode == "pause" and _ui._title.text == "Pausa" and _ui._more[2].visible and _ui._again.words.text == "Reiniciar")
+	await _tap(_ui._again)
+	await _tap(_ui._go)
+	_is("touched by mistake, the walk goes on", _main.mode == "play" and _main.game.dist >= halted and _main.game.hp < 6)
+	_main._pause()
+	_is("and the next pause is the usual one", _ui._title.text == "Pausa" and _ui._again.words.text == "Reiniciar")
+	await _tap(_ui._again)
+	await _wait(0.6)
+	await _tap(_ui._again)
+	_is("from 0 m, with every heart and at the same level", _main.mode == "play" and _main.game.dist < 20 and _main.game.hp == 6 and _main.kind == level and _main.game.mode == level and not _ui._panel.visible and _ui._hud.visible)
+	_is("with sound", not _main.sound.paused)
+	var disk := Rewards.new(_main.store.read("noha-rewards"))
+	_is("without the kibble, the medals nor the record of the walk he gives up, here and on the disk", _main.rewards.treats == had and disk.treats == had and _main.rewards._won == medals and disk._won == medals and _main.records.best(level) == 100 and Records.new(_main.store.read("noha-records")).best(level) == 100 and _main._record == 100)
+	_back()
 	await _tap(_ui._more[2])
 	_is("leaves to the menu", _main.mode == "menu" and not _ui._hud.visible)
 	await _tap(_ui._go)
@@ -198,6 +235,8 @@ func _play() -> void:
 	_is("the gnome is only seen while she drags him", sliding and not _main.gnome.visible and _main.noha.visible)
 	await _wait(0.2)
 	_is("falls, and the panel comes", _main.mode == "end" and _ui._panel.visible and _ui._record)
+	_is("no starting again there: the big button does it", not _ui._again.visible)
+	_is("and nothing of the walk stays over the dog: hearts, metres, bar nor pause", not _ui._hud.visible)
 	_is("after the fall both have all their detail", _wears(_main.noha, "full") and _wears(_main.gnome, "full"))
 	var look: String = _main._look
 	_main._look = "normal"
@@ -205,13 +244,26 @@ func _play() -> void:
 	_is("and in medium only Noha, who is the one seen up close", _wears(_main.noha, "full") and _wears(_main.gnome, "matte"))
 	_main._look = look
 	_main._dress()
+	var framed := ""
+	var was: Noha = _main.noha
+	for breed: String in Noha.BREEDS: # with a record and its medals the panel leaves less room, and the camera went under the ground to fit her in it
+		if _main._dogs.has(breed): _main.noha = _main._dogs[breed]
+		else: _main.noha = Noha.new((load("res://assets/rigs.json") as JSON).data[Noha.BREEDS[breed].parts], _main.mat, breed)
+		for top: float in [0.58, 0.5, 0.42, 0.33, 0.25, 0.2]: # where the panel starts, from the top of the screen
+			for x: float in Rules.LANES:
+				var seen: Array[Vector3] = _main._portrait(x, 0, -1, _main.LOOKING_BACK, _main.noha.how.seen, { "left": -0.9, "right": 0.9, "bottom": 1 - 2 * top, "top": 0.9 })
+				if seen[0].y < 0.1 or absf(seen[0].x) > 2.71: framed += " %s %.2f: %.2f m high, %.2f aside" % [breed, top, seen[0].y, seen[0].x]
+		if not _main._dogs.has(breed): _main.noha.free()
+	_main.noha = was
+	_is("the camera of the end never goes under the ground, nor out of the path" + framed, framed == "" and _main.camera.global_position.y >= 0.1)
 	_is("the record is remembered", Records.new(_main.store.read("noha-records")).best("free") == floori(_main.game.dist))
 	var kept := Rewards.new(_main.store.read("noha-rewards"))
+	_is("the big letters say who was walked", _ui._title.text == Goods.LIST[_main.noha.breed].name and _ui._text.text.begins_with("¡Nuevo récord!"))
 	_is("the kibble of the run is shown and remembered", _ui._gift.visible and kept.treats == _main.rewards.treats and kept.treats >= _main._prize.earned() and _main._prize.metres_pay == floori(_main.game.dist / 10))
 	_is("and its medals", kept.has("free", 250) == (_main.game.dist >= 250) and _ui._gift_won.size() == _main._prize.won.size())
 	_is("everything fits in the panel", _ui._go.position.y > _ui._gift.position.y + _ui._gift.size.y)
 	await _tap(_ui._go)
-	_is("another try, now with something to beat", _main.mode == "play" and _ui._bar.visible and _main.game.hp == 6)
+	_is("another try, now with something to beat", _main.mode == "play" and _ui._hud.visible and _ui._bar.visible and _main.game.hp == 6)
 	_main._tick(1 / 60.0)
 	_is("with the gnome back and the scenery alive", _main.gnome.visible and not _main.stage.kept and _main.stage.scenery.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
 	for i in 6000: # and falls again
@@ -299,6 +351,96 @@ func _buy() -> void:
 	await _tap(shop._act)
 	await _tap(shop._done)
 	_is("her first harness is worn again", dyed.call("orange") and _main.mat.vest.get_shader_parameter("color") == orange and kept.call().worn("harness") == "orange" and kept.call().owns("violet"))
+
+## The achievements: the sign of the walk, what they give, and the collection.
+func _win() -> void:
+	var shop := _ui.shop
+	var kept := func() -> Rewards: return Rewards.new(_main.store.read("noha-rewards"))
+	var walk := func(mode: String, metres: float) -> void:
+		if _main.mode != "menu": _back()
+		_main.kind = mode
+		_main._start()
+		for i in 1200: # until she pulls
+			_main._tick(1 / 60.0)
+			if _main.game.phase == "chase": break
+		_main.game.dist = metres
+	walk.call("free", 1300)
+	_main._tick(1 / 60.0)
+	_is("the normal level has no achievement and no sign", not _ui._feat.visible and not _main.rewards.owns("loki"))
+	walk.call("hard", 950)
+	_is("the hard one shows what can be won", _ui._feat.visible and _ui._feat_gives == "loki" and _ui._feat_stands)
+	_main.game._take_hit()
+	_main._tick(1 / 60.0)
+	_is("the first blow takes the sign away", not _ui._feat_stands)
+	_main.game.hp = 6 # a bone
+	_main.game.dist = 1300
+	_main._tick(1 / 60.0)
+	_is("and a bone does not bring it back", not _main.rewards.owns("loki") and not _ui._feat_stands)
+	_main._pause()
+	await _tap(_ui._again)
+	await _wait(0.6)
+	await _tap(_ui._again)
+	_is("starting again from the pause does", _ui._feat.visible and _ui._feat_gives == "loki" and _ui._feat_stands and _main.game.mode == "hard" and _main.game.dist < 20)
+	walk.call("hard", 1010)
+	_main._record = 1011 # passed while Loki is being celebrated
+	_main._beaten = false
+	_main._tick(1 / 60.0)
+	_is("without a blow Loki is won, there and then", _main.rewards.owns("loki") and not _main.rewards.owns("gold_loki") and _main._prize.given == ["loki"])
+	_is("it is celebrated, and the sign goes", _ui._triumph_words.text == "¡Loki es tuyo!" and not _ui._feat.visible)
+	_is("it is on the disk before the walk ends", kept.call().owns("loki"))
+	for i in 200: # without falling
+		_main.game.hp = 6
+		_main._tick(1 / 60.0)
+		if _main._beaten: break
+	_is("a record passed meanwhile waits, and its confetti falls where he is", _main._beaten and absf(-_main.world._party_from - _main.game.dist) < 2 and _main.game.dist > 1020)
+	_is("she goes on walking", _main.noha.breed == "noha" and kept.call().worn("breed") == "noha")
+	walk.call("hard", 1300)
+	_is("once won, the hard one has no sign", not _ui._feat.visible)
+	_main.rewards._owned.erase("loki")
+	walk.call("competitive", 1010)
+	_is("with nothing won, the sign starts with Loki", _ui._feat_gives == "loki")
+	_main._tick(1 / 60.0)
+	_is("once he is won, it passes to the statuette", _main._prize.given == ["loki"] and _ui._feat.visible and _ui._feat_gives == "gold_loki" and _ui._feat_stands and not _main.rewards.owns("gold_loki"))
+	_main._tick(1 / 60.0)
+	_is("with what is done already", absf(_ui._feat_done - 0.81) < 0.01)
+	_main.game.safe = 0
+	_main.game._take_hit()
+	_main.game.dist = 1300
+	_main._tick(1 / 60.0)
+	_is("and a blow then loses only the statuette", not _ui._feat_stands and _main.rewards.owns("loki") and not _main.rewards.owns("gold_loki"))
+	walk.call("competitive", 1260)
+	var had: int = _main.rewards.treats
+	_is("the competitive one still has the statuette", _ui._feat.visible and _ui._feat_gives == "gold_loki")
+	_main._tick(1 / 60.0)
+	_is("and it is won", _main.rewards.owns("gold_loki") and _main._prize.given == ["gold_loki"] and _ui._triumph_words.text == "¡Estatuilla dorada!" and kept.call().owns("gold_loki"))
+	_is("with its kibble, on the disk too", _main.rewards.treats >= had + 1000 and kept.call().treats >= had + 1000)
+	for i in 9000:
+		_main._tick(1 / 60.0)
+		if _main.mode == "end": break
+	await _wait(0.2)
+	_is("the end tells it", _ui._gift.visible and _ui._gift_words[1].text.contains("Loki de oro") and _main._prize.earned() >= 1000)
+	await _tap(_ui._more[4])
+	await _wait(0.1)
+	_is("the store does not sell breeds nor statuettes", shop.visible and shop._shelves.only == ["harness", "clothes", "prey"])
+	await _tap(shop._views, Vector2(0.8, 0.5))
+	_is("the collection has both", shop._shelves.only == ["breed", "harness", "clothes", "prey", "statue"])
+	shop._open_shelf("breed")
+	await _tap(shop._tiles.loki)
+	_is("Loki is seen in her place", _main.noha.breed == "loki" and _main.noha.visible and not _main._dogs.noha.visible and shop._act.words.text == "Usar")
+	await _tap(shop._act)
+	_is("and chosen", kept.call().worn("breed") == "loki" and shop._act.words.text == "En uso")
+	shop._open_shelf("statue")
+	await _tap(shop._tiles.gold_loki)
+	await _wait(0.1)
+	_is("the statuette is seen alone", _main._statues.gold_loki.visible and not _main.noha.visible and not _main.gnome.visible and shop._act.disabled)
+	await _tap(shop._done)
+	await _wait(0.1)
+	_is("and goes away with the store", not _main._statues.gold_loki.visible and _main.noha.visible and _main.noha.breed == "loki")
+	_main.rewards.wear("scarf")
+	walk.call("free", 50)
+	_is("Loki is the one who pulls", _main.noha.breed == "loki" and _ui.coach.dog == ["Loki", "o"] and _main.sound.voice > 1)
+	_main._bring("noha")
+	_is("and Noha can come back", _main.noha.breed == "noha" and _main.noha.visible and not _main._dogs.loki.visible)
 
 func _is(what: String, good: bool) -> void:
 	print("  ok   " if good else "  BAD  ", what)

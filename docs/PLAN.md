@@ -4,7 +4,7 @@ Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el mo
 
 **La app nativa:** el juego ya existe también como app de Android hecha en Godot, en `app/`. Partió como réplica del prototipo y ya lo mejora en calidad, carga, corazones y la cara de Noha, aprobada el 30/12/2026. Su versión actual es la 0.8.1: ver [APP.md](APP.md).
 
-**Ahora:** la app tiene seis paisajes, y en competitivo cada uno trae su peligro y su animal. Todo está aprobado en el Redmi, donde Media va a unos 44 cuadros por segundo, sin tirones. Las etapas 1, 2, 5 y 6 están terminadas, y la 7 y la 8, hechas en la app. **Lo que sigue:** la tienda, los logros y la colección (etapa 9). De la 3 queda lo que está en [Para retomar](#para-retomar).
+**Ahora:** la app tiene seis paisajes, y en competitivo cada uno trae su peligro y su animal. Todo está aprobado en el Redmi, donde Media va a unos 44 cuadros por segundo, sin tirones. Las etapas 1, 2, 5 y 6 están terminadas, y la 7 y la 8, hechas en la app. **Lo que sigue:** corregir los tirones con Loki y el zorro que atraviesa objetos, y seguir con la entrega 3 de la etapa 9; la tienda, los logros y Loki (0.11.10) ya están integrados. De la 3 queda lo que está en [Para retomar](#para-retomar).
 
 ## Etapas
 
@@ -30,7 +30,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 
 | Etapa | Qué trae | Estado |
 |---|---|---|
-| 9. Tienda, logros y colección | Comprar con croquetas, ganar razas y estatuillas con logros, y ver lo desbloqueado | Entrega 1 hecha en la app (0.10.0), por probar en el Redmi |
+| 9. Tienda, logros y colección | Comprar con croquetas, ganar razas y estatuillas con logros, y ver lo desbloqueado | Entrega 1 aprobada (0.10.0). Entrega 2 aprobada para integrar (0.11.10) |
 | 10. Más paisajes | El mundo cambia a medida que se avanza | Pendiente |
 | 11. Más para desbloquear | Más paseadores, razas, arneses, ropa, animales y logros | Pendiente |
 | 12. Puntuaciones | Tabla competitiva, con un trofeo especial para los tres primeros | Pendiente |
@@ -251,15 +251,16 @@ Decidido el 31/12/2026: no hay premios de música ni de paisajes, lo desbloquead
 | Épico | Paseadores, animales para perseguir | 8000 | 62 | 9 |
 | Legendario | Razas, personajes especiales | 20 000 | 154 | 21 |
 
-Ganar todas las medallas y trofeos de Normal da 7365 croquetas: no alcanza para un épico.
+Ganar todas las medallas y trofeos de Normal da 7365 croquetas: no alcanza para un épico. Los de competitivo dan 13 750, más que toda la tienda de hoy (11 600): falta decidir si se ajusta.
 
 #### Logros
 
-Cada logro regala una raza. Cumplirlo en Difícil da la raza; cumplirlo en competitivo da la raza y además su **estatuilla dorada**, para la colección.
+Cada logro regala una raza. Cumplirlo en Difícil da la raza; en competitivo, además, una meta más lejana da su **estatuilla dorada**, para la colección, con croquetas.
 
 | Logro | En Difícil | En competitivo |
 |---|---|---|
-| Llegar a 2200 m sin perder vida | Loki, perro salchicha | Loki y su estatuilla dorada |
+| Llegar a 1000 m sin perder vida | Loki, perro salchicha | Loki |
+| Llegar a 1250 m sin perder vida | Nada | Estatuilla dorada de Loki y 1000 croquetas |
 | Otros, por definir | Otra raza | Esa raza y su estatuilla dorada |
 
 - [ ] Los logros son datos (metros, condición y premio), para sumar razas sin tocar las reglas.
@@ -275,14 +276,14 @@ Cuántos paseos llegan sin perder vida, con jugadores simulados y los peligros d
 | Experto | 24 % | 11 % | 26 % | 10 % |
 | Veterano, ajustado a las marcas del Redmi | 35 % | 11 % | 17 % | 3 % |
 
-Los 2200 m son un reto para expertos: el veterano lo logra en 1 de cada 9 paseos en Difícil y en 1 de cada 33 en competitivo.
+Con 2200 m resultó demasiado difícil en el Redmi (el mejor intento en competitivo fue de 1400 m), y se separó en dos: Loki a los 1000 m y la estatuilla a los 1250 m. Así el veterano gana a Loki en el 35 % de los paseos en Difícil y en el 20 % en competitivo, y la estatuilla, en el 13 % (120 y 150 paseos).
 
 **Loki, según sus fotos y videos:** salchicha azul y fuego. Cuerpo largo y patas cortas; lomo muy oscuro, casi negro, y cabeza gris azulada con el hocico plateado. Fuego en las cejas, los lados del hocico, el pecho, las patas y debajo de la cola. Orejas largas con flecos ondulados, trufa marrón, ojos oscuros y cola larga y fina, que lleva en alto. Arnés azul oscuro con cintas grises y ribete reflectante.
 
 #### Entregas
 
-1. **Tienda y colección, con una tanda chica:** cuatro colores de arnés, un pañuelo y el zorro. Hecha en la 0.10.0, por probar en el Redmi.
-2. **Logros y Loki:** el sistema de logros, la raza y su estatuilla.
+1. **Tienda y colección, con una tanda chica:** cuatro colores de arnés, un pañuelo y el zorro. Hecha en la 0.10.0 y aprobada en el Redmi.
+2. **Logros y Loki:** el sistema de logros, la raza y su estatuilla. Hecha en la 0.11.0; desde la 0.11.2, Loki se gana a los 1000 m y la estatuilla a los 1250 m; la 0.11.3 le da el pelaje gris, el cuello más corto y los mechones sin blanco. Aprobada para integrar en la 0.11.10; falta medir en el Redmi los cuadros por segundo con Loki.
 3. **Más razas con sus logros**, paseadores y el resto, en la etapa 11.
 
 ### 10. Más paisajes
@@ -296,6 +297,7 @@ Los 2200 m son un reto para expertos: el veterano lo logra en 1 de cada 9 paseos
 - [ ] Más paseadores, razas, arneses, ropa y animales para perseguir, en tandas.
 - [ ] Más logros, cada uno con su raza y su estatuilla dorada.
 - [ ] Propuesta: que los animales para perseguir no incluyan conejos, para no confundirlos con el peligro del competitivo.
+- [ ] Anotado el 01/01/2027: que la barra de recorrido y la moneda del récord muestren la cara del perro que se pasea, y no siempre la de Noha.
 - [ ] Solo se carga lo que el jugador eligió.
 
 ### 12. Puntuaciones

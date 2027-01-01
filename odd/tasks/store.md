@@ -17,7 +17,7 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 - [x] T1 (S1-S3, S5) Catalogue, buying and wearing, without graphics. Inline.
 - [x] T2 (S1, S3, S6) Harness colours, scarf and fox in the game. Inline.
 - [x] T3 (S4) The screen of the store and the collection, with the live preview. Inline.
-- [ ] T4 Trial APK 0.10.0 for the Redmi: built and copied to Drive, hash checked. T1 to T3 are in commit 13d9d8d. Waiting for the user to play it.
+- [x] T4 Trial APK 0.10.0 for the Redmi. T1 to T3 are in commit 13d9d8d. Approved by the user on 2026-12-31: "Funciona bien, me gustan".
 
 Later deliveries: achievements with Loki and his golden statuette, then more breeds. See docs/PLAN.md.
 

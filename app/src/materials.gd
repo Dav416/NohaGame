@@ -1,10 +1,10 @@
 class_name Materials
 ## Every material of the game: the same recipes as in prototipo/src/materials.js, for shaders/pbr.gdshaderinc and the shaders of the scenery.
 
-const EYE := """vec3 q = (p - HEAD) / HSC; float sd = sign(q.x); vec3 e = normalize(q - vec3(sd * .0565, .0200, -.0725));
+const EYE := """vec3 q = (p - HEAD) / HSC; float sd = sign(q.x); vec3 e = normalize(q - vec3(sd * EYES.x, EYES.yz));
 	float r = acos(clamp(dot(e, normalize(vec3(sd * .36, .0, -1.))), -1., 1.)) / 1.05;
 	vec3 ir = mix(vec3(.190, .076, .014), vec3(.440, .195, .038), vn(vec3(e.xy * 22., 1.)));
-	vec3 c = mix(vec3(.004), ir, smoothstep(.53, .59, r)); c = mix(c, vec3(.015, .006, .004), smoothstep(.78, .88, r));
+	ir *= dc; vec3 c = mix(vec3(.004), ir, smoothstep(.53, .59, r)); c = mix(c, vec3(.015, .006, .004), smoothstep(.78, .88, r));
 	dc = mix(c, vec3(.030, .015, .011), smoothstep(1., 1.1, r));"""
 const WOOL := "float w = sin(p.x * 480. + p.z * 480.) * sin(p.y * 480.), n = vn(p * 14.) * .6 + vn(p * 31.) * .4, z = FINE(vn(p * 260.), .005); w = (FINE(w * .5 + .5, .008) - .5) * 2.; H = w * .0005 + z * .0011 + n * .004; dc *= .55 + .75 * n + .25 * z;"
 ## The same wool from where the camera runs: the weave is thinner than a pixel, so only its average colour is left
@@ -19,11 +19,13 @@ var _shaders := {}
 var _park: Texture2D = load("res://assets/shade.png")
 var _mirror: Texture2D
 var _noise := ImageTexture3D.new()
-var _her_light := 0.0
+var _furs := {}
+var _lit := {} # breed: how much
 var shadows: Texture2D ## the map of what moves: see Stage
 
 var coat: ShaderMaterial; var liver: ShaderMaterial; var ear: ShaderMaterial; var nose: ShaderMaterial; var eye: ShaderMaterial; var mouth: ShaderMaterial; var tongue: ShaderMaterial; var strap: ShaderMaterial; var vest: ShaderMaterial; var scarf: ShaderMaterial
 var coat_cloth: ShaderMaterial; var hat: ShaderMaterial; var pants: ShaderMaterial; var leather: ShaderMaterial; var boots: ShaderMaterial; var skin: ShaderMaterial; var hair: ShaderMaterial
+var gold: ShaderMaterial; var plinth: ShaderMaterial
 var fur: ShaderMaterial; var animal: ShaderMaterial; var bark: ShaderMaterial; var stone: ShaderMaterial; var curb: ShaderMaterial; var bin: ShaderMaterial; var lamp: ShaderMaterial; var leash: ShaderMaterial; var ivory: ShaderMaterial; var tiles: ShaderMaterial
 var path: ShaderMaterial; var ground: ShaderMaterial; var prop: ShaderMaterial; var foot: ShaderMaterial; var below: ShaderMaterial; var tree_leaves: ShaderMaterial; var drift: ShaderMaterial; var glow: ShaderMaterial
 ## Pictures of each landscape, all loaded beforehand: what is far and what covers the ground. See Landscapes.LOOKS
@@ -71,6 +73,8 @@ func _init(p_shadows: Texture2D) -> void:
 	boots = _pbr("#4a2a16", { "rough": 0.5, "glsl": LEATHER, "rim": 0.4, "safe": true })
 	skin = _pbr("#c98a68", { "rough": 0.55, "glsl": "float n = vn(p * 42.); H = n * .003; dc *= .75 + .45 * n;", "rim": 0.7, "safe": true })
 	hair = _pbr("#ddd6cb", { "rough": 0.55, "double": true, "through": 0.35, "safe": true })
+	gold = _pbr("#f2b03a", { "rough": 0.27, "reflect": 1.5, "metal": true, "rim": 0.9, "still": true }) # of the statuettes
+	plinth = _pbr("#1b1210", { "rough": 0.22, "reflect": 0.9, "rim": 0.5, "still": true })
 	fur = _pbr("#fff", { "rough": 0.8, "colors": true, "rim": 1.4, "still": true })
 	animal = _pbr("#fff", { "rough": 0.7, "colors": true, "rim": 0.8, "lift": 0.5, "still": true })
 	# The path of the high level: its tiles catch the low sun
@@ -153,6 +157,7 @@ func _pbr(color: String, o: Dictionary) -> ShaderMaterial:
 	for key: String in ["rim", "through", "fill", "lift"]:
 		if o.get(key, 0.0) > 0: on.append("%s %.4f" % [key.to_upper(), o[key]])
 	if o.get("safe", false): on.append("SAFE")
+	if o.get("metal", false) and not matte: on.append("METAL")
 	for key: String in ["gleam", "emissive"]:
 		if o.get(key, ""): on.append("%s %s" % [key.to_upper(), o[key]])
 	var code := "shader_type spatial;\nrender_mode unshaded, fog_disabled, %s;\n" % ("cull_disabled" if o.get("double", false) else "cull_back")
@@ -179,18 +184,37 @@ func _pbr(color: String, o: Dictionary) -> ShaderMaterial:
 	if glsl: m.set_shader_parameter("noise_map", _noise)
 	if under: m.set_shader_parameter("park", _park)
 	if live: m.set_shader_parameter("shadows", shadows)
+	for key: String in o.get("set", {}): m.set_shader_parameter(key, o.set[key])
 	_recipes[m] = [color, o]
 	return m
+
+## What a breed is made of: its coat, head, ears, nose, eyes and tongue, and the locks of those who have them. Made the first time it is asked for.
+func furs(breed: String) -> Dictionary:
+	if _furs.has(breed): return _furs[breed]
+	if breed == "noha": _furs.noha = { "coat": coat, "liver": liver, "ear": ear, "nose": nose, "eye": eye, "tongue": tongue }
+	else:
+		var head: Dictionary = (load("res://assets/rigs.json") as JSON).data[breed + "_head"]
+		var at := { "set": { "HEAD": Vector3(head.at[0], head.at[1], head.at[2]), "HSC": head.scale, "EYES": Vector3(head.eyes[0], head.eyes[1], head.eyes[2]) } }
+		var f := {}
+		for part: String in ["coat", "liver", "ear", "nose", "eye", "tongue"]:
+			var was: Array = _recipes[get(part)] # the same recipes, so no other shader has to be prepared
+			f[part] = _pbr({ "nose": "#33242a", "eye": "#4c3b35" }.get(part, was[0]), was[1].merged(at, true).merged({ "maps": breed } if was[1].has("maps") else {}, true).merged({ "reflect": 0.3, "normal": 0.6, "rim": 0.35 } if part == "coat" else {}, true)) # sleek and dark
+		f.locks = _pbr("#fff", { "rough": 0.85, "reflect": 0.3, "colors": true, "double": true, "rim": 0.12, "through": 0.12 })
+		_furs[breed] = f
+	return _furs[breed]
 
 ## Changes the colour of something, in all its versions.
 func dye(m: ShaderMaterial, color: String) -> void:
 	for v: ShaderMaterial in [m, matte(m), light(m)]: v.set_shader_parameter("color", linear(color))
 
-## Light from the side of the player on Noha: she turns back with the sun behind her, and her brown would look black. much: from 0 to 1.
-func light_her(much: float) -> void:
-	if much == _her_light: return
-	_her_light = much
-	for part: Array in [[liver, 1.1], [ear, 1.1], [coat, 0.65]]: # the head was the darkest
+## Light from the side of the player on the dog: she turns back with the sun behind her, and her brown would look black. much: from 0 to 1.
+func light_her(much: float, breed := "noha") -> void:
+	if much == _lit.get(breed, 0.0): return
+	_lit[breed] = much
+	var f := furs(breed)
+	var parts := [[f.liver, 1.1], [f.ear, 1.1], [f.coat, 0.65 if breed == "noha" else 1.1]] # her head was the darkest; the others are of one grey
+	if f.has("locks"): parts.append([f.locks, 1.1])
+	for part: Array in parts:
 		for m: ShaderMaterial in [part[0], matte(part[0]), light(part[0])]: m.set_shader_parameter("color", Vector3.ONE * (1 + part[1] * much))
 
 ## Cheaper version of a material: matte, in plain colours or with the colour texture alone.

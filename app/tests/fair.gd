@@ -32,18 +32,22 @@ func _init() -> void:
 			_seed = 7
 			var far := []
 			var slips := 0
+			var unhurt := [] # how far each one got before the first blow
 			var time := 0.0
 			var by := {}
 			for i in games:
 				var g := _play(mode, players[name], i + 1, dangers, by)
 				far.append(g.dist)
+				unhurt.append(_clean)
 				slips += g.slips
 				time += g.t
+			for feat: Dictionary in Feats.LIST.values(): if feat.gives.has(mode): print("%-8s %-15s unhurt to %d m: %.1f %% of the walks" % [name, "", feat.at, 100.0 * unhurt.filter(func(d: float) -> bool: return d >= feat.at).size() / games])
 			far.sort()
 			var at := func(k: float) -> int: return roundi(far[floori(k * (games - 1))])
 			print("%-11s %-8s %-15s metres %d / %d / %d  seconds %d  slips %.1f  hits %s" % [mode, name, "with dangers" if dangers else "without", at.call(0.1), at.call(0.5), at.call(0.9), time / games, slips / float(games), by])
 			print("%-8s %-15s goals   %s" % [name, "", "  ".join(Rewards.GOALS.competitive.map(func(goal: Dictionary) -> String: return "%d: %d %%" % [goal.at, roundi(100.0 * far.filter(func(d: float) -> bool: return d >= goal.at).size() / games)]))])
 	quit()
+var _clean := 0.0
 
 ## by: how many hits each kind of obstacle gives, and how many came just after a slip.
 func _play(mode: String, who: Dictionary, id: int, dangers: bool, by: Dictionary) -> Rules:
@@ -53,6 +57,7 @@ func _play(mode: String, who: Dictionary, id: int, dangers: bool, by: Dictionary
 	var busy := 0.0
 	var before := -9.0
 	var slipped := -9.0
+	_clean = -1
 	while g.phase != "lost" and g.t < 900:
 		var input := {}
 		var gate := g.gate_ahead()
@@ -92,5 +97,7 @@ func _play(mode: String, who: Dictionary, id: int, dangers: bool, by: Dictionary
 		if "hit" in g.events:
 			for r in g.rows:
 				if r.hit and absf(r.z - g.dist) < 1: by[r.type] = by.get(r.type, 0) + 1
+			if _clean < 0: _clean = g.dist
 			if g.t - slipped < 1.5: by["after a slip"] = by.get("after a slip", 0) + 1
+	if _clean < 0: _clean = g.dist
 	return g

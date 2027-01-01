@@ -89,7 +89,7 @@ func _run() -> void:
 	_is("a very slow phone is not measured for long (%d drawings)" % draws[0], draws[0] <= 16)
 	var missing := ""
 	for m in RegEx.create_from_string("\"(¡[^\"%]+!)\"").search_all(FileAccess.get_file_as_string("res://src/main.gd")):
-		if not Screens.SAID.contains(m.get_string(1)) and not m.get_string(1) in ["¡Nuevo récord!", "¡Al suelo!"]: missing += m.get_string(1)
+		if not (Screens.SAID + Screens.TRIUMPHS).contains(m.get_string(1)) and not m.get_string(1) in ["¡Nuevo récord!"]: missing += m.get_string(1)
 	_is("every call of the game is ready beforehand" + missing, missing == "")
 	print("PASS" if _bad == 0 else "FAIL %d" % _bad)
 	quit(_bad)
