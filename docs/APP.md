@@ -151,7 +151,7 @@ Noha se prueba en vivo lo que se elige, antes de comprarlo. Nada de lo que se ve
 
 Para vender algo nuevo:
 
-1. Agregarlo a `LIST`, en `src/goods.gd`. Un color de arnés no necesita nada más que su imagen.
+1. Agregarlo a `LIST`, en `src/goods.gd`. Un color de arnés no necesita nada más que su imagen; con `trim`, sus correas llevan otro color en lugar de negro. La tienda muestra hasta diez por estante, en dos filas: con más, hay que revisar que quepan en horizontal.
 2. Un animal nuevo tiene que estar en `KINDS`, en `src/creature.gd`, y en `ANIMALS`, en `src/main.gd`, que dice cuánto lugar ocupa en la vista previa.
 3. Hacer las imágenes: `godot --path app --rendering-method gl_compatibility -s res://setup/build_goods.gd`.
 

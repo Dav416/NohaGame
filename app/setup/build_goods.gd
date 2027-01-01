@@ -29,6 +29,7 @@ func _run() -> void:
 			_piece(o, id + "Base", mat.plinth)
 		elif g.shelf == "harness":
 			mat.dye(mat.vest, g.color)
+			mat.dye(mat.strap, Goods.trim(id))
 			_piece(o, "dogStrap", mat.strap)
 			_piece(o, "dogVest", mat.vest)
 			from = HARNESS

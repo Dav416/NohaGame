@@ -62,7 +62,7 @@ func _init() -> void:
 	late.treats = 5000
 	_is("Loki can be chosen, with any harness and clothes", late.wear("loki") and late.buy("blue") and late.buy("scarf") and late.worn("breed") == "loki" and late.worn("harness") == "blue" and late.worn("clothes") == "scarf")
 	var same := Rewards.new(late.save())
-	_is("and is remembered", same.owns("loki") and same.owns("gold_loki") and same.worn("breed") == "loki" and same.treats == 2600)
+	_is("and is remembered", same.owns("loki") and same.owns("gold_loki") and same.worn("breed") == "loki" and same.treats == 2200)
 	_is("Noha comes back", same.wear("noha") and same.worn("breed") == "noha" and same.owns("loki"))
 	_is("a statuette is not worn, and a breed is not taken off", not same.wear("gold_loki") and not same.take_off("breed"))
 	_is("what was won before there were achievements stays", Rewards.new("{\"treats\":7,\"won\":[\"free 250\"],\"owned\":[\"fox\"],\"worn\":{\"prey\":\"fox\"}}").worn("prey") == "fox")

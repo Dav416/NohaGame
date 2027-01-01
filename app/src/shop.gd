@@ -147,10 +147,12 @@ func arrange(whole: Vector2, edge: Rect2, short: bool) -> void:
 	y += _shelves.size.y + gap
 	var here := Goods.on(shelf, _selling())
 	var one := minf(92, wide / COLUMNS)
+	var rows := ceilf(here.size() / float(COLUMNS))
+	var tall := 68.0 if _lying and rows > 1 else 94.0 # two rows have to fit in a phone that lies down
 	for i in here.size():
 		var t: Tile = _tiles[here[i]]
-		t.place(Rect2(x + (i % COLUMNS) * one, y + floorf(i / float(COLUMNS)) * 94, one - 4, 90))
-	y += ceilf(here.size() / float(COLUMNS)) * 94 + gap
+		t.place(Rect2(x + (i % COLUMNS) * one, y + floorf(i / float(COLUMNS)) * tall, one - 4, tall - 4))
+	y += rows * tall + gap
 	_name.fit(wide)
 	_name.position = Vector2(x, y)
 	y += _name.size.y
@@ -195,7 +197,8 @@ class Tile extends Look.Tap:
 		queue_redraw()
 	func _draw() -> void:
 		draw_style_box(Look.pill(Color(1, 1, 1, 0.13 if _picked else 0.06), 14, 2 if _picked else 0, Look.AMBER), Rect2(Vector2.ZERO, size))
-		draw_texture_rect(Look.picture("good_" + id), Rect2((size.x - 58) / 2, 4, 58, 58), false, Color.WHITE if _his or _selling else Color(0, 0, 0, 0.6))
+		var side := size.y - 32
+		draw_texture_rect(Look.picture("good_" + id), Rect2((size.x - side) / 2, 4, side, side), false, Color.WHITE if _his or _selling else Color(0, 0, 0, 0.6))
 		var f := Look.font(700)
 		var says := "En uso" if _on else ("Ganada" if Goods.LIST[id].shelf in Goods.KEPT else "Tuyo" if Goods.LIST[id].get("him", true) else "Tuya") if _his else "Logro" if Goods.LIST[id].has("feat") else Rewards.number(Goods.price(id))
 		var px := 14
@@ -204,5 +207,5 @@ class Tile extends Look.Tap:
 		var costs: bool = not _his and not Goods.LIST[id].has("feat")
 		var bit := 17.0 if costs else 0.0
 		var from := (size.x - wide - bit) / 2
-		if costs: draw_texture_rect(Look.picture("treat"), Rect2(from, 66, 15, 15), false)
-		draw_string(f, Vector2(from + bit, 79), says, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Look.AMBER if _on else Look.CREAM)
+		if costs: draw_texture_rect(Look.picture("treat"), Rect2(from, size.y - 24, 15, 15), false)
+		draw_string(f, Vector2(from + bit, size.y - 11), says, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Look.AMBER if _on else Look.CREAM)
