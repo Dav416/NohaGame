@@ -22,7 +22,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 | Etapa | Qué trae | Estado |
 |---|---|---|
 | 5. Inmunidad visible, camino parejo e instrucciones | El enano brilla al estar inmune, un camino que no depende de la vida y una ventana que enseña a jugar | Terminada |
-| 6. Peligros nuevos | Lo que cae, resbala o se atraviesa según el paisaje, en competitivo | Terminada: aprobada en el Redmi en los seis paisajes (0.8.0) |
+| 6. Peligros nuevos | Lo que cae, resbala o se atraviesa según el paisaje | Terminada: en competitivo (0.8.0) y en libre, con tres dificultades (0.9.1) |
 | 7. Croquetas | Se ganan al terminar cada paseo, según los metros, y se acumulan | Hecha en la app, aprobada por ahora |
 | 8. Medallas, trofeos y salón | Metas por metros y la vista para verlas | Hecha en la app; salón aprobado y metas medidas con los peligros |
 
@@ -144,7 +144,7 @@ Lo marcado como **propuesta** todavía no está aprobado.
 
 ### 6. Peligros nuevos
 
-Solo en la app y en competitivo, con la misma dificultad para todos. Lo que cae quita medio corazón; lo que resbala y los animales hacen perder el equilibrio, sin quitar vida.
+Solo en la app. En competitivo la dificultad es la misma para todos; el modo libre también los tiene desde la 0.9.0, según la [dificultad elegida](#dificultades-del-modo-libre). Lo que cae quita medio corazón; lo que resbala y los animales hacen perder el equilibrio, sin quitar vida.
 
 | Paisaje | Peligro | Animal | Estado |
 |---|---|---|---|
@@ -165,6 +165,26 @@ Solo en la app y en competitivo, con la misma dificultad para todos. Lo que cae 
 - [x] En el Redmi, con la 0.7.1: sonido nuevo del farol y llegada a la noche sin tirón.
 - [x] Metas del competitivo medidas otra vez con los peligros (etapa 8): no hizo falta cambiarlas.
 
+### Dificultades del modo libre
+
+Hechas solo en la app. Se eligen en el inicio y al terminar un paseo, y cada una guarda su récord; los anteriores del modo libre quedan en Normal.
+
+En la 0.9.0, probada en el Redmi, Fácil gustó, pero se llegaba sin esfuerzo a 10 088 m en Normal y a más de 11 000 en Difícil. La 0.9.1, aprobada por ahora jugando, aprieta el final de las tres, en Fácil solo un poco: el comienzo de Fácil y el de Normal siguen igual de tranquilos.
+
+| | Fácil | Normal | Difícil | Competitivo |
+|---|---|---|---|---|
+| Velocidad, de inicio a tope | 9 a 16 m/s | 9,5 a 21 | 11 a 26 | 12,5 a 29,5 |
+| Croquetas cada 100 m | 1 | 10 | 15 | 20 |
+| Medallas y trofeos | No | Sí | Los de Normal, con 1,5 veces el premio | Los suyos, con el doble |
+| Principiante simulado, mitad de los paseos | 515 m | 462 m | 395 m | 384 m |
+| Jugador normal simulado | 1286 m, 134 s | 1298 m, 108 s | 1125 m, 77 s | 1079 m, 63 s |
+| Veterano simulado, ajustado a las marcas del Redmi | Más de 12 900 m, 15 min o más | 7078 m, 7 min | 5218 m, 4,6 min | 4860 m, 3,5 min |
+
+- **No alcanza con subir la velocidad:** los obstáculos están separados por segundos, así que quien va más rápido solo llega más lejos. Por eso también cambia el respiro entre ellos. Los números están en `ENDLESS`, en `app/src/rules.gd`.
+- **Un premio ya ganado en Normal paga la diferencia en Difícil**, una sola vez. Quien lo gana directo en Difícil recibe todo.
+- **El competitivo ahora paga el doble por cada premio.** A quien ya los tenía se le suma la diferencia al abrir el juego.
+- [ ] Más adelante, Difícil dará además otras recompensas, y el competitivo, todas y algunas más especiales (etapas 9 y 11).
+
 ### 7. Croquetas
 
 Hecha solo en la app, con los números propuestos aquí. Están al principio de `app/src/rewards.gd`.
@@ -173,15 +193,15 @@ Hecha solo en la app, con los números propuestos aquí. Están al principio de 
 - [x] La pantalla final muestra cuántas se ganaron, por qué, y el total del jugador.
 - [x] Ganar un trofeo da un premio extra de croquetas. Se agrega con los trofeos, en la etapa 8.
 - [x] Todo se guarda en el dispositivo, en un formato que permita agregar recompensas sin perder lo anterior.
-- [x] Propuesta: 1 croqueta cada 10 m. En competitivo, el doble, porque es más difícil llegar lejos.
+- [x] 1 croqueta cada 10 m en Normal. Fácil da 1 cada 100 m; Difícil, una vez y media lo de Normal, y competitivo, el doble: ver [la tabla](#dificultades-del-modo-libre).
 - [x] Propuesta: al salir desde la pausa también se entregan las de los metros recorridos, igual que se guarda el récord.
 
 ### 8. Medallas, trofeos y salón
 
-Hecha solo en la app. El premio es de un quinto de los metros en los trofeos y de un veinteavo en las medallas. Los récords anteriores reciben sus medallas la primera vez.
+Hecha solo en la app. En Normal, el premio es de un quinto de los metros en los trofeos y de un veinteavo en las medallas; Difícil y competitivo dan más. Los récords anteriores reciben sus medallas la primera vez.
 
 - [x] **Salón de trofeos y medallas**, ganados por metas de metros.
-- [x] En libre hay más medallas que trofeos; en competitivo, más trofeos que medallas.
+- [x] En libre, también en Difícil, hay más medallas que trofeos; en competitivo, más trofeos que medallas.
 - [x] Al terminar el paseo se ve qué se ganó y cuánto falta para lo siguiente.
 - [x] Cada trofeo da un premio extra de croquetas, una sola vez. Propuesta: más croquetas cuanto más lejos está su meta, y un premio menor por cada medalla.
 
@@ -223,7 +243,16 @@ El competitivo está medido con los peligros de la etapa 6 (`tests/fair.gd`). La
 | Ropa de la mascota | Pañuelo, arnés, gorro, abrigo | Tienda |
 | Música | Otras melodías del inicio | Tienda |
 
-**Precios (propuesta):** se fijan en paseos, no en números sueltos. La primera prenda, después de unos 3 paseos normales; una raza o un paseador, después de unos 15. Un simulador como `tools/difficulty.mjs` puede contar cuántas croquetas junta cada tipo de jugador.
+**Precios (propuesta, por conversar):** según la rareza, pensados en paseos. Solo cuentan las croquetas por metros; las medallas y los trofeos adelantan, pero se cobran una vez.
+
+| Rareza | Ejemplos | Precio | Jugador normal, en Normal (130 por paseo) | Veterano, en competitivo (970 por paseo) |
+|---|---|---|---|---|
+| Común | Colores del arnés | 300 | 3 paseos | 1 |
+| Raro | Ropa, música | 2000 | 16 | 3 |
+| Épico | Paseadores | 8000 | 62 | 9 |
+| Legendario | Razas, personajes especiales | 20 000 | 154 | 21 |
+
+Ganar todas las medallas y trofeos de Normal da 7365 croquetas: no alcanza para un épico.
 
 ### 10. Más paisajes
 

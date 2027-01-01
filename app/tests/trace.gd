@@ -1,11 +1,15 @@
 extends SceneTree
 ## Plays the runs of tools/parity.mjs and writes what happened: godot --headless --path app --script res://tests/trace.gd -- out.txt
 
+## The numbers of the free mode of the prototype. Those of the app went their own way in 0.9.1: what is compared here is the rules.
+const FREE := { "pace": 1600.0, "gear": 600.0, "base": 9.5, "top": 20.0, "react": [1.5, 0.85], "link": [1.05, 0.76], "chain": [0.2, 0.65], "longest": 3, "warn": [1.0, 0.7], "escape": [1.05, 0.8], "hard": 0.4, "bones": 1000.0, "guard": 4, "haste": 1.0 }
+
 func _init() -> void:
 	var out := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
 	for mode in ["free", "competitive"]:
 		for s in range(1, 41):
 			var g := Rules.new(mode, s * 37)
+			if mode == "free": g.spec = FREE
 			var luck := s
 			for i in 60 * 240:
 				luck = (luck * 48271) % 2147483647

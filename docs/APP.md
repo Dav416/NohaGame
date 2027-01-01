@@ -30,7 +30,7 @@ Con el SDK configurado, Godot a veces no se cierra al terminar. Cuando el regist
 
 | Qué | Cómo | Resultado del 30/12/2026 |
 |---|---|---|
-| Reglas | `node app/tools/parity.mjs` | 63.061 líneas idénticas |
+| Reglas, con los números del prototipo | `node app/tools/parity.mjs` | 63.061 líneas idénticas |
 | Sonido | `godot --headless --path app -s res://tests/sound.gd` | Diferencia máxima de 0,8 dB |
 | Uso con el dedo | `app/tests/touch.gd`, en dos partes | 31 de 31 |
 | Pantallas | `app/tools/screens.sh` y `app/tools/compare.html` | Ver abajo |
@@ -54,6 +54,7 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 - **Tutorial, croquetas, medallas y trofeos (0.4.0, aprobados; las metas, medidas con los peligros en la 0.8.0):** solo están en la app. El tutorial está en `src/lesson.gd` y lo que dice, en `src/coach.gd`; los premios, en `src/rewards.gd`, y sus dibujos se hacen con `tools/badges.mjs`.
 - **Tercer paisaje (0.4.0, aprobado):** a los 1200 m aparece el lago de montaña en primavera. Desde la 0.5.0 siguen el pueblo, la alta montaña y el parque de noche, aprobados en la 0.5.1. El prototipo todavía tiene dos paisajes.
 - **Final de la carrera más liviano (0.4.0, aprobado):** cuando Noha frena, la cámara corta directo a ella y se queda quieta. El paisaje se dibuja una sola vez, a resolución completa, y queda como una imagen detrás (`Stage.keep`); solo Noha se sigue moviendo, y su sombra se agrega sobre el camino. El gnomo ya no se ve en ese momento.
+- **Tres dificultades en el modo libre, con peligros (0.9.1):** desde ahí, Normal ya no usa los números del prototipo; ver [PLAN.md](PLAN.md#dificultades-del-modo-libre).
 - **Botón de volver:** al terminar un paseo, lleva al inicio.
 - **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
 
@@ -109,8 +110,8 @@ godot --headless --path app -s res://setup/build_assets.gd -- dangers
 
 | Prueba | Qué comprueba |
 |---|---|
-| `tests/dangers.gd` | Reglas: ninguno es imposible y nada cambia en el modo libre |
-| `tests/fair.gd` | Hasta dónde llegan jugadores simulados, con y sin peligros |
+| `tests/dangers.gd` | Reglas: ninguno es imposible. Con `--mode=`, en cada dificultad |
+| `tests/fair.gd` | Hasta dónde llegan jugadores simulados, con y sin peligros. Con `--mode=`, en cada dificultad |
 | `tests/danger_sight.gd` | Que se distingan a tiempo, comparados con los obstáculos ya aprobados |
 | `tests/danger_sound.gd` | Que cada uno suene cuando le toca, por encima del viento y la música, y sin saturar |
 | `tests/danger_cost.gd` | Cuánto suma cada uno al dibujo |
@@ -121,10 +122,11 @@ godot --headless --path app -s res://setup/build_assets.gd -- dangers
 
 **En el Redmi (0.6.0, 31/12/2026, unos 17 minutos en Media, escala 60 %):** 43 a 44 cuadros por segundo sin peligros a la vista y 41 a 47 con ellos, sin bajar con los minutos de cada paseo y sin tirones. Se calienta algo después de un buen rato. Media ya está ahí en su último paso.
 
-**Medidor de las versiones de prueba:** la 0.8.1 no lo lleva. Con `custom_features="trial"` en `export_presets.cfg`, al pausar o terminar aparece un recuadro con los cuadros por segundo de ese celular, con y sin peligros a la vista, minuto a minuto y cuadro por cuadro al arrancar: tres del panel, entre paréntesis el del toque, y nueve del paseo (`src/meter.gd`). Esa versión guarda aparte, en una copia de los datos (`noha-prueba.cfg`), y cada vez que se abre empieza sin récord, para superarlo fácil; el récord real no se toca. **Hay que quitar `trial` antes de publicar.** En la computadora se activa con `--meter`.
+**Medidor de las versiones de prueba:** la 0.9.1 no lo lleva. Con `custom_features="trial"` en `export_presets.cfg`, al pausar o terminar aparece un recuadro con los cuadros por segundo de ese celular, con y sin peligros a la vista, minuto a minuto y cuadro por cuadro al arrancar: tres del panel, entre paréntesis el del toque, y nueve del paseo (`src/meter.gd`). Esa versión guarda aparte, en una copia de los datos (`noha-prueba.cfg`), y cada vez que se abre empieza sin récord, para superarlo fácil; el récord real no se toca. **Hay que quitar `trial` antes de publicar.** En la computadora se activa con `--meter`.
 
 ## Qué falta comprobar
 
+- **La 0.9.1 en el Redmi:** los cuadros por segundo del modo libre con peligros. La dificultad ya se aprobó, por ahora.
 - **La 0.8.1 en el Redmi:** que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
 - **Letra:** la app usa la del celular, como el navegador. Se comparó con la de Windows.
 

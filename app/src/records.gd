@@ -12,6 +12,11 @@ func _init(saved := "") -> void:
 
 func save() -> String: return JSON.stringify(all)
 func best(mode: String) -> int: return all.get(mode, 0)
+## The furthest among the modes that win the goals of that shelf. See Rewards.SHELF.
+func furthest(shelf: String) -> int:
+	var most := 0
+	for mode: String in all: if Rewards.SHELF.get(mode, "") == shelf: most = maxi(most, all[mode])
+	return most
 
 ## Keeps the metres if they are the most so far. True when they are.
 func beat(mode: String, metres: float) -> bool:

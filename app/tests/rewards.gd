@@ -28,17 +28,61 @@ func _init() -> void:
 	hard.reach(10)
 	_is("a step back takes nothing away", hard.metres_pay == 200 and r.treats == before)
 
-	for mode: String in Rules.ENDLESS:
+	var some := Rewards.new()
+	var easy := some.run("easy")
+	easy.reach(12000)
+	_is("the easy level gives one piece every 100 m", easy.metres_pay == 120 and some.treats == 120)
+	_is("and neither medals nor trophies", easy.won.is_empty() and Rewards.new(some.save()).next("free").at == 250 and not some.catch_up("easy", 12000))
+	var tough := some.run("hard")
+	tough.reach(600)
+	_is("the hard level wins the medals of the free mode", tough.won.size() == 2 and some.has("free", 500) and tough.shelf() == "free")
+	_is("which are not won again in the normal one", not some.catch_up("free", 600))
+	var pays: Array = ["easy", "free", "hard", "competitive"].map(func(m: String) -> int:
+		var one := Rewards.new().run(m)
+		one.reach(1000)
+		return one.metres_pay)
+	_is("the harder, the more kibble for the same metres", pays == [10, 100, 150, 200])
+	var both := Rewards.new()
+	both.run("free").reach(250)
+	_is("a medal of the normal level gives 15", both.treats == 25 + 15)
+	var up := both.run("hard")
+	up.reach(250)
+	_is("and in the hard one, what is missing up to 20", up.prizes == 5 and up.won.size() == 1 and both.treats == 40 + 37 + 5)
+	up.reach(250)
+	both = Rewards.new(both.save())
+	_is("only once, also after closing the game", up.prizes == 5 and not both.catch_up("hard", 250) and not both.catch_up("free", 250) and both.paid("free", both.GOALS.free[0]) == 20)
+	var direct := Rewards.new()
+	direct.run("hard").reach(250)
+	_is("straight in the hard one gives it all", direct.treats == 37 + 20)
+	var veteran := Rewards.new("{\"treats\":100,\"won\":[\"free 250\",\"competitive 250\",\"competitive 1000\"]}")
+	_is("what was won before the levels is not paid again", not veteran.catch_up("free", 250) and veteran.treats == 100)
+	_is("but competitive, which now gives more, pays what is missing", veteran.catch_up("competitive", 300) and veteran.treats == 100 + 25 - 15 and veteran.paid("competitive", Rewards.GOALS.competitive[3]) == 200)
+	var odd_pay := Rewards.new("{\"treats\":1,\"won\":[\"free 250\"],\"paid\":{\"free 250\":\"x\",\"free 500\":-7}}")
+	_is("a strange payment counts as the old one", odd_pay.paid("free", Rewards.GOALS.free[0]) == 15)
+	var most := true
+	for g: Dictionary in Rewards.GOALS.free + Rewards.GOALS.competitive:
+		most = most and Rewards.prize(g, "free") < Rewards.prize(g, "hard") and Rewards.prize(g, "hard") < Rewards.prize(g, "competitive")
+	_is("each prize gives more in the hard level, and the most in competitive", most)
+	var far := Records.new("{\"easy\":9000,\"free\":700,\"hard\":1300,\"competitive\":4000}")
+	_is("each level has its own record", far.best("easy") == 9000 and far.best("free") == 700 and far.best("hard") == 1300)
+	_is("and the hall counts the best of those that win medals", far.furthest("free") == 1300 and far.furthest("competitive") == 4000)
+	var past := Records.new("{\"free\":2500,\"competitive\":4920}")
+	_is("a record from before is that of the normal level", past.best("free") == 2500 and past.best("competitive") == 4920 and past.best("easy") == 0 and past.best("hard") == 0)
+	_is("every mode knows what it gives", Rules.ENDLESS.keys().all(func(m: String) -> bool: return Rewards.SHELF.has(m) and Rewards.TIMES.has(m)))
+
+	for mode: String in Rewards.GOALS:
 		var last := 0
 		var medals := 0
 		var fine := true
 		var given := 0
+		var harder := 0
 		var fair := true
 		for g: Dictionary in Rewards.GOALS[mode]:
-			fine = fine and g.at > last and Rewards.prize(g) > 0
+			fine = fine and g.at > last and Rewards.prize(g, mode) > 0
 			last = g.at
-			fair = fair and Rewards.prize(g) > given
-			given = Rewards.prize(g)
+			fair = fair and Rewards.prize(g, mode) > given and Rewards.prize(g, "hard") > harder
+			given = Rewards.prize(g, mode)
+			harder = Rewards.prize(g, "hard")
 			medals += 1 if g.kind == "medal" else 0
 		_is("the goals of %s go up" % mode, fine)
 		_is("and going further in %s never gives a smaller prize" % mode, fair)

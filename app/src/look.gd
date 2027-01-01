@@ -226,6 +226,7 @@ class Choice extends Control:
 	var value := "": set = _set_value
 	var disabled := false: set = _set_disabled
 	var narrow := false
+	var letters := 17
 	var _options := {}
 	func _init(options: Dictionary) -> void:
 		mouse_filter = MOUSE_FILTER_IGNORE
@@ -250,6 +251,7 @@ class Choice extends Control:
 	func arrange() -> float:
 		var x := 0.0
 		for t: Tap in _options.values():
+			t.words.px = letters
 			var w := maxf(44 if narrow else 52, t.wide(0)) + (18 if narrow else 28)
 			t.place(Rect2(x, 0, w, 44))
 			x += w + 4
