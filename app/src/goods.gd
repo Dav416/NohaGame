@@ -17,7 +17,7 @@ const LIST := {
 	"scarf": { "shelf": "clothes", "price": 2000, "name": "Pañuelo rojo", "tells": "Con lunares y nudo atrás." },
 	"squirrel": { "shelf": "prey", "price": 0, "name": "Ardilla", "tells": "La de siempre.", "spotted": "¡Una ardilla!" },
 	"fox": { "shelf": "prey", "price": 8000, "name": "Zorro", "tells": "Corre en lugar de la ardilla.", "spotted": "¡Un zorro!" },
-	"gold_loki": { "shelf": "statue", "feat": "unhurt", "name": "Loki de oro", "tells": "Por 2200 m sin perder vida en competitivo." },
+	"gold_loki": { "shelf": "statue", "feat": "unhurt", "name": "Loki de oro", "tells": "Por 1200 m sin perder vida en competitivo." },
 }
 
 ## Those of a shelf, in order. sold: only what has a price.

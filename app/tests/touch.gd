@@ -314,20 +314,20 @@ func _win() -> void:
 			_main._tick(1 / 60.0)
 			if _main.game.phase == "chase": break
 		_main.game.dist = metres
-	walk.call("free", 2230)
+	walk.call("free", 1230)
 	_main._tick(1 / 60.0)
 	_is("the normal level has no achievement and no sign", not _ui._feat.visible and not _main.rewards.owns("loki"))
-	walk.call("hard", 2150)
+	walk.call("hard", 1150)
 	_is("the hard one shows what can be won", _ui._feat.visible and _ui._feat_gives == "loki" and _ui._feat_stands)
 	_main.game._take_hit()
 	_main._tick(1 / 60.0)
 	_is("the first blow takes the sign away", not _ui._feat_stands)
 	_main.game.hp = 6 # a bone
-	_main.game.dist = 2230
+	_main.game.dist = 1230
 	_main._tick(1 / 60.0)
 	_is("and a bone does not bring it back", not _main.rewards.owns("loki") and not _ui._feat_stands)
-	walk.call("hard", 2230)
-	_main._record = 2231 # passed while Loki is being celebrated
+	walk.call("hard", 1230)
+	_main._record = 1231 # passed while Loki is being celebrated
 	_main._beaten = false
 	_main._tick(1 / 60.0)
 	_is("without a blow Loki is won, there and then", _main.rewards.owns("loki") and not _main.rewards.owns("gold_loki") and _main._prize.given == ["loki"])
@@ -337,11 +337,11 @@ func _win() -> void:
 		_main.game.hp = 6
 		_main._tick(1 / 60.0)
 		if _main._beaten: break
-	_is("a record passed meanwhile waits, and its confetti falls where he is", _main._beaten and absf(-_main.world._party_from - _main.game.dist) < 2 and _main.game.dist > 2240)
+	_is("a record passed meanwhile waits, and its confetti falls where he is", _main._beaten and absf(-_main.world._party_from - _main.game.dist) < 2 and _main.game.dist > 1240)
 	_is("she goes on walking", _main.noha.breed == "noha" and kept.call().worn("breed") == "noha")
-	walk.call("hard", 2230)
+	walk.call("hard", 1230)
 	_is("once won, the hard one has no sign", not _ui._feat.visible)
-	walk.call("competitive", 2230)
+	walk.call("competitive", 1230)
 	_is("the competitive one still has the statuette", _ui._feat.visible and _ui._feat_gives == "gold_loki")
 	_main._tick(1 / 60.0)
 	_is("and it is won", _main.rewards.owns("gold_loki") and _main._prize.given == ["gold_loki"] and _ui._triumph_words.text == "¡Estatuilla dorada!" and kept.call().owns("gold_loki"))

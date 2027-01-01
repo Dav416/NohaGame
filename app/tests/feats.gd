@@ -9,9 +9,9 @@ func _init() -> void:
 	for m: String in ["hard", "competitive"]:
 		var r := Rewards.new()
 		var run := r.run(m)
-		_is("%s: nothing one metre before the goal" % m, run.dare(2199.9, 0).is_empty() and not r.owns("loki"))
-		var won := run.dare(2200, 0)
-		_is("%s: 2200 m without losing life give Loki%s" % [m, " and his golden statuette" if m == "competitive" else ", and no statuette"], r.owns("loki") and won == (["loki", "gold_loki"] if m == "competitive" else ["loki"]) and r.owns("gold_loki") == (m == "competitive"))
+		_is("%s: nothing one metre before the goal" % m, run.dare(1199.9, 0).is_empty() and not r.owns("loki"))
+		var won := run.dare(1200, 0)
+		_is("%s: 1200 m without losing life give Loki%s" % [m, " and his golden statuette" if m == "competitive" else ", and no statuette"], r.owns("loki") and won == (["loki", "gold_loki"] if m == "competitive" else ["loki"]) and r.owns("gold_loki") == (m == "competitive"))
 		_is("%s: only once" % m, run.dare(2300, 0).is_empty() and r.run(m).dare(5000, 0).is_empty() and run.given == won)
 		_is("%s: and it is not put on in the middle of a walk" % m, r.worn("breed") == "noha")
 		var hurt := Rewards.new()
@@ -20,13 +20,13 @@ func _init() -> void:
 		var r := Rewards.new()
 		_is("%s gives none" % m, r.run(m).dare(9000, 0).is_empty() and not r.owns("loki") and Feats.pending(m, r) == "")
 	var late := Rewards.new()
-	late.run("hard").dare(2200, 0)
-	_is("whoever won him in hard still gets the statuette in competitive", late.run("competitive").dare(2200, 0) == ["gold_loki"] and late.owns("gold_loki"))
+	late.run("hard").dare(1200, 0)
+	_is("whoever won him in hard still gets the statuette in competitive", late.run("competitive").dare(1200, 0) == ["gold_loki"] and late.owns("gold_loki"))
 
 	# The sign of the walk
 	var r := Rewards.new()
 	_is("the walk shows it while there is something to win", Feats.pending("hard", r) == "unhurt" and Feats.pending("competitive", r) == "unhurt")
-	r.run("hard").dare(2200, 0)
+	r.run("hard").dare(1200, 0)
 	_is("in hard no more, in competitive for the statuette", Feats.pending("hard", r) == "" and Feats.pending("competitive", r) == "unhurt")
 	_is("a hit breaks it", Feats.stands("unhurt", 0) and not Feats.stands("unhurt", 1))
 
@@ -35,7 +35,7 @@ func _init() -> void:
 	_is("neither Loki nor the statuette can be bought", not rich.buy("loki") and not rich.buy("gold_loki") and rich.treats == 999999 and not rich.owns("loki"))
 	_is("nor worn without winning them", not rich.wear("loki") and rich.worn("breed") == "noha")
 	_is("the store does not show them, the collection does", not "breed" in Goods.shelves(true) and not "statue" in Goods.shelves(true) and Goods.shelves(true) == ["harness", "clothes", "prey"] and "breed" in Goods.shelves(false) and "statue" in Goods.shelves(false))
-	_is("what is missing says how to win it", "2200 m" in Goods.asks("loki") and "ifícil" in Goods.asks("loki") and "ompetitivo" in Goods.asks("loki") and "ompetitivo" in Goods.asks("gold_loki") and not "ifícil" in Goods.asks("gold_loki"))
+	_is("what is missing says how to win it", "1200 m" in Goods.asks("loki") and "ifícil" in Goods.asks("loki") and "ompetitivo" in Goods.asks("loki") and "ompetitivo" in Goods.asks("gold_loki") and not "ifícil" in Goods.asks("gold_loki"))
 	for f: Dictionary in Feats.LIST.values():
 		for m: String in f.gives:
 			_is("what an achievement gives exists, and only it gives it", f.gives[m].all(func(id: String) -> bool: return Goods.LIST.has(id) and Goods.LIST[id].has("feat") and Feats.LIST[Goods.LIST[id].feat] == f))

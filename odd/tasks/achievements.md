@@ -6,7 +6,7 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 ## Specs
 
 - S1. A system of achievements, "hacer ese sistema de logros para regalar varias razas y sus estatuilla coleccionables": data (metres, condition, prize), so that a breed is added without touching the rules.
-- S2. The first: "llegar a 2200 metros sin perder vida en modo libre dificultad difícil" gives "a 'Loki' un perro salchicha"; "si en competitivo logran el logro se da una estatuilla dorada de esa raza para tenerlo en una colección", besides the breed.
+- S2. The first: "llegar a 2200 metros sin perder vida en modo libre dificultad difícil" gives "a 'Loki' un perro salchicha"; "si en competitivo logran el logro se da una estatuilla dorada de esa raza para tenerlo en una colección", besides the breed. Changed on 2027-01-01 to "1200m sin golpes", in both modes (L7).
 - S3. Loki looks like his photos: "es un salchicha blue, rojo fuego". Long body, short legs; almost black back, blue-grey head with a silver muzzle; fire on brows, sides of the muzzle, chest, legs and under the tail; long ears with wavy fringes, brown nose, dark eyes, long thin tail held high.
 - S4. Breeds and statuettes live in the collection. What is missing is an outline with its achievement. They are never sold. From there he chooses who he walks.
 - S5. "no cambiamos dificultad": with Loki the rules are the same.
@@ -30,3 +30,6 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 - L4 (2027-01-01): tests/fair.gd now says how many walks reach 2200 m unhurt: with dangers, the veteran 10 % in hard and 4 % in competitive, the skilled 10.7 % and 9.3 %, of 150 walks each.
 - L5 (2027-01-01): T6, APK 0.11.0 (code 22) built. It stays open until the user has tried it on the Redmi: frames per second with Loki are not measured.
 - L6 (2027-01-01): the native review (risk, reliability) of 1955a5d..3fa05d1 approved it with one warning, fixed afterwards: a record passed while the prize is being celebrated waits, and its confetti fell behind him. touch feats, now 21.
+- L7 (2027-01-01), the user, after playing 0.11.0: "el logro está muy difícil debido a la dificultad la menos en competitivo máximo llegué a los 1400m sin golpe", "si vamos a tener varios logros no nos daria para mostrarlos a todos debajo de la barra de recorrido", and, to the options offered: "1200m sin golpes".
+- L8 (2027-01-01): goal at 1200 m, version 0.11.1 (code 23). tests/fair.gd, with dangers, 150 walks: the veteran 28.7 % in hard and 15.3 % in competitive; the regular player 0 % in both, of 100. feats 29 (8 seen failing first), goods 18, rewards 42, steps 47, touch feats 21.
+- L9: for several achievements it was proposed, and not answered: one sign only, which passes to the next one that can still be won, and a screen with all of them and the best attempt at each. To decide when the second achievement is made.
