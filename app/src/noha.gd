@@ -54,6 +54,7 @@ func _init(rig: Array, mat: Materials) -> void:
 	super(rig, self)
 	put(mat, "dogBody", mat.coat); put(mat, "dogStrap", mat.strap, false, false); put(mat, "dogVest", mat.vest, false, false); put(mat, "dogHead", mat.liver); put(mat, "dogJaw", mat.liver)
 	put(mat, "dogMouth", mat.mouth, false, false); put(mat, "dogTongue", mat.tongue); put(mat, "dogNose", mat.nose, true, false); put(mat, "dogEyes", mat.eye, true, false); put(mat, "dogEars", mat.ear, false, true, true)
+	put(mat, "dogScarf", mat.scarf, false, false)
 
 func jump() -> void:
 	if y <= 0:

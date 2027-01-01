@@ -9,6 +9,8 @@ const EYE := """vec3 q = (p - HEAD) / HSC; float sd = sign(q.x); vec3 e = normal
 const WOOL := "float w = sin(p.x * 480. + p.z * 480.) * sin(p.y * 480.), n = vn(p * 14.) * .6 + vn(p * 31.) * .4, z = FINE(vn(p * 260.), .005); w = (FINE(w * .5 + .5, .008) - .5) * 2.; H = w * .0005 + z * .0011 + n * .004; dc *= .55 + .75 * n + .25 * z;"
 ## The same wool from where the camera runs: the weave is thinner than a pixel, so only its average colour is left
 const WOOL_FAR := "float n = vn(p * 14.) * .6 + vn(p * 31.) * .4; dc *= .675 + .75 * n;"
+## Spots on the scarf, in rows around the neck. See setup/build_scarf.gd
+const SPOTS := "vec3 q = p - vec3(0., 1.105, -.580); float l = dot(q, vec3(0., .690, -.724)) / .027, r = floor(l); float a = atan(q.x, dot(q, vec3(0., -.724, -.690))) * 5.5 + r * .5; vec2 s = vec2(fract(a) - .5, fract(l) - .5); float w = vn(p * 30.); dc = mix(dc * (.8 + .35 * w), vec3(.86, .80, .68), smoothstep(.30, .24, length(s))); H = w * .002;"
 const LEATHER := "float n = vn(p * 30.) * .6 + vn(p * 70.) * .4, m = FINE(vn(p * 190.), .006); H = n * .004 + m * .0008; dc *= .45 + .95 * n; RG = .7 + .6 * n;"
 
 var _recipes := {} # material -> [colour, recipe]
@@ -20,7 +22,7 @@ var _noise := ImageTexture3D.new()
 var _her_light := 0.0
 var shadows: Texture2D ## the map of what moves: see Stage
 
-var coat: ShaderMaterial; var liver: ShaderMaterial; var ear: ShaderMaterial; var nose: ShaderMaterial; var eye: ShaderMaterial; var mouth: ShaderMaterial; var tongue: ShaderMaterial; var strap: ShaderMaterial; var vest: ShaderMaterial
+var coat: ShaderMaterial; var liver: ShaderMaterial; var ear: ShaderMaterial; var nose: ShaderMaterial; var eye: ShaderMaterial; var mouth: ShaderMaterial; var tongue: ShaderMaterial; var strap: ShaderMaterial; var vest: ShaderMaterial; var scarf: ShaderMaterial
 var coat_cloth: ShaderMaterial; var hat: ShaderMaterial; var pants: ShaderMaterial; var leather: ShaderMaterial; var boots: ShaderMaterial; var skin: ShaderMaterial; var hair: ShaderMaterial
 var fur: ShaderMaterial; var animal: ShaderMaterial; var bark: ShaderMaterial; var stone: ShaderMaterial; var curb: ShaderMaterial; var bin: ShaderMaterial; var lamp: ShaderMaterial; var leash: ShaderMaterial; var ivory: ShaderMaterial; var tiles: ShaderMaterial
 var path: ShaderMaterial; var ground: ShaderMaterial; var prop: ShaderMaterial; var foot: ShaderMaterial; var below: ShaderMaterial; var tree_leaves: ShaderMaterial; var drift: ShaderMaterial; var glow: ShaderMaterial
@@ -61,6 +63,7 @@ func _init(p_shadows: Texture2D) -> void:
 	tongue = _pbr("#c4545c", { "rough": 0.38, "through": 0.22, "rim": 0.25, "glsl": "float k = vn(p * 620.); H = k * .00012; dc *= (.86 + .22 * vn(p * 45.)) * (.94 + .12 * k); dc = mix(dc * vec3(.55, .42, .45), dc, smoothstep(.10, .20, -(p.z - HEAD.z) / HSC)); RG = .8 + .5 * k;" })
 	strap = _pbr("#15161a", { "rough": 0.65, "rim": 0.5 })
 	vest = _pbr("#e8560a", { "rough": 0.62, "rim": 0.7, "glsl": "float w = (FINE(sin((p.y + p.z) * 760.) * sin((p.y - p.z) * 760.) * .5 + .5, .005) - .5) * 2.; H = w * .0004; dc *= .75 + .4 * vn(p * 22.);" })
+	scarf = _pbr("#c4161f", { "rough": 0.8, "rim": 0.5, "double": true, "glsl": SPOTS })
 	coat_cloth = _pbr("#4a5a34", { "rough": 0.92, "glsl": WOOL, "rim": 0.7, "safe": true })
 	hat = _pbr("#7a1f1c", { "rough": 0.92, "glsl": WOOL, "rim": 0.9, "safe": true })
 	pants = _pbr("#4b3a2c", { "rough": 0.92, "glsl": WOOL, "rim": 0.4, "safe": true })
@@ -178,6 +181,10 @@ func _pbr(color: String, o: Dictionary) -> ShaderMaterial:
 	if live: m.set_shader_parameter("shadows", shadows)
 	_recipes[m] = [color, o]
 	return m
+
+## Changes the colour of something, in all its versions.
+func dye(m: ShaderMaterial, color: String) -> void:
+	for v: ShaderMaterial in [m, matte(m), light(m)]: v.set_shader_parameter("color", linear(color))
 
 ## Light from the side of the player on Noha: she turns back with the sun behind her, and her brown would look black. much: from 0 to 1.
 func light_her(much: float) -> void:

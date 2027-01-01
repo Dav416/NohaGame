@@ -1,6 +1,6 @@
 extends SceneTree
-## Plays with a finger, from the menu to the end of a run: every button, the settings, what is remembered and the back button. In three parts, to make each one short. It needs a window: without one nothing is drawn, and the load waits for that.
-##   godot --path app --resolution 393x800 -s res://tests/touch.gd -- --seed=7 --fixed --quality=low --dpr=1 --part=menu     (or --part=run, or --part=lesson)
+## Plays with a finger, from the menu to the end of a run: every button, the settings, what is remembered and the back button. In four parts, to make each one short. It needs a window: without one nothing is drawn, and the load waits for that.
+##   godot --path app --resolution 393x800 -s res://tests/touch.gd -- --seed=7 --fixed --quality=low --dpr=1 --part=menu     (or --part=run, or --part=lesson, or --part=shop)
 ## The memory of this computer's game is put back at the end.
 
 var _main: Node3D
@@ -18,6 +18,9 @@ func _run() -> void:
 	var run := "--part=run" in OS.get_cmdline_user_args()
 	var lesson := "--part=lesson" in OS.get_cmdline_user_args()
 	if run: Store.new().write("noha-guide", "1")
+	elif "--part=shop" in OS.get_cmdline_user_args():
+		Store.new().write("noha-guide", "1")
+		Store.new().write("noha-rewards", "{\"treats\":10500}")
 	elif not lesson: Store.new().write("noha-muted", "1")
 	root.size = Vector2i(393, 800)
 	_main = (load("res://main.tscn") as PackedScene).instantiate()
@@ -31,6 +34,7 @@ func _run() -> void:
 	if not _ui._ready_now: _is("the game loads", false)
 	elif run: await _play()
 	elif lesson: await _learn()
+	elif "--part=shop" in OS.get_cmdline_user_args(): await _buy()
 	else: await _menu()
 	_main.queue_free()
 	DirAccess.remove_absolute(Store.FILE)
@@ -223,6 +227,78 @@ func _play() -> void:
 	await _wait(1.6)
 	_is("a call goes away without motion too", not _ui._call.visible)
 	_ui.calm = false
+
+## The store and the collection, from the menu and from the end of a walk.
+func _buy() -> void:
+	var shop := _ui.shop
+	var orange := Materials.linear(Goods.LIST.orange.color)
+	var dyed := func(id: String) -> bool: return [_main.mat.vest, _main.mat.matte(_main.mat.vest), _main.mat.light(_main.mat.vest)].all(func(m: ShaderMaterial) -> bool: return m.get_shader_parameter("color") == Materials.linear(Goods.LIST[id].color))
+	var scarf := func() -> bool: return _main.noha._parts.any(func(p: Array) -> bool: return p[1] == Shapes.get_mesh("dogScarf") and p[0].visible)
+	var kept := func() -> Rewards: return Rewards.new(_main.store.read("noha-rewards"))
+	_is("before buying she wears her own things", dyed.call("orange") and not scarf.call() and _main.world.prey == _main.world.squirrel)
+	await _tap(_ui._more[4])
+	_is("the store opens over the menu", shop.visible and not _ui._panel.visible and not _ui._tune.visible and shop._have.text == Rewards.number(10500))
+	_is("and sells only what has a price", not shop._tiles.orange.visible and shop._tiles.blue.visible and not shop._tiles.fox.visible)
+	await _tap(shop._tiles.green)
+	_is("she tries it on before he buys it", dyed.call("green") and not _main.rewards.owns("green") and shop._act.words.text == "Comprar por 400")
+	await _tap(shop._done)
+	_is("leaving without buying takes it off", not shop.visible and _ui._panel.visible and dyed.call("orange") and _main.rewards.treats == 10500)
+	await _tap(_ui._more[4])
+	await _tap(shop._tiles.violet)
+	await _tap(shop._act)
+	_is("buying pays, and she keeps it on", _main.rewards.treats == 10100 and dyed.call("violet") and shop._act.words.text == "En uso" and shop._act.disabled)
+	_is("it is on the disk at once", kept.call().treats == 10100 and kept.call().worn("harness") == "violet")
+	await _tap(shop._act)
+	_is("a second tap does not pay again", _main.rewards.treats == 10100)
+	await _tap(shop._shelves, Vector2(0.5, 0.5))
+	_is("the clothes have a shelf", shop.shelf == "clothes" and scarf.call())
+	await _tap(shop._act)
+	_is("the scarf is bought", _main.rewards.treats == 8100 and scarf.call() and shop._act.words.text == "Quitar")
+	await _tap(shop._act)
+	_is("and can be taken off", not scarf.call() and kept.call().worn("clothes") == "" and kept.call().owns("scarf") and shop._act.words.text == "Usar")
+	await _tap(shop._act)
+	_is("and put on again, for nothing", scarf.call() and _main.rewards.treats == 8100)
+	await _tap(shop._shelves, Vector2(0.9, 0.5))
+	await _wait(0.1)
+	_is("an animal is seen instead of her", shop.shelf == "prey" and _main.world.prey is Creature and _main.world.prey.visible and not _main.noha.visible and not _main.gnome.visible)
+	_main.rewards.treats = 7999
+	shop._show()
+	await _tap(shop._act)
+	_is("one piece short it is not sold", shop._act.disabled and shop._act.words.text == "Te faltan 1" and not _main.rewards.owns("fox") and _main.rewards.treats == 7999)
+	await _tap(shop._views, Vector2(0.8, 0.5))
+	_is("the collection has what is his, with what is missing in the dark", shop._tiles.squirrel.visible and shop._tiles.fox.visible and not shop._tiles.fox._his and not shop._tiles.fox._selling)
+	await _tap(shop._tiles.fox)
+	await _tap(shop._act)
+	_is("and leads to the store", shop._views.value == "shop" and shop.chosen == "fox")
+	_main.rewards.treats = 8000
+	shop._show()
+	await _tap(shop._act)
+	_is("with all of it, the fox is his", _main.rewards.treats == 0 and _main.rewards.worn("prey") == "fox")
+	_back()
+	await _wait(0.1)
+	_is("the back button closes the store, not the game", not shop.visible and _main.mode == "menu" and _main.noha.visible and _main.gnome.visible and not _main.world.prey.visible)
+	await _tap(_ui._go)
+	for i in 600:
+		_main._tick(1 / 60.0)
+		if _main.game.phase == "chase": break
+	_is("and she chases it", _main.world.prey is Creature and _main.world.prey.visible and not _main.world.squirrel.visible and _ui._call.text == "¡Un zorro!")
+	_is("with everything on", dyed.call("violet") and scarf.call())
+	_main._pause()
+	_is("no store in the pause", not _ui._more[4].visible)
+	await _tap(_ui._go)
+	for i in 9000:
+		_main._tick(1 / 60.0)
+		if _main.mode == "end": break
+	await _wait(0.2)
+	var treats: int = _main.rewards.treats
+	await _tap(_ui._more[4])
+	await _wait(0.1)
+	_is("it opens from the end of a walk too", shop.visible and _main.mode == "menu" and not _main.stage.kept and shop._have.text == Rewards.number(treats))
+	await _tap(shop._views, Vector2(0.8, 0.5))
+	await _tap(shop._tiles.orange)
+	await _tap(shop._act)
+	await _tap(shop._done)
+	_is("her first harness is worn again", dyed.call("orange") and _main.mat.vest.get_shader_parameter("color") == orange and kept.call().worn("harness") == "orange" and kept.call().owns("violet"))
 
 func _is(what: String, good: bool) -> void:
 	print("  ok   " if good else "  BAD  ", what)

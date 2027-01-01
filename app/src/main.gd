@@ -1,10 +1,13 @@
 extends Node3D
 ## The game: joins the rules with what is seen and heard. See prototipo/src/main.js.
-## For tests, after `--`: --at=seconds [--dist=metres] [--route=landscape,landscape...] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--danger=type,look,lanes,side,seconds left, as in fall,falling,01,-1,0.5] [--cam=x,y,z,...] [--ui] [--lesson=step, and stops at the last moment of it] [--touch] [--treats=n] [--do=settings|hall|badge|pause|end|triumph|pull] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
+## For tests, after `--`: --at=seconds [--dist=metres] [--route=landscape,landscape...] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--danger=type,look,lanes,side,seconds left, as in fall,falling,01,-1,0.5] [--cam=x,y,z,...] [--ui] [--lesson=step, and stops at the last moment of it] [--touch] [--treats=n] [--do=settings|hall|badge|shop|pause|end|triumph|pull] [--good=what is chosen in the store] [--mine, for the collection] [--wear=blue,scarf,fox] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
 
 const LEAD := 2.3 # metres between the walker and the dog
 const GREETING := Vector3(0.62, -0.62, 2.6) # where the camera of the menu looks: almost straight at her face, and down on her
 const LOOKING_BACK := Vector3(1.35, -0.1, 2.6) # and the one of the end
+const SHOWN := Vector3(1.25, -0.62, 1.9) # the one of the store, more from her side
+const HEAD_AND_CHEST := AABB(Vector3(-0.16, 0.45, -1.02), Vector3(0.32, 0.91, 1.22)) # what the menu frames of her
+const ANIMALS := { "squirrel": AABB(Vector3(-0.15, 0, -0.30), Vector3(0.3, 0.44, 0.86)), "fox": AABB(Vector3(-0.17, 0, -0.82), Vector3(0.34, 1.0, 1.85)) } # and the store, of each animal
 const FACE := Vector3(0, 1.225, 1.242) # where her head is once she has turned back, from the place she had ahead of him
 const BUDGET := 10.0 # ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
 const ENOUGH := 16.7 # medium is worth it even without that margin
@@ -57,7 +60,8 @@ var _pull_dir := 1
 var _jolt := 0.0
 var _burst := 0.0
 var _extra := 0.0
-var _squirrel_x := 0.6
+var _prey_x := 0.6
+var _looked := "" # the animal that the store shows instead of her
 var _snap := true
 var _cam := Vector3.ZERO
 var _aim := Vector3.ZERO
@@ -85,6 +89,10 @@ func _ready() -> void:
 	records = Records.new(store.read("noha-records"))
 	rewards = Rewards.new("" if args.has("at") else store.read("noha-rewards"))
 	rewards.treats += int(args.get("treats", 0))
+	if args.has("wear"):
+		for id in String(args.wear).split(","):
+			rewards._owned[id] = true
+			rewards.wear(id)
 	if args.has("at"):
 		records = Records.new()
 		records.beat("free", int(args.get("record", 0)))
@@ -135,6 +143,17 @@ func _connect() -> void:
 		preset = k
 		store.write("noha-quality", k)
 		_calibrate())
+	ui.shop_asked.connect(func() -> void:
+		if mode == "end": _leave()
+		ui.open_shop())
+	ui.shop.tried.connect(func(look: Dictionary, animal: bool) -> void:
+		_looked = look.prey if animal else ""
+		_put_on(look))
+	ui.shop.traded.connect(func(bought: bool) -> void:
+		if not args.has("at"): store.write("noha-rewards", rewards.save())
+		if not bought: return
+		sound.treat()
+		_vibrate([40]))
 	ui.defaults_asked.connect(func() -> void:
 		store.forget("noha-quality")
 		preset = ""
@@ -155,6 +174,7 @@ func _load() -> void:
 	add_child(noha)
 	add_child(gnome)
 	stage.dress(world, world.floor)
+	_put_on(_worn()) # so that the animal is made now
 	ui.loading(0.2, first)
 	game = Rules.new("free", 5)
 	mode = "menu"
@@ -163,6 +183,7 @@ func _load() -> void:
 	_resize()
 	_tick(0.001)
 	if not args.has("at"): await _warm_up(first)
+	_put_on(_worn())
 	if fixed:
 		quality = Quality.new(0, 1)
 		if preset: _apply(Quality.PRESETS[preset][0].merged({ "scale": stage.scale }, true))
@@ -181,6 +202,16 @@ func _load() -> void:
 	if args.has("demo"): _start()
 	_last = Time.get_ticks_usec()
 	set_process(true)
+
+## shelf: what goes on it. See Goods.
+func _put_on(look: Dictionary) -> void:
+	mat.dye(mat.vest, Goods.LIST[look.harness].color)
+	noha.show_part("dogScarf", look.clothes == "scarf")
+	world.hunt(look.prey)
+func _worn() -> Dictionary:
+	var look := {}
+	for shelf: String in Goods.SHELVES: look[shelf] = rewards.worn(shelf)
+	return look
 
 ## A frozen moment, to compare it with the same one of the prototype.
 func _freeze() -> void:
@@ -232,6 +263,13 @@ func _freeze() -> void:
 	if not args.has("ui"): ui.visible = false
 	match args.get("do", ""):
 		"settings": ui._open_settings()
+		"shop":
+			ui.shop_asked.emit()
+			if args.has("mine"): ui.shop._views.value = "mine"
+			if args.has("good"):
+				ui.shop._open_shelf(Goods.LIST[args.good].shelf)
+				ui.shop._choose(args.good)
+			for i in 240: _tick(1 / 60.0)
 		"hall": ui.open_hall()
 		"badge":
 			ui.open_hall()
@@ -350,6 +388,7 @@ func _recall() -> bool:
 
 ## Draws one of everything once, so nothing has to be prepared in the middle of a run.
 func _warm_up(first: bool) -> void:
+	noha.show_part("dogScarf", true) # he may buy it later
 	var back := world.warm_up(camera.global_position - camera.global_basis.z * 6)
 	var all := World.THINGS + 2.0 * Character.VERSIONS.size() # each one is a shader or a few
 	for i in World.THINGS:
@@ -551,7 +590,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		var action := _swipes.move(e.index, e.position)
 		if action and mode == "play": _press[action] = true
 	elif e is InputEventKey and e.pressed and not e.echo:
-		if ui.settings_open() or ui.hall_open():
+		if ui.settings_open() or ui.hall_open() or ui.shop.visible:
 			if e.keycode == KEY_ESCAPE: ui.close_sheet()
 		elif e.keycode in [KEY_P, KEY_ESCAPE]:
 			if mode == "pause": _go()
@@ -565,7 +604,7 @@ func _react() -> void:
 	var z := -game.dist
 	for e in game.events:
 		match e:
-			"spotted": _call("¡Una ardilla!")
+			"spotted": _call(Goods.LIST[rewards.worn("prey")].spotted)
 			"chase":
 				_shake = 0.5
 				for i in 10: world.puff(_dog_x, 0.1, z - LEAD + 0.6, 0.4, 1.6)
@@ -725,12 +764,14 @@ func _tick(dt: float, by_itself := false) -> void:
 	_kick = maxf(0, _kick - dt / 1.6)
 	var turned: float = end.get("turned", 0.0)
 	var lead := LEAD + 0.45 * _burst - 0.5 * turned # she stretches the leash when she bolts
-	noha.update(dt, 1.1 if turned > 0.02 and turned < 0.98 else speed, Vector2(_dog_x, -dist - lead), _dog_dx, turned, tired, 0.0 if over else -0.2 if mode == "menu" else clampf((_squirrel_x - _dog_x) * 0.3, -0.5, 0.5)) # in the menu, at whoever is playing
+	noha.update(dt, 1.1 if turned > 0.02 and turned < 0.98 else speed, Vector2(_dog_x, -dist - lead), _dog_dx, turned, tired, 0.0 if over else -0.2 if mode == "menu" else clampf((_prey_x - _dog_x) * 0.3, -0.5, 0.5)) # in the menu, at whoever is playing
 	mat.light_her(turned)
 	gnome.update(dt, speed, Vector3(game.x, game.y, -dist), dx, game.duck > 0, game.yank.dir if game.yank else 0, _dog_x, over)
 	# Once they stop only she is seen: the gnome is out of the picture, and what is behind her becomes one
 	var close: bool = end.get("close", false)
-	gnome.visible = not close
+	gnome.visible = not close and _looked == ""
+	noha.visible = _looked == ""
+	world.show_leash(_looked == "")
 	var actors: Array[Vector3] = [Vector3(_dog_x, noha.y, -dist - lead)]
 	if not close: actors.append(Vector3(gnome.position.x, game.y, -dist))
 	world.update(dt, dist, game.rows, actors)
@@ -761,28 +802,38 @@ func _tick(dt: float, by_itself := false) -> void:
 		_finish("¡Al suelo!", "Noha te arrastró %d m. Tu récord: %d m." % [floori(game.dist), _record], "Intentar otra vez")
 
 func _prey(dt: float, dist: float, over: bool) -> void:
-	var s := world.squirrel
+	var s := world.prey
+	if _looked: # in the store, in her place
+		s.visible = true
+		if s is Creature: s.pose(_clock, Vector3(0, 0, -dist - LEAD))
+		else:
+			s.position = Vector3(0, 0, -dist - LEAD)
+			s.rotation = Vector3.ZERO
+		return
 	s.visible = mode != "menu" and not over and (game.phase == "chase" or game.t > Rules.SPOT_TIME - 0.5)
 	if not s.visible: return
 	var enter := smoothstep(Rules.SPOT_TIME - 0.5, Rules.WALK_TIME, game.t) if game.phase == "walk" else 1.0
 	var want := game.yank.dir * 2.0 if game.yank else sin(_clock * 0.7) * 1.5
-	_squirrel_x = Character.damp(_squirrel_x, 3.2 - 2.6 * enter if game.phase == "walk" else want, 3, dt)
+	_prey_x = Character.damp(_prey_x, 3.2 - 2.6 * enter if game.phase == "walk" else want, 3, dt)
 	var hop := absf(sin(_clock * 11)) * 0.22
 	var z := dist + LEAD + 6.5 + 2 * _burst
 	for r in game.rows:
 		if r.type == "low" and absf(r.z - z) < 1.6: hop += 0.75 * (1 - absf(r.z - z) / 1.6)
-	s.position = Vector3(_squirrel_x, hop, -z)
+	if s is Creature:
+		s.flee(_clock, Vector3(_prey_x, 0, -z), hop)
+		return
+	s.position = Vector3(_prey_x, hop, -z)
 	s.rotation = Vector3(cos(_clock * 11) * 0.25, 0, 0)
 
 ## In the menu and, on a phone, under the panel of the end: all of her head and chest in the room that is left, above the title or, on its side, next to it.
-## x, z: where she stands. way: 1 when she looks ahead, -1 when she looks back. looks: where the camera looks, as if she looked ahead.
-func _portrait(x: float, z: float, way: float, looks: Vector3) -> Array[Vector3]:
+## x, z: where she stands. way: 1 when she looks ahead, -1 when she looks back. looks: where the camera looks, as if she looked ahead. box: what has to be seen.
+func _portrait(x: float, z: float, way: float, looks: Vector3, box := HEAD_AND_CHEST) -> Array[Vector3]:
 	var aside := looks.normalized()
 	var sideways := aside.cross(Vector3.UP).normalized()
 	var points: Array[Vector3] = []
-	for px: float in [-0.16, 0.16]:
-		for py: float in [0.45, 1.36 if way > 0 else 1.28]: # from above, the top of her head needs more room
-			for pz: float in [-1.02, 0.2]: points.append(Vector3(px, py, pz))
+	for px: float in [box.position.x, box.end.x]:
+		for py: float in [box.position.y, box.end.y if way > 0 else 1.28]: # from above, the top of her head needs more room
+			for pz: float in [box.position.z, box.end.z]: points.append(Vector3(px, py, pz))
 	var at := Framing.stand_at(points, sideways, sideways.cross(aside), aside, ui.room(), camera.fov, stage.aspect())
 	var out: Array[Vector3] = []
 	for v: Vector3 in [at, at + aside * 3]: out.append(Vector3(x + way * v.x, v.y, z + way * v.z))
@@ -795,7 +846,8 @@ func _view(dt: float, dist: float, speed: float, close: bool) -> void:
 	var rush := maxf(_burst, sin(_kick * PI) * 0.8)
 	var phone := tall or ui.size.y <= 480
 	var to: Array[Vector3]
-	if mode == "menu": to = _portrait(0, -dist - LEAD, 1, GREETING)
+	if mode == "menu" and ui.shop.visible: to = _portrait(0, -dist - LEAD, 1, SHOWN, ANIMALS[_looked] if _looked else HEAD_AND_CHEST)
+	elif mode == "menu": to = _portrait(0, -dist - LEAD, 1, GREETING)
 	elif mode == "end" and phone: to = _portrait(_dog_x, noha.position.z, -1, LOOKING_BACK)
 	elif close:
 		var face := Vector3(_dog_x, 0, -dist - LEAD) + FACE

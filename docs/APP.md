@@ -55,6 +55,7 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 - **Tercer paisaje (0.4.0, aprobado):** a los 1200 m aparece el lago de montaña en primavera. Desde la 0.5.0 siguen el pueblo, la alta montaña y el parque de noche, aprobados en la 0.5.1. El prototipo todavía tiene dos paisajes.
 - **Final de la carrera más liviano (0.4.0, aprobado):** cuando Noha frena, la cámara corta directo a ella y se queda quieta. El paisaje se dibuja una sola vez, a resolución completa, y queda como una imagen detrás (`Stage.keep`); solo Noha se sigue moviendo, y su sombra se agrega sobre el camino. El gnomo ya no se ve en ese momento.
 - **Tres dificultades en el modo libre, con peligros (0.9.1):** desde ahí, Normal ya no usa los números del prototipo; ver [PLAN.md](PLAN.md#dificultades-del-modo-libre).
+- **Tienda y colección (0.10.0, por probar en el Redmi):** qué se vende está en `src/goods.gd`; la pantalla, en `src/shop.gd`, y las compras se guardan junto con las croquetas, en `src/rewards.gd`. Ver [Tienda](#tienda).
 - **Botón de volver:** al terminar un paseo, lleva al inicio.
 - **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
 
@@ -124,8 +125,23 @@ godot --headless --path app -s res://setup/build_assets.gd -- dangers
 
 **Medidor de las versiones de prueba:** la 0.9.1 no lo lleva. Con `custom_features="trial"` en `export_presets.cfg`, al pausar o terminar aparece un recuadro con los cuadros por segundo de ese celular, con y sin peligros a la vista, minuto a minuto y cuadro por cuadro al arrancar: tres del panel, entre paréntesis el del toque, y nueve del paseo (`src/meter.gd`). Esa versión guarda aparte, en una copia de los datos (`noha-prueba.cfg`), y cada vez que se abre empieza sin récord, para superarlo fácil; el récord real no se toca. **Hay que quitar `trial` antes de publicar.** En la computadora se activa con `--meter`.
 
+## Tienda
+
+Noha se prueba en vivo lo que se elige, antes de comprarlo. Nada de lo que se vende cambia las reglas del paseo.
+
+Para vender algo nuevo:
+
+1. Agregarlo a `LIST`, en `src/goods.gd`. Un color de arnés no necesita nada más que su imagen.
+2. Un animal nuevo tiene que estar en `KINDS`, en `src/creature.gd`, y en `ANIMALS`, en `src/main.gd`, que dice cuánto lugar ocupa en la vista previa.
+3. Hacer las imágenes: `godot --path app --rendering-method gl_compatibility -s res://setup/build_goods.gd`.
+
+El pañuelo se hace con `setup/build_scarf.gd`, apoyado sobre el cuerpo y el arnés; hay que rehacerlo si cambia el cuello de Noha.
+
+`tests/goods.gd` comprueba los precios, que nada se cobre dos veces y que lo comprado no se pierda. `tests/touch.gd`, con `--part=shop`, compra con el dedo.
+
 ## Qué falta comprobar
 
+- **La 0.10.0 en el Redmi:** la tienda, el pañuelo al correr y los cuadros por segundo con el zorro.
 - **La 0.9.1 en el Redmi:** los cuadros por segundo del modo libre con peligros. La dificultad ya se aprobó, por ahora.
 - **La 0.8.1 en el Redmi:** que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
 - **Letra:** la app usa la del celular, como el navegador. Se comparó con la de Windows.

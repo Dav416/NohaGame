@@ -17,6 +17,7 @@ var mat: Materials
 var stage: Stage
 var floor: Array[MeshInstance3D] = [] ## path and soil
 var squirrel: MeshInstance3D
+var prey: Node3D ## what she chases: the squirrel, or a Creature. See hunt()
 var rich := false
 var time := 0.0
 var goalpost := 0.0 ## where the record is
@@ -40,6 +41,8 @@ var _sole := Shapes.plane(1, 1, true)
 var _puffs: Array[Puff] = []
 var _next_puff := 0
 var _leash := ArrayMesh.new()
+var _leashes: Array[MeshInstance3D] = []
+var _hunted := {} # the animals that have been chased, by their kind
 var _flag := Node3D.new()
 var _cloth: ShaderMaterial
 var _sign: Banner
@@ -104,7 +107,22 @@ func _init(p_stage: Stage, p_mat: Materials) -> void:
 	squirrel = _solid(self, "squirrel", mat.fur)
 	squirrel.scale = Vector3.ONE * 1.7
 	squirrel.visible = false
-	for look: Array in [[mat.leash, Stage.ACTORS], [mat.depth_both, Stage.CASTERS]]: _add(self, _leash, look[0], look[1]).custom_aabb = Shapes.EVERYWHERE
+	prey = squirrel
+	_hunted.squirrel = squirrel
+	for look: Array in [[mat.leash, Stage.ACTORS], [mat.depth_both, Stage.CASTERS]]:
+		_leashes.append(_add(self, _leash, look[0], look[1]))
+		_leashes[-1].custom_aabb = Shapes.EVERYWHERE
+
+## Changes what she chases. Each animal is made the first time it is chosen.
+func hunt(kind: String) -> void:
+	if not _hunted.has(kind):
+		_hunted[kind] = Creature.new(kind, _solid, mat.animal)
+		_hunted[kind].visible = false
+		add_child(_hunted[kind])
+	if prey == _hunted[kind]: return
+	prey.visible = false
+	prey = _hunted[kind]
+func show_leash(on: bool) -> void: for o in _leashes: o.visible = on
 
 func _add(parent: Node3D, mesh: Mesh, material: Material, layer := Stage.SCENERY) -> MeshInstance3D:
 	var o := MeshInstance3D.new()
