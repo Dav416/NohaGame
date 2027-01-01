@@ -153,6 +153,8 @@ func _connect() -> void:
 		_calibrate())
 	ui.shop_asked.connect(func() -> void:
 		if mode == "end": _leave()
+		ui.gift(null, rewards) # back from the store he may have another dog and less kibble: what the last walk said would be wrong
+		ui.panel(TITLE, _about(), "Salir a pasear", mode)
 		ui.open_shop())
 	ui.shop.tried.connect(func(look: Dictionary, instead: String) -> void:
 		_looked = instead

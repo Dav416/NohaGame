@@ -1,8 +1,10 @@
 class_name Flight
-## How the animal that is chased gets past what is on the path: around what is solid, over what is low and under the branches. It only looks at the rules and never changes them.
+## How the animal that is chased gets past what is on the path without showing the way: it leaps over what he has to go around, and slips close by the trunks instead of taking the open lane. tests/hint.gd measures how far he would get by copying it. It only looks at the rules and never changes them.
 
 const EDGE := 2.05 # metres from the middle that it can go to
 const WIDE := 1.05 # metres on each side of the middle of a closed lane that it stays out of
+const TRUNK := 0.68 # and of a thin tree, whose branches are high
+const OVER := { "rock": 1.4, "bin": 1.55, "barrel": 1.1 } # metres that it leaps over what closes a lane
 const LONG := 1.15 # metres from its middle to its nose or its tail
 const LOOK := 0.9 # seconds ahead that it looks
 const LATE := 0.35 # seconds before something in which it no longer changes sides in front of it
@@ -41,17 +43,20 @@ static func plan(game: Rules, at: float, x: float, want: float) -> Dictionary:
 		var row: Rules.Row = n[3]
 		var over := smoothstep(ramp, 0, absf(n[0]) - n[1] - LONG)
 		if row.type == "high": low = maxf(low, over)
-		elif row.type == "low" and (row.lanes.size() == 3 or row.lanes.any(func(l: int) -> bool: return absf(Rules.LANES[l] - x) < WIDE)): lift = maxf(lift, over)
-		elif row.type == "drop" and _come(row, ahead) > 0.96: lift = maxf(lift, over) # it lies there already; before, it goes under
-	return { "x": to, "rate": clampf(4 / maxf(urgent, 0.01), 3, 16) if urgent < INF else 3.0, "lift": lift * LEAP, "low": low }
+		elif (row.type == "low" or OVER.has(row.look)) and (row.lanes.size() == 3 or row.lanes.any(func(l: int) -> bool: return absf(Rules.LANES[l] - x) < WIDE)): lift = maxf(lift, over * OVER.get(row.look, LEAP))
+		elif row.type == "drop" and _come(row, ahead) > 0.96: lift = maxf(lift, over * LEAP) # it lies there already; before, it goes under
+	return { "x": to, "rate": clampf(4 / maxf(urgent, 0.01), 3, 16) if urgent < INF else 3.0, "lift": lift, "low": low }
 
 ## How far a danger will have come when the animal gets to it.
 static func _come(row: Rules.Row, ahead: float) -> float: return row.come(row.z - ahead)
 
 ## What it closes at the moment they meet, as [from, to] across the path.
 static func _closed(game: Rules, row: Rules.Row, ahead: float) -> Array:
+	if OVER.has(row.look): return []
 	match row.type:
-		"solid", "roll", "bone": return row.lanes.map(func(l: int) -> Array: return [Rules.LANES[l] - WIDE, Rules.LANES[l] + WIDE])
+		"solid", "bone":
+			var wide: float = TRUNK if row.type == "solid" else WIDE
+			return row.lanes.map(func(l: int) -> Array: return [Rules.LANES[l] - wide, Rules.LANES[l] + wide])
 		"fall": # all of its side up to where it ends
 			var end := -row.dir * (0.15 if row.lanes.size() == 1 else 1.75)
 			return [[end, 9.0] if row.dir > 0 else [-9.0, end]]

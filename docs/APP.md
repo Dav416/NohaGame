@@ -121,15 +121,18 @@ godot --headless --path app -s res://setup/build_assets.gd -- dangers
 | `tests/danger_cost.gd` | Cuánto suma cada uno al dibujo |
 | `tests/warm.gd` | Que la carga dibuje una vez cada cambio de paisaje y cada obstáculo, y que sus mallas no se lean otra vez, para que nada se prepare a media carrera |
 | `tests/prey.gd` | Que el animal que se persigue rodee, salte o pase por debajo de lo que hay en el camino, sin atravesarlo. Con `--mode=` y con `--wear=fox` o `squirrel` |
+| `tests/hint.gd` | Que ese animal no muestre el camino: hasta dónde llega quien solo lo copia |
 | `tests/setout.gd` | Que al salir a pasear no quede nada por pintar ni cargar: el banderín del récord y los dibujos de su barra están listos antes |
 
 **En el Redmi (0.7.0, 31/12/2026, Media, escala 60 %):** 43 a 44 cuadros por segundo, parejo por minuto. Las rocas son lo que más pesa: 40 a 41 mientras se ven. Hubo un tirón de 728 ms entre los 2663 y los 3216 m: la carga no preparaba los dos últimos cambios de paisaje. Corregido en la 0.7.1 y confirmado ahí en cinco paseos: pasados los 2600 m, el peor cuadro fue de 44 ms. Quedaba un salto de 59 a 102 ms en el primer metro. En la computadora venía de pintar ahí el banderín del récord y de cargar los dibujos de su barra; la 0.8.1 los deja listos antes (de 135 ms a 34, como los demás cuadros). Medido en el Redmi en tres paseos: el cuadro del toque tarda de 59 a 72 ms, pero es el del panel, y los del paseo empiezan en 30 a 35 y bajan a 21-25. Un solo cuadro de 67 ms, el sexto de uno de los tres, quedó sin explicar.
 
 **En el Redmi (0.6.0, 31/12/2026, unos 17 minutos en Media, escala 60 %):** 43 a 44 cuadros por segundo sin peligros a la vista y 41 a 47 con ellos, sin bajar con los minutos de cada paseo y sin tirones. Se calienta algo después de un buen rato. Media ya está ahí en su último paso.
 
-**Tirones al entrar a la noche y al pasar el récord (0.11.11, falta confirmarlo en el Redmi):** no dependían de Loki. El farol que cae quedaba fuera de la vista durante la carga, y su shader se preparaba al aparecer el primero. Las letras doradas del récord tenían un shader propio, que se preparaba al pasar los banderines. Además, las mallas de cada obstáculo se leían otra vez del disco. Ahora todo queda listo en la carga.
+**Tirones al entrar a la noche y al pasar el récord (0.11.11, confirmado en el Redmi):** no dependían de Loki. El farol que cae quedaba fuera de la vista durante la carga, y su shader se preparaba al aparecer el primero. Las letras doradas del récord tenían un shader propio, que se preparaba al pasar los banderines. Además, las mallas de cada obstáculo se leían otra vez del disco. Ahora todo queda listo en la carga.
 
-**El animal que se persigue (0.11.11):** por dónde pasa lo decide `src/flight.gd`, que solo lee las reglas y no las cambia.
+**El animal que se persigue (0.11.12):** por dónde pasa lo decide `src/flight.gd`, que solo lee las reglas y no las cambia. No debe mostrar el camino: salta las rocas, los basureros y los barriles, que el jugador tiene que rodear, y pasa rozando los troncos sin elegir el carril libre. En la 0.11.11 sí lo mostraba: bastaba con copiarlo para llegar a 6000 m. Vale igual para la ardilla y el zorro.
+
+**En el Redmi (0.11.11, 01/01/2027, Normal, Media, escala 60 %):** con Loki, 42 a 46 cuadros por segundo en 3111 m; con Noha, 40 a 45 en 3255 m, y parejo por minuto. Sin tirones al llegar a la noche ni al pasar los banderines. Queda un cuadro de 98 ms al salir a pasear con Loki; con Noha, no.
 
 **Medidor de las versiones de prueba:** la 0.9.1 no lo lleva. Dice con qué perro se corrió y presta todas las razas, para medir cada una. Con `custom_features="trial"` en `export_presets.cfg`, al pausar o terminar aparece un recuadro con los cuadros por segundo de ese celular, con y sin peligros a la vista, minuto a minuto y cuadro por cuadro al arrancar: tres del panel, entre paréntesis el del toque, y nueve del paseo (`src/meter.gd`). Esa versión guarda aparte, en una copia de los datos (`noha-prueba.cfg`), y cada vez que se abre empieza sin récord, para superarlo fácil; el récord real no se toca. **Hay que quitar `trial` antes de publicar.** En la computadora se activa con `--meter`.
 
@@ -175,7 +178,7 @@ Qué tan difícil es lo dice `tests/fair.gd`: el jugador simulado que se ajustó
 
 ## Qué falta comprobar
 
-- **La 0.11.11 en el Redmi:** que no haya tirones al acercarse a la noche ni al pasar los banderines, los cuadros por segundo con Loki, el cartel del logro durante el paseo y llegar de verdad a 1000 y 1250 m sin golpes.
+- **La 0.11.12 en el Redmi:** cómo se ven los saltos del animal, volver de la tienda al inicio, el cartel del logro durante el paseo y llegar de verdad a 1000 y 1250 m sin golpes.
 
 - **La 0.9.1 en el Redmi:** los cuadros por segundo del modo libre con peligros. La dificultad ya se aprobó, por ahora.
 - **La 0.8.1 en el Redmi:** que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.

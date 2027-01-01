@@ -350,6 +350,7 @@ func _buy() -> void:
 	await _tap(shop._tiles.orange)
 	await _tap(shop._act)
 	await _tap(shop._done)
+	_is("coming back from the store is the start, not the end of that walk", _home.call())
 	_is("her first harness is worn again", dyed.call("orange") and _main.mat.vest.get_shader_parameter("color") == orange and kept.call().worn("harness") == "orange" and kept.call().owns("violet"))
 
 ## The achievements: the sign of the walk, what they give, and the collection.
@@ -436,12 +437,15 @@ func _win() -> void:
 	await _tap(shop._done)
 	await _wait(0.1)
 	_is("and goes away with the store", not _main._statues.gold_loki.visible and _main.noha.visible and _main.noha.breed == "loki")
+	_is("with another dog, the end of the walk of the one before is gone", _home.call())
 	_main.rewards.wear("scarf")
 	walk.call("free", 50)
 	_is("Loki is the one who pulls", _main.noha.breed == "loki" and _ui.coach.dog == ["Loki", "o"] and _main.sound.voice > 1)
 	_main._bring("noha")
 	_is("and Noha can come back", _main.noha.breed == "noha" and _main.noha.visible and not _main._dogs.loki.visible)
 
+## The start, with nothing left of the last walk.
+var _home := func() -> bool: return _main.mode == "menu" and _ui._panel.visible and _ui._title.text == _main.TITLE and not _ui._title.gold and not _ui._gift.visible and _ui._text.text == _main._about() and _ui._go.words.text == "Salir a pasear"
 func _is(what: String, good: bool) -> void:
 	print("  ok   " if good else "  BAD  ", what)
 	if not good: _bad += 1
