@@ -37,6 +37,8 @@ var _hud := Control.new()
 var _hearts := Control.new()
 var _hp := 6
 var _metres := Look.Words.new("0 m", 20)
+var _kibble := Control.new() # what this walk has given so far
+var _kibble_words := Look.Words.new("0", 20, 600, Look.AMBER)
 var _pause_button := Look.Tap.new("II", 14, 800, Look.CREAM, Look.pill(Color(0, 0, 0, 0.4), 22, 2, Look.CREAM))
 var _bar := Control.new()
 var _progress := 0.0
@@ -57,7 +59,7 @@ var _tug := TextureRect.new()
 var _tug_way := 0
 # panel
 var _panel := Control.new()
-var _title := Look.Words.new("Noha", 46, 700)
+var _title := Look.Words.new("Noha Game", 46, 700)
 var _text := Look.Words.new("Cargando…", 18)
 var _modes := Look.Choice.new({ "free": "Libre", "competitive": "Competitivo" })
 var _levels := Look.Choice.new({ "easy": "Fácil", "free": "Normal", "hard": "Difícil" }) # of the free mode: see Rules.LEVELS
@@ -134,6 +136,9 @@ void fragment() { vec2 p = UV * size, a = p - 40., b = size - 40. - p; COLOR = v
 	_hud.add_child(_layer(_bar, _draw_bar))
 	_metres.shadows = [[2, 6, Color(0, 0, 0, 0.667)]]
 	_hud.add_child(_metres)
+	_kibble_words.shadows = _metres.shadows
+	_kibble.add_child(_kibble_words)
+	_hud.add_child(_layer(_kibble, func() -> void: _kibble.draw_texture_rect(Look.picture("treat"), Rect2(0, 0, _kibble.size.y, _kibble.size.y), false)))
 	_hud.add_child(_layer(_bone, _draw_bone))
 	_hud.add_child(_layer(_feat, _draw_feat))
 	_pause_button.words.shadows = [[2, 6, Color(0, 0, 0, 0.667)]]
@@ -250,6 +255,8 @@ func play(with_record: bool, lesson := false) -> void:
 	_mode = "play"
 	_hud.visible = true
 	_metres.visible = not lesson # those of the tutorial do not count
+	_kibble.visible = not lesson
+	kibble(0)
 	coach.calm = calm
 	coach.visible = false
 	if lesson: coach.start()
@@ -275,6 +282,15 @@ func metres(m: int) -> void:
 	_metres.text = now
 	_metres.size.x = _metres.across(now)
 	_metres.position.x = size.x - _edge.size.x - 74 - _metres.size.x
+func kibble(n: int) -> void:
+	var now := Rewards.number(n)
+	if now == _kibble_words.text: return
+	_kibble_words.text = now
+	_kibble.accessibility_name = "Croquetas: %s" % now
+	_fit_kibble()
+func _fit_kibble() -> void:
+	_kibble_words.size = Vector2(_kibble_words.across(_kibble_words.text), _kibble_words.high())
+	_kibble.size.x = _kibble_words.position.x + _kibble_words.size.x
 func progress(k: float) -> void:
 	if k == _progress: return
 	_progress = k
@@ -401,7 +417,7 @@ func prepare(record: String) -> void:
 	for name: String in ["coin_triumph", "coin_panel", "coin_face", "goal", "treat", "heart_0", "heart_1", "heart_2", "bone_0", "bone_1", "bone_2", "bone_3", "piece_0", "piece_1", "piece_2", "tug"]: Look.picture(name)
 	for id: String in Goods.LIST: if Goods.LIST[id].has("feat"): Look.picture("good_" + id) # the sign of the walk, and winning it
 	var all: Array[Control] = []
-	for one: Array in [[_call, SAID], [_triumph_words, record + TRIUMPHS], [_title, record + "¡Al suelo! Pausa"], [_metres, "0123456789 m"]]:
+	for one: Array in [[_call, SAID], [_triumph_words, record + TRIUMPHS], [_title, "Pausa" + "".join(Goods.on("breed").map(func(id: String) -> String: return Goods.LIST[id].name))], [_metres, "0123456789 m"], [_kibble_words, "0123456789"]]:
 		var like: Look.Words = one[0]
 		var seen := ""
 		for c: String in one[1]:
@@ -489,15 +505,23 @@ func _place() -> void:
 	var top := _edge.position.y
 	var right := size.x - _edge.size.x
 	var vw := size.x / 100
-	var heart := clampf(3.4 * vw, 26, 42)
+	var narrow := size.x < 350 # there is hardly any room for the hearts, the kibble and the metres in one line
+	var heart := 22.0 if narrow else clampf(3.4 * vw, 26, 42)
 	_hearts.position = Vector2(_edge.position.x + 22, 18 + top)
 	_hearts.size = Vector2(heart * 3 + 12, heart * 30 / 32)
 	_hearts.pivot_offset = Vector2(0, _hearts.size.y / 2)
 	_hearts.queue_redraw()
-	_metres.px = roundf(clampf(2.6 * vw, 20, 34))
+	_metres.px = 16.0 if narrow else 18.0 if size.x < 385 else roundf(clampf(2.6 * vw, 20, 34))
 	_metres.size = Vector2(_metres.across(_metres.text), _metres.high())
 	_metres.position = Vector2(right - 74 - _metres.size.x, 16 + top)
 	_metres.queue_redraw()
+	_kibble_words.px = 15.0 if narrow else _metres.px - 2
+	_kibble.size.y = roundf(_kibble_words.px * 1.15)
+	_kibble.position = Vector2(_hearts.position.x + _hearts.size.x + (4.0 if narrow else clampf(2 * vw, 8, 16)), _hearts.position.y + (_hearts.size.y - _kibble.size.y) / 2)
+	_kibble_words.position = Vector2(_kibble.size.y + (2 if narrow else 4), (_kibble.size.y - _kibble_words.high()) / 2)
+	_kibble_words.queue_redraw()
+	_fit_kibble()
+	_kibble.queue_redraw()
 	_pause_button.place(Rect2(right - 18 - 44, 16 + top, 44, 44))
 	_bar.size = Vector2((70 * vw if _small else minf(38 * vw, 560)) + 4, 16)
 	_bar.position = Vector2((size.x - _bar.size.x) / 2, (82 if _small else 34) + top)

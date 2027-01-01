@@ -4,7 +4,7 @@ Noha pasa de tener niveles con final a ser un paseo infinito: relajante en el mo
 
 **La app nativa:** el juego ya existe también como app de Android hecha en Godot, en `app/`. Partió como réplica del prototipo y ya lo mejora en calidad, carga, corazones y la cara de Noha, aprobada el 30/12/2026. Su versión actual es la 0.8.1: ver [APP.md](APP.md).
 
-**Ahora:** la app tiene seis paisajes, y en competitivo cada uno trae su peligro y su animal. Todo está aprobado en el Redmi, donde Media va a unos 44 cuadros por segundo, sin tirones. Las etapas 1, 2, 5 y 6 están terminadas, y la 7 y la 8, hechas en la app. **Lo que sigue:** probar en el Redmi los logros y Loki (0.11.3), de la etapa 9; la tienda ya está aprobada. De la 3 queda lo que está en [Para retomar](#para-retomar).
+**Ahora:** la app tiene seis paisajes, y en competitivo cada uno trae su peligro y su animal. Todo está aprobado en el Redmi, donde Media va a unos 44 cuadros por segundo, sin tirones. Las etapas 1, 2, 5 y 6 están terminadas, y la 7 y la 8, hechas en la app. **Lo que sigue:** probar en el Redmi los logros y Loki (0.11.4), de la etapa 9; la tienda ya está aprobada. De la 3 queda lo que está en [Para retomar](#para-retomar).
 
 ## Etapas
 
@@ -30,7 +30,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 
 | Etapa | Qué trae | Estado |
 |---|---|---|
-| 9. Tienda, logros y colección | Comprar con croquetas, ganar razas y estatuillas con logros, y ver lo desbloqueado | Entrega 1 aprobada (0.10.0). Entrega 2 hecha en la app (0.11.3), por probar en el Redmi |
+| 9. Tienda, logros y colección | Comprar con croquetas, ganar razas y estatuillas con logros, y ver lo desbloqueado | Entrega 1 aprobada (0.10.0). Entrega 2 hecha en la app (0.11.4), por probar en el Redmi |
 | 10. Más paisajes | El mundo cambia a medida que se avanza | Pendiente |
 | 11. Más para desbloquear | Más paseadores, razas, arneses, ropa, animales y logros | Pendiente |
 | 12. Puntuaciones | Tabla competitiva, con un trofeo especial para los tres primeros | Pendiente |
@@ -251,7 +251,7 @@ Decidido el 31/12/2026: no hay premios de música ni de paisajes, lo desbloquead
 | Épico | Paseadores, animales para perseguir | 8000 | 62 | 9 |
 | Legendario | Razas, personajes especiales | 20 000 | 154 | 21 |
 
-Ganar todas las medallas y trofeos de Normal da 7365 croquetas: no alcanza para un épico.
+Ganar todas las medallas y trofeos de Normal da 7365 croquetas: no alcanza para un épico. Los de competitivo dan 13 750, más que toda la tienda de hoy (11 600): falta decidir si se ajusta.
 
 #### Logros
 
@@ -297,6 +297,7 @@ Con 2200 m resultó demasiado difícil en el Redmi (el mejor intento en competit
 - [ ] Más paseadores, razas, arneses, ropa y animales para perseguir, en tandas.
 - [ ] Más logros, cada uno con su raza y su estatuilla dorada.
 - [ ] Propuesta: que los animales para perseguir no incluyan conejos, para no confundirlos con el peligro del competitivo.
+- [ ] Anotado el 01/01/2027: que la barra de recorrido y la moneda del récord muestren la cara del perro que se pasea, y no siempre la de Noha.
 - [ ] Solo se carga lo que el jugador eligió.
 
 ### 12. Puntuaciones

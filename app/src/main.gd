@@ -10,6 +10,7 @@ const ANIMALS := { "squirrel": AABB(Vector3(-0.15, 0, -0.30), Vector3(0.3, 0.44,
 const BUDGET := 10.0 # ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
 const ENOUGH := 16.7 # medium is worth it even without that margin
 const KINDS := { "easy": ["Modo libre, fácil", "Para relajarse: va despacio. Solo da croquetas, y pocas."], "free": ["Modo libre, normal", "Sin final y tranquilo. Se complica poco a poco."], "hard": ["Modo libre, difícil", "Más rápido y con menos respiro."], "competitive": ["Modo competitivo", "Sin final. Se acelera el doble de rápido."] }
+const TITLE := "Noha Game" # of the game. At the end of a walk, the panel says the name of the dog instead
 const RECORD := "¡Nuevo récord!"
 const KEYS := { KEY_LEFT: "left", KEY_A: "left", KEY_RIGHT: "right", KEY_D: "right", KEY_UP: "jump", KEY_W: "jump", KEY_SPACE: "jump", KEY_DOWN: "duck", KEY_S: "duck" }
 
@@ -193,7 +194,7 @@ func _load() -> void:
 	_snap = true
 	_tick(0.001)
 	ui.kind = kind
-	ui.panel("Noha", _about(), "Salir a pasear", "menu")
+	ui.panel(TITLE, _about(), "Salir a pasear", "menu")
 	world.sew(records.best(kind))
 	ui.ready_to_play(not fixed)
 	if args.has("at"):
@@ -465,7 +466,7 @@ func _finish(title: String, text: String, button: String) -> void:
 	var metres := floori(game.dist)
 	world.sew(records.best(kind)) # while he reads the panel, and not on setting out
 	ui.gift(_prize, rewards)
-	if _broke(): ui.panel(RECORD, "Llegaste a %d m. %s" % [metres, "Superaste tu récord de %d m." % _record if _record else "Es tu primer récord."], button, mode, true)
+	if _broke(): ui.panel(Goods.LIST[noha.breed].name, RECORD + " Llegaste a %d m. %s" % [metres, "Superaste tu récord de %d m." % _record if _record else "Es tu primer récord."], button, mode, true)
 	else: ui.panel(title, text, button, mode)
 
 func _overtake() -> void:
@@ -580,7 +581,7 @@ func _clear() -> void:
 ## From the pause back to the start. The pause has already kept the record.
 func _leave() -> void:
 	mode = "menu"
-	_finish("Noha", _about(), "Salir a pasear")
+	_finish(TITLE, _about(), "Salir a pasear")
 	game = Rules.new("free", 5)
 	world.reset()
 	world.mark(0)
@@ -842,10 +843,11 @@ func _tick(dt: float, by_itself := false) -> void:
 		ui.progress(minf(1, game.dist / _record) if _record else 0.0)
 		ui.bone(game.bone_state(), game.pieces)
 		ui.metres(floori(game.dist))
+		if _prize: ui.kibble(_prize.worth(game.dist) if game.phase != "walk" else 0)
 	if mode == "play" and end.get("done", false):
 		mode = "end"
 		if _broke() and not _beaten: sound.cheer() # the first one, which had no flag to pass
-		_finish("¡Al suelo!", "%s te arrastró %d m. Tu récord: %d m." % [Goods.LIST[noha.breed].name, floori(game.dist), _record], "Intentar otra vez")
+		_finish(Goods.LIST[noha.breed].name, "¡Al suelo! Te arrastró %d m. Tu récord: %d m." % [floori(game.dist), _record], "Intentar otra vez")
 
 func _prey(dt: float, dist: float, over: bool) -> void:
 	var s := world.prey
