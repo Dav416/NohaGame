@@ -3,7 +3,8 @@ class_name Feats
 
 ## at: metres. asks: the condition, see stands(). tells: how it is said. short: for the sign of the walk. gives: mode: what it wins there, by its name in Goods.
 const LIST := {
-	"unhurt": { "at": 1200, "asks": "no hits", "tells": "Llega a 1200 m sin perder vida", "short": "1200 m sin golpes", "gives": { "hard": ["loki"], "competitive": ["loki", "gold_loki"] } },
+	"unhurt": { "at": 1000, "asks": "no hits", "tells": "Llega a 1000 m sin perder vida", "short": "1000 m sin golpes", "gives": { "hard": ["loki"], "competitive": ["loki"] } },
+	"unhurt_gold": { "at": 1250, "asks": "no hits", "tells": "Llega a 1250 m sin perder vida", "short": "1250 m sin golpes", "gives": { "competitive": ["gold_loki"] } },
 }
 const MODES := { "hard": "en Difícil", "competitive": "en competitivo" }
 

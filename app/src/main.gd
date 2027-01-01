@@ -487,8 +487,7 @@ func _dare() -> void:
 	var won := _prize.dare(game.dist, game.hits)
 	if won.is_empty(): return
 	if not args.has("at"): store.write("noha-rewards", rewards.save())
-	_feat = ""
-	ui.dare("", "")
+	_sign(Feats.pending(kind, rewards)) # only one sign: it passes to the next
 	_shake = 0.6
 	_kick = 1
 	sound.cheer()
@@ -497,6 +496,11 @@ func _dare() -> void:
 	_party = _clock + 2.6
 	var g: Dictionary = Goods.LIST[won[0]]
 	ui.triumph("¡Estatuilla dorada!" if g.shelf == "statue" else "¡%s es %s!" % [g.name, "tuyo" if g.him else "tuya"], "good_" + won[-1])
+
+## The achievement that the sign of the walk shows, or "" for none.
+func _sign(feat: String) -> void:
+	_feat = feat
+	ui.dare(feat, Feats.missing(feat, kind, rewards)[-1] if feat else "")
 
 ## Milliseconds buzzing and quiet, in turns.
 func _vibrate(pattern: Array) -> void:
@@ -553,7 +557,6 @@ func _set_out(lesson: bool) -> void:
 	_record = 0 if lesson else int(args.get("record", 0)) if args.has("at") else records.best(kind)
 	_beaten = false
 	_prize = null if lesson else rewards.run(kind)
-	_feat = "" if lesson else Feats.pending(kind, rewards)
 	world.mark(_record)
 	world.reset()
 	_clear()
@@ -561,7 +564,7 @@ func _set_out(lesson: bool) -> void:
 	mode = "play"
 	_party = 0
 	ui.play(_record > 0, lesson)
-	ui.dare(_feat, Feats.missing(_feat, kind, rewards)[-1] if _feat else "")
+	_sign("" if lesson else Feats.pending(kind, rewards))
 	ui.hearts(game.hp)
 	_dress()
 

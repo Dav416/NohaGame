@@ -5,7 +5,7 @@ const SHELVES := { "breed": "Razas", "harness": "Arneses", "clothes": "Ropa", "p
 ## What each shelf has on before anything is bought. Only what starts with nothing can be taken off.
 const START := { "breed": "noha", "harness": "orange", "clothes": "", "prey": "squirrel", "statue": "" }
 const KEPT := ["statue"] ## to be looked at, and never on
-## price: in kibble. feat: the achievement that gives it, instead. tells: one line for the store. color: of the harness. spotted: what is said when she sees it. him: whether it is a he.
+## price: in kibble. feat: the achievement that gives it, instead. treats: the kibble that comes with it. tells: one line for the store. color: of the harness. spotted: what is said when she sees it. him: whether it is a he.
 const LIST := {
 	"noha": { "shelf": "breed", "price": 0, "name": "Noha", "tells": "Braco alemán. Una fuerza de la naturaleza.", "him": false },
 	"loki": { "shelf": "breed", "feat": "unhurt", "name": "Loki", "tells": "Salchicha azul y fuego. Corto de patas, no de ganas.", "him": true },
@@ -17,7 +17,7 @@ const LIST := {
 	"scarf": { "shelf": "clothes", "price": 2000, "name": "Pañuelo rojo", "tells": "Con lunares y nudo atrás." },
 	"squirrel": { "shelf": "prey", "price": 0, "name": "Ardilla", "tells": "La de siempre.", "spotted": "¡Una ardilla!" },
 	"fox": { "shelf": "prey", "price": 8000, "name": "Zorro", "tells": "Corre en lugar de la ardilla.", "spotted": "¡Un zorro!" },
-	"gold_loki": { "shelf": "statue", "feat": "unhurt", "name": "Loki de oro", "tells": "Por 1200 m sin perder vida en competitivo." },
+	"gold_loki": { "shelf": "statue", "feat": "unhurt_gold", "treats": 1000, "name": "Loki de oro", "tells": "Por 1250 m sin perder vida en competitivo." },
 }
 
 ## Those of a shelf, in order. sold: only what has a price.
@@ -28,4 +28,5 @@ static func shelves(sold := false) -> Array: return SHELVES.keys().filter(func(s
 ## How what an achievement gives is won.
 static func asks(id: String) -> String:
 	var f: Dictionary = Feats.LIST[LIST[id].feat]
-	return "%s, %s." % [f.tells, " o ".join(f.gives.keys().filter(func(m: String) -> bool: return id in f.gives[m]).map(func(m: String) -> String: return Feats.MODES[m]))]
+	var more := " Da %s croquetas." % Rewards.number(LIST[id].treats) if LIST[id].has("treats") else ""
+	return "%s, %s.%s" % [f.tells, " o ".join(f.gives.keys().filter(func(m: String) -> bool: return id in f.gives[m]).map(func(m: String) -> String: return Feats.MODES[m])), more]

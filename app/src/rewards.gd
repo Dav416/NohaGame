@@ -142,6 +142,9 @@ class Run:
 			if metres < Feats.LIST[id].at or not Feats.stands(id, hits): continue
 			for what: String in Feats.missing(id, mode, _all):
 				_all._owned[what] = true
+				var more: int = Goods.LIST[what].get("treats", 0)
+				_all.treats += more
+				prizes += more
 				new.append(what)
 		given.append_array(new)
 		return new
