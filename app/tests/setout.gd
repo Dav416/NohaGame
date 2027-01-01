@@ -5,11 +5,14 @@ extends SceneTree
 var _main: Node3D
 var _bad := 0
 var _painted := 0
+const KEPT := Store.FILE + ".kept" # the memory of this computer's game, put back at the end
 
 func _init() -> void: _run()
 
 func _run() -> void:
 	await process_frame
+	if FileAccess.file_exists(Store.FILE) and not FileAccess.file_exists(KEPT): DirAccess.rename_absolute(Store.FILE, KEPT)
+	DirAccess.remove_absolute(Store.FILE)
 	_main = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(_main)
 	for i in 900:
@@ -34,6 +37,9 @@ func _run() -> void:
 	_main.ui.mode_chosen.emit("competitive")
 	_main.ui.mode_chosen.emit("free")
 	await _go("in a hurry, before it is painted", true, false)
+	_main.queue_free()
+	DirAccess.remove_absolute(Store.FILE)
+	if FileAccess.file_exists(KEPT): DirAccess.rename_absolute(KEPT, Store.FILE)
 	print("FAIL" if _bad else "PASS")
 	quit(_bad)
 

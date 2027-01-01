@@ -1,10 +1,15 @@
 extends SceneTree
-## What falls, slips and crosses in each landscape of the competitive mode: where, for whom and what it costs.
-##   godot --headless --path app -s res://tests/dangers.gd
+## What falls, slips and crosses in each landscape of a mode: where, for whom and what it costs.
+##   godot --headless --path app -s res://tests/dangers.gd -- --mode=competitive     (or easy, free or hard)
 
 var _bad := 0
+var _mode := "competitive"
 
 func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--mode="): _mode = a.trim_prefix("--mode=")
+	var spec: Dictionary = Rules.ENDLESS[_mode]
+	print(_mode)
 	var seen := {}
 	var early := 0
 	var pulled := 0
@@ -28,11 +33,11 @@ func _init() -> void:
 			if r.lanes.size() > 2 and r.type == "fall": shut += 1
 			if r.look == "puddle" and r.lanes != [0, 1, 2]: dry += 1
 			for k in range(maxi(0, i - 3), i):
-				if rows[k].type == "yank" and r.z - rows[k].z < 12.5 * 0.7: pulled += 1
+				if rows[k].type == "yank" and r.z - rows[k].z < spec.base * 0.7: pulled += 1
 			if i + 1 < rows.size():
 				var wait: float = (rows[i + 1].z - r.z) / r.speed
 				if wait < (0.36 if r.type in ["fall", "roll", "drop"] else Rules.STUMBLE + 0.24): tight += 1
-				if wait > 1.15: idle += 1
+				if wait > maxf(1.15, spec.link[0] * 1.12 + Rules.SLICK): idle += 1
 	_is("each landscape has its own danger and its own animal", seen.keys().size() == 12 and ["autumn falling", "autumn duck", "snow ice", "snow fox", "spring puddle", "spring frog", "village barrel", "village hen", "mountain boulder", "mountain goat", "night lamppost", "night raccoon"].all(func(k: String) -> bool: return seen.get(k, 0) > 20))
 	print("       ", seen)
 	_is("none before %d m" % Rules.DANGER_FROM, early == 0)
@@ -42,7 +47,7 @@ func _init() -> void:
 	_is("what cannot be jumped leaves a lane open", shut == 0)
 	_is("puddles go from side to side", dry == 0)
 	_is("the path is the same for whoever plays (%d different)" % different, different == 0)
-	_is("there are none in the free mode", _none(Rules.new("free", 3)))
+	_is("there are none when they are off", _none(Rules.new(_mode, 3)))
 	_is("nor in the lesson", not Lesson.new().dangers)
 
 	for land: Array in [["fall", [1], "hit"], ["slip", [1], "slip"], ["cross", [1], "slip"], ["roll", [1], "hit"], ["drop", [0, 1, 2], "hit"]]:
@@ -80,7 +85,7 @@ func _init() -> void:
 	var hurt := 0
 	var fell := 0
 	for s in range(1, 21):
-		g = Rules.new("competitive", s * 7, true)
+		g = Rules.new(_mode, s * 7, true)
 		var slipped := -9.0
 		while g.dist < 3600:
 			g.hp = Rules.MAX_HP
@@ -95,7 +100,7 @@ func _init() -> void:
 
 	var lost := 0
 	for s in range(1, 21):
-		g = Rules.new("competitive", s * 11, true)
+		g = Rules.new(_mode, s * 11, true)
 		while g.dist < 3600 and g.phase != "lost": g.step(1 / 60.0, g.autopilot())
 		if g.phase == "lost" or g.slips: lost += 1
 	_is("a careful player gets past all of them (%d of 20 did not)" % lost, lost == 0)
@@ -104,7 +109,7 @@ func _init() -> void:
 
 ## Every row met up to 3600 m, by its number.
 func _walk(s: int, dangers: bool, well: bool) -> Dictionary:
-	var g := Rules.new("competitive", s, dangers)
+	var g := Rules.new(_mode, s, dangers)
 	var out := {}
 	while g.dist < 3600:
 		g.hp = Rules.MAX_HP if well else 5
@@ -122,7 +127,7 @@ func _none(g: Rules) -> bool:
 
 ## One danger alone, 3 seconds ahead, at 200 m.
 func _at(type: String, lanes: Array) -> Rules:
-	var g := Rules.new("competitive", 1, true)
+	var g := Rules.new(_mode, 1, true)
 	g.phase = "chase"
 	g.dist = 200
 	g.speed = g.cruise(200)

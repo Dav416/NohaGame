@@ -8,7 +8,7 @@ const LOOKING_BACK := Vector3(1.35, -0.1, 2.6) # and the one of the end
 const FACE := Vector3(0, 1.225, 1.242) # where her head is once she has turned back, from the place she had ahead of him
 const BUDGET := 10.0 # ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
 const ENOUGH := 16.7 # medium is worth it even without that margin
-const KINDS := { "free": ["Modo libre", "Sin final y más tranquilo. Se complica poco a poco."], "competitive": ["Modo competitivo", "Sin final. Se acelera el doble de rápido."] }
+const KINDS := { "easy": ["Modo libre, fácil", "Para relajarse: va despacio. Solo da croquetas, y pocas."], "free": ["Modo libre, normal", "Sin final y tranquilo. Se complica poco a poco."], "hard": ["Modo libre, difícil", "Más rápido y con menos respiro."], "competitive": ["Modo competitivo", "Sin final. Se acelera el doble de rápido."] }
 const RECORD := "¡Nuevo récord!"
 const KEYS := { KEY_LEFT: "left", KEY_A: "left", KEY_RIGHT: "right", KEY_D: "right", KEY_UP: "jump", KEY_W: "jump", KEY_SPACE: "jump", KEY_DOWN: "duck", KEY_S: "duck" }
 
@@ -470,7 +470,7 @@ func _set_out(lesson: bool) -> void:
 	_slow = 1
 	_taught = -1
 	if lesson: game = Lesson.new()
-	else: game = Rules.new(kind, int(args.seed) if args.has("seed") else 1 + (int(Time.get_unix_time_from_system() * 1000) + _runs * 7919) % 100000, kind == "competitive")
+	else: game = Rules.new(kind, int(args.seed) if args.has("seed") else 1 + (int(Time.get_unix_time_from_system() * 1000) + _runs * 7919) % 100000, true)
 	_record = 0 if lesson else int(args.get("record", 0)) if args.has("at") else records.best(kind)
 	_beaten = false
 	_prize = null if lesson else rewards.run(kind)

@@ -3,8 +3,10 @@ class_name Rewards
 ## To change what a run is worth, change the numbers of this first part.
 
 const METRES := 10.0 # for each piece of kibble
-const TIMES := { "free": 1, "competitive": 2 } # it is harder to get far there
-const MEDAL := 20.0 # the prize of a goal is its metres divided by this
+const TIMES := { "easy": 0.1, "free": 1.0, "hard": 1.5, "competitive": 2.0 } # the harder, the more: both the metres and the goals
+## Whose goals each mode wins. The easy one gives kibble only, and the hard one shares those of the normal one: whoever had a goal from there gets what is missing up to its prize.
+const SHELF := { "easy": "", "free": "free", "hard": "free", "competitive": "competitive" }
+const MEDAL := 20.0 # the prize of a goal is its metres divided by this, times that of its mode
 const TROPHY := 5.0
 const GOALS := {
 	"free": [
@@ -20,6 +22,7 @@ const NAMES := { "medal": "Medalla", "trophy": "Trofeo" }
 
 var treats := 0
 var _won := {} # "mode metres": true
+var _paid := {} # "mode metres": the kibble it has given. Those won before there were levels are not here: see paid()
 var _rest := {} # what a newer version may have kept: it goes back as it came
 
 ## `saved`: what save() returned another day. Anything strange counts as nothing.
@@ -33,12 +36,20 @@ func _init(saved := "") -> void:
 	if w is Array:
 		for id: Variant in w:
 			if id is String: _won[id] = true
+	var p: Variant = old.get("paid")
+	if p is Dictionary:
+		for id: Variant in p:
+			if p[id] is float and is_finite(p[id]) and p[id] > 0: _paid[id] = int(p[id])
 
-func save() -> String: return JSON.stringify(_rest.merged({ "treats": treats, "won": _won.keys() }, true))
+func save() -> String: return JSON.stringify(_rest.merged({ "treats": treats, "won": _won.keys(), "paid": _paid }, true))
 func has(mode: String, at: int) -> bool: return _won.has(_id(mode, at))
 static func _id(mode: String, at: int) -> String: return "%s %d" % [mode, at]
-## Kibble that a goal gives, only the first time, in fives.
-static func prize(goal: Dictionary) -> int: return ceili(goal.at / (TROPHY if goal.kind == "trophy" else MEDAL) / 5) * 5
+## Kibble that a goal gives in that mode, only the first time, in fives.
+static func prize(goal: Dictionary, played := "free") -> int: return ceili(goal.at / (TROPHY if goal.kind == "trophy" else MEDAL) * TIMES[played] / 5) * 5
+## What a goal has given so far. Before there were levels, every mode gave what the normal one does now.
+func paid(shelf: String, goal: Dictionary) -> int:
+	if not has(shelf, goal.at): return 0
+	return _paid.get(_id(shelf, goal.at), prize(goal))
 static func title(goal: Dictionary) -> String: return "%s de %s m" % [NAMES[goal.kind], number(goal.at)]
 ## With a space between thousands from five figures on, as Spanish does, and one that never breaks the line.
 static func number(n: int) -> String:
@@ -62,17 +73,20 @@ func next(mode: String) -> Dictionary:
 		if not has(mode, g.at): return g
 	return {}
 
-## Wins what those metres are enough for. Returns the new goals.
-func _win(mode: String, metres: float) -> Array:
+## Wins what those metres are enough for. Returns the goals that gave something: the new ones, and those that give more in this mode.
+func _win(played: String, metres: float) -> Array:
 	var new := []
+	var mode: String = SHELF.get(played, "")
 	for g: Dictionary in GOALS.get(mode, []):
-		if metres < g.at or has(mode, g.at): continue
+		var more := prize(g, played) - paid(mode, g)
+		if metres < g.at or more <= 0: continue
 		_won[_id(mode, g.at)] = true
-		treats += prize(g)
+		_paid[_id(mode, g.at)] = prize(g, played)
+		treats += more
 		new.append(g)
 	return new
 
-## For records made before there were medals. True when it gave something.
+## For records made before there were medals, or before they gave more. True when it gave something.
 func catch_up(mode: String, record: int) -> bool: return not _win(mode, record).is_empty()
 
 func run(mode: String) -> Run: return Run.new(self, mode)
@@ -87,14 +101,17 @@ class Run:
 	func _init(all: Rewards, p_mode: String) -> void:
 		_all = all
 		mode = p_mode
+	## Whose goals it wins.
+	func shelf() -> String: return SHELF.get(mode, "")
 	func earned() -> int: return metres_pay + prizes
 	## True when there is something new to remember.
 	func reach(metres: float) -> bool:
-		var pay := maxi(metres_pay, floori(metres / METRES) * int(TIMES.get(mode, 1)))
+		var pay := maxi(metres_pay, floori(floori(metres / METRES) * TIMES.get(mode, 1.0)))
 		var more := pay - metres_pay
 		metres_pay = pay
 		_all.treats += more
+		var before := _all.treats
 		var new := _all._win(mode, metres)
 		won.append_array(new)
-		for g: Dictionary in new: prizes += Rewards.prize(g)
+		prizes += _all.treats - before
 		return more > 0 or not new.is_empty()

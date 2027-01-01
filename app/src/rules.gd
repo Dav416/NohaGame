@@ -1,13 +1,18 @@
 class_name Rules
-## Game rules only: no graphics, no clock. Everything advances through step(). The same numbers as prototipo/src/rules.js, which has no dangers.
+## Game rules only: no graphics, no clock. Everything advances through step(). The same rules as prototipo/src/rules.js, which has no dangers, and the same numbers except those of the free mode.
 
 const LANES: Array[float] = [-1.55, 0.0, 1.55]
 const MAX_HP := 6 # three hearts, two halves each
 
-## The two ways to play, both without an end. See prototipo/src/rules.js for what each number means.
+## The ways to play, all without an end. The free mode has three difficulties, LEVELS: "free" is the normal one, and keeps the name it had when it was the only one. See prototipo/src/rules.js for what each number means.
+## Speed alone does not make it harder, for obstacles are apart in seconds: a faster run just gets further. So the breaks between them change too. tests/fair.gd measures it.
+## haste: with dangers, obstacles of a chain come this much closer. Lower is harder.
+const LEVELS: Array[String] = ["easy", "free", "hard"]
 const ENDLESS := {
-	"free": { "pace": 1600.0, "gear": 600.0, "base": 9.5, "top": 20.0, "react": [1.5, 0.85], "link": [1.05, 0.76], "chain": [0.2, 0.65], "longest": 3, "warn": [1.0, 0.7], "escape": [1.05, 0.8], "hard": 0.4, "bones": 1000.0, "guard": 4 },
-	"competitive": { "pace": 800.0, "gear": 300.0, "base": 12.5, "top": 29.5, "react": [0.74, 0.36], "link": [0.76, 0.5], "chain": [0.6, 0.97], "longest": 5, "warn": [0.68, 0.42], "escape": [0.74, 0.56], "hard": 0.75, "bones": 1000.0, "guard": 6 },
+	"easy": { "pace": 2400.0, "gear": 900.0, "base": 9.0, "top": 16.0, "react": [1.8, 0.72], "link": [1.2, 0.62], "chain": [0.12, 0.72], "longest": 3, "warn": [1.15, 0.74], "escape": [1.2, 0.84], "hard": 0.36, "bones": 1000.0, "guard": 3, "haste": 1.0 },
+	"free": { "pace": 1400.0, "gear": 600.0, "base": 9.5, "top": 21.0, "react": [1.5, 0.52], "link": [1.05, 0.57], "chain": [0.2, 0.88], "longest": 4, "warn": [1.0, 0.58], "escape": [1.05, 0.7], "hard": 0.5, "bones": 1000.0, "guard": 4, "haste": 0.95 },
+	"hard": { "pace": 1000.0, "gear": 400.0, "base": 11.0, "top": 26.0, "react": [1.0, 0.46], "link": [0.84, 0.55], "chain": [0.5, 0.92], "longest": 5, "warn": [0.76, 0.48], "escape": [0.82, 0.62], "hard": 0.66, "bones": 1000.0, "guard": 5, "haste": 0.85 },
+	"competitive": { "pace": 800.0, "gear": 300.0, "base": 12.5, "top": 29.5, "react": [0.74, 0.36], "link": [0.76, 0.5], "chain": [0.6, 0.97], "longest": 5, "warn": [0.68, 0.42], "escape": [0.74, 0.56], "hard": 0.75, "bones": 1000.0, "guard": 6, "haste": 0.8 },
 }
 
 const WALK_SPEED := 1.4
@@ -56,7 +61,6 @@ const DANGER_WARN := 1.9 # seconds before he arrives in which it creaks
 const DANGER_SET := 0.75 # and in which the tree lies there
 const DART := 1.2 # seconds before he arrives in which an animal darts out, into the lane where he is then
 const DART_SET := 0.5 # and in which it is there
-const HASTE := 0.80 # with dangers, obstacles of a chain come this much closer. Lower is harder: see tests/fair.gd
 const FOOTING := 0.28 # seconds with his feet back before the next obstacle, at least: enough to jump or duck, not to think
 const SLICK := 0.14 # seconds from the middle of what slips to its end
 
@@ -235,7 +239,7 @@ func _add_bait() -> void:
 
 ## Seconds between two obstacles of a group.
 func _link(z: float, last: String, move: String) -> float:
-	return maxf(_along(spec.link, z) * (HASTE if dangers else 1.0), JUMP_LINK if _jumps(last) and _jumps(move) else 0.0) * (1 + 0.12 * _random())
+	return maxf(_along(spec.link, z) * (spec.haste if dangers else 1.0), JUMP_LINK if _jumps(last) and _jumps(move) else 0.0) * (1 + 0.12 * _random())
 
 ## Where the last piece goes: behind a super obstacle, or many in a row.
 func _add_trial() -> void:
