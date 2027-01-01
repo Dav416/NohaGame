@@ -47,7 +47,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Instalar la app 0.11.14 en el Redmi** y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar). El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
+2. **Instalar la app 0.11.15 en el Redmi** y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar). El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
 3. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo, el bosque nevado y el lago en primavera también. El pueblo, la alta montaña y el parque de noche también: los seis paisajes están conectados y aprobados en la 0.5.1, que en el Redmi corre sin tirones. La versión web se queda con dos paisajes: actualizarla quedó para mucho después (decidido el 31/12/2026). Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
 
 Cuando se retome el rendimiento:
@@ -174,7 +174,7 @@ En la 0.9.0, probada en el Redmi, Fácil gustó, pero se llegaba sin esfuerzo a 
 | | Fácil | Normal | Difícil | Competitivo |
 |---|---|---|---|---|
 | Velocidad, de inicio a tope | 9 a 16 m/s | 9,5 a 21 | 11 a 26 | 12,5 a 29,5 |
-| Croquetas cada 100 m | 1 | 10 | 15 | 20 |
+| Croquetas cada 100 m | 5 | 10 | 15 | 20 |
 | Medallas y trofeos | No | Sí | Los de Normal, con 1,5 veces el premio | Los suyos, con el doble |
 | Principiante simulado, mitad de los paseos | 515 m | 462 m | 395 m | 384 m |
 | Jugador normal simulado | 1286 m, 134 s | 1298 m, 108 s | 1125 m, 77 s | 1079 m, 63 s |
@@ -193,7 +193,7 @@ Hecha solo en la app, con los números propuestos aquí. Están al principio de 
 - [x] La pantalla final muestra cuántas se ganaron, por qué, y el total del jugador.
 - [x] Ganar un trofeo da un premio extra de croquetas. Se agrega con los trofeos, en la etapa 8.
 - [x] Todo se guarda en el dispositivo, en un formato que permita agregar recompensas sin perder lo anterior.
-- [x] 1 croqueta cada 10 m en Normal. Fácil da 1 cada 100 m; Difícil, una vez y media lo de Normal, y competitivo, el doble: ver [la tabla](#dificultades-del-modo-libre).
+- [x] 1 croqueta cada 10 m en Normal. Fácil da la mitad; Difícil, una vez y media lo de Normal, y competitivo, el doble: ver [la tabla](#dificultades-del-modo-libre).
 - [x] Propuesta: al salir desde la pausa también se entregan las de los metros recorridos, igual que se guarda el récord.
 
 ### 8. Medallas, trofeos y salón
@@ -244,52 +244,52 @@ Decidido el 31/12/2026: no hay premios de música ni de paisajes, lo desbloquead
 
 **Precios, aprobados por ahora:** según la rareza, pensados en paseos. Solo cuentan las croquetas por metros; las medallas y los trofeos adelantan, pero se cobran una vez.
 
-| Rareza | Ejemplos | Precio | Jugador normal, en Normal (130 por paseo) | Veterano, en competitivo (970 por paseo) |
+| Rareza | Ejemplos | Precio | Jugador normal, en Normal (137 por paseo) | Veterano, en competitivo (1128 por paseo) |
 |---|---|---|---|---|
-| Común | Colores del arnés | 400 | 4 paseos | 1 |
-| Raro | Ropa | 2000 | 16 | 3 |
-| Épico | Paseadores, animales para perseguir | 8000 | 62 | 9 |
-| Legendario | Razas, personajes especiales | 20 000 | 154 | 21 |
+| Común | Colores del arnés | 800 | 6 paseos | 1 |
+| Raro | Ropa | 2000 | 15 | 2 |
+| Épico | Paseadores, animales para perseguir | 8000 | 58 | 7 |
+| Legendario | Razas, personajes especiales | 20 000 | 146 | 18 |
 
-Ganar todas las medallas y trofeos de Normal da 7365 croquetas: no alcanza para un épico. Los de competitivo dan 13 750, más que toda la tienda de hoy (11 600): falta decidir si se ajusta. Ver [el ritmo de las croquetas](#ritmo-de-las-croquetas).
+Ganar todas las medallas y trofeos de Normal da 7365 croquetas: no alcanza para un épico. Los de competitivo dan 13 750, el 80 % de toda la tienda (17 200): falta bajarlos a la mitad. Ver [el ritmo de las croquetas](#ritmo-de-las-croquetas).
 
 #### Ritmo de las croquetas
 
-Medido el 01/01/2027 con la 0.11.4, para decidir más adelante. **No se cambió ningún número.** Son jugadores simulados, con peligros y entre 60 y 300 paseos por caso, así que las cifras son aproximadas. El veterano está ajustado a las marcas del Redmi.
+Medido el 01/01/2027 con la 0.11.15, después de que Fácil pasara a pagar 5 croquetas cada 100 m y los arneses a costar 800. Son jugadores simulados, con peligros y entre 40 y 200 paseos por caso, así que las cifras son aproximadas. El veterano está ajustado a las marcas del Redmi.
 
 **Cuánto se gana:**
 
 | | Fácil | Normal | Difícil | Competitivo |
 |---|---|---|---|---|
-| Croquetas cada 1000 m | 10 | 100 | 150 | 200 |
+| Croquetas cada 1000 m | 50 | 100 | 150 | 200 |
 | Todas las medallas y trofeos, una sola vez | 0 | 7365 | 11 050 | 13 750 |
-| Por minuto, jugador normal | 5 | 69 | 125 | 193 |
-| Por minuto, veterano | 8 | 107 | 195 | 294 |
+| Por minuto, jugador normal | 30 | 76 | 141 | 220 |
+| Por minuto, veterano | 43 | 109 | 201 | 308 |
 
 Difícil comparte las metas con Normal: a quien ya las ganó ahí le paga solo la diferencia. Las filas por minuto no incluyen los premios.
 
 **Cuánto hay que jugar para desbloquear algo de cada categoría,** desde cero, ahorrando solo para eso y con los premios incluidos:
 
-| Objeto | Cuesta | Jugador normal, en Normal | Jugador normal, en competitivo | Veterano, en competitivo |
-|---|---|---|---|---|
-| Arnés | 400 | 5 min | 2 min | 3 min |
-| Ropa (pañuelo) | 2000 | 26 min | 5 min | 4 min |
-| Animal para perseguir (zorro) | 8000 | 1 h 52 min | 32 min | 7 min |
-| Toda la tienda | 11 600 | 2 h 44 min | 50 min | 13 min |
-| Raza (Loki) | 1000 m sin perder vida | No se puede | Casi imposible | 17 min |
-| Estatuilla de Loki | 1250 m sin perder vida | No se puede | Casi imposible | 20 min |
+| Objeto | Cuesta | Jugador normal, en Fácil | Jugador normal, en Normal | Jugador normal, en competitivo | Veterano, en competitivo |
+|---|---|---|---|---|---|
+| Arnés | 800 | 28 min | 9 min | 2 min | 4 min |
+| Ropa (pañuelo) | 2000 | 1 h 7 min | 24 min | 5 min | 4 min |
+| Animal para perseguir (zorro) | 8000 | 4 h 26 min | 1 h 43 min | 29 min | 8 min |
+| Toda la tienda | 17 200 | 9 h 30 min | 3 h 43 min | 1 h 10 min | 20 min |
+| Raza (Loki), medido con la 0.11.4 | 1000 m sin perder vida | No se puede | No se puede | Casi imposible | 17 min |
+| Estatuilla de Loki, medido con la 0.11.4 | 1250 m sin perder vida | No se puede | No se puede | Casi imposible | 20 min |
 
 **Lo que se observó:**
 
-- Los premios de competitivo suman más que toda la tienda: un veterano la vacía en 13 minutos.
-- Fácil paga 14 veces menos por minuto que Normal: un arnés lleva más de una hora.
+- Los premios de competitivo son el 80 % de lo que cuesta la tienda: un veterano la vacía en 20 minutos.
+- Fácil paga 2,5 veces menos por minuto que Normal, y no da medallas: sirve para avanzar sin apuro, pero no conviene para acumular.
 - Loki queda fuera del alcance del jugador normal: en Difícil lo logra cerca de 1 de cada 300 paseos.
-- El jugador normal, en Normal, tiene un ritmo razonable. Subir los precios lo castigaría; al veterano le falta catálogo.
+- El jugador normal, en Normal, tiene un ritmo razonable.
 
 **Por decidir:**
 
-- [ ] Propuesta: bajar a la mitad los premios de medallas y trofeos de competitivo, sin tocar lo ya ganado.
-- [ ] Ajustar lo que paga Fácil, pedido el 01/01/2027. Propuesta: el triple, 30 croquetas cada 1000 m.
+- [ ] Bajar a la mitad los premios de medallas y trofeos de competitivo, sin tocar lo ya ganado. Pedido el 01/01/2027, para después de integrar la 0.11.15. Medido: el veterano vaciaría la tienda en 37 minutos, y el jugador normal, en 1 h 14 min.
+- [x] Ajustar lo que paga Fácil: 50 croquetas cada 1000 m, y los arneses pasan de 400 a 800 (0.11.15).
 - [ ] Que las razas de los logros también se puedan ganar en Normal, con una meta más moderada, pedido el 01/01/2027. La estatuilla sigue siendo solo de competitivo.
 - [ ] Volver a medir estas tablas después de cualquier cambio.
 
@@ -326,7 +326,7 @@ Con 2200 m resultó demasiado difícil en el Redmi (el mejor intento en competit
 
 #### Entregas
 
-1. **Tienda y colección, con una tanda chica:** cuatro colores de arnés, un pañuelo y el zorro. Hecha en la 0.10.0 y aprobada en el Redmi.
+1. **Tienda y colección, con una tanda chica:** cuatro colores de arnés, un pañuelo y el zorro. Hecha en la 0.10.0 y aprobada en el Redmi. La 0.11.15 agrega cinco arneses, cuatro de ellos con las correas de otro color, según fotos de una tienda; falta probarla en el Redmi.
 2. **Logros y Loki:** el sistema de logros, la raza y su estatuilla. Hecha en la 0.11.0; desde la 0.11.2, Loki se gana a los 1000 m y la estatuilla a los 1250 m; la 0.11.3 le da el pelaje gris, el cuello más corto y los mechones sin blanco. Aprobada para integrar en la 0.11.10; falta medir en el Redmi los cuadros por segundo con Loki.
 3. **Más razas con sus logros**, paseadores y el resto, en la etapa 11.
 

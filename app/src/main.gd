@@ -12,7 +12,7 @@ const SHOWN := Vector3(1.25, -0.62, 1.9) # the one of the store, more from her s
 const ANIMALS := { "squirrel": AABB(Vector3(-0.15, 0, -0.30), Vector3(0.3, 0.44, 0.86)), "fox": AABB(Vector3(-0.17, 0, -0.82), Vector3(0.34, 1.0, 1.85)), "gold_loki": AABB(Vector3(-0.3, 0, -0.95), Vector3(0.6, 1.1, 1.77)) } # what the store frames of each animal, and of each statuette
 const BUDGET := 10.0 # ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
 const ENOUGH := 16.7 # medium is worth it even without that margin
-const KINDS := { "easy": ["Modo libre, fácil", "Para relajarse: va despacio. Solo da croquetas, y pocas."], "free": ["Modo libre, normal", "Sin final y tranquilo. Se complica poco a poco."], "hard": ["Modo libre, difícil", "Más rápido y con menos respiro."], "competitive": ["Modo competitivo", "Sin final. Se acelera el doble de rápido."] }
+const KINDS := { "easy": ["Modo libre, fácil", "Para relajarse: va despacio. Solo da croquetas, la mitad que en Normal."], "free": ["Modo libre, normal", "Sin final y tranquilo. Se complica poco a poco."], "hard": ["Modo libre, difícil", "Más rápido y con menos respiro."], "competitive": ["Modo competitivo", "Sin final. Se acelera el doble de rápido."] }
 const TITLE := "Noha Game" # of the game. At the end of a walk, the panel says the name of the dog instead
 const RECORD := "¡Nuevo récord!"
 const KEYS := { KEY_LEFT: "left", KEY_A: "left", KEY_RIGHT: "right", KEY_D: "right", KEY_UP: "jump", KEY_W: "jump", KEY_SPACE: "jump", KEY_DOWN: "duck", KEY_S: "duck" }
@@ -217,6 +217,7 @@ func _load() -> void:
 ## shelf: what goes on it. See Goods.
 func _put_on(look: Dictionary) -> void:
 	mat.dye(mat.vest, Goods.LIST[look.harness].color)
+	mat.dye(mat.strap, Goods.trim(look.harness))
 	_bring(look.breed)
 	noha.scarf(look.clothes == "scarf")
 	world.hunt(look.prey)

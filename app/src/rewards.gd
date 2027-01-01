@@ -3,7 +3,7 @@ class_name Rewards
 ## To change what a run is worth, change the numbers of this first part.
 
 const METRES := 10.0 # for each piece of kibble
-const TIMES := { "easy": 0.1, "free": 1.0, "hard": 1.5, "competitive": 2.0 } # the harder, the more: both the metres and the goals
+const TIMES := { "easy": 0.5, "free": 1.0, "hard": 1.5, "competitive": 2.0 } # the harder, the more: both the metres and the goals
 ## Whose goals each mode wins. The easy one gives kibble only, and the hard one shares those of the normal one: whoever had a goal from there gets what is missing up to its prize.
 const SHELF := { "easy": "", "free": "free", "hard": "free", "competitive": "competitive" }
 const MEDAL := 20.0 # the prize of a goal is its metres divided by this, times that of its mode
