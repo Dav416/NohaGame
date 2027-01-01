@@ -460,11 +460,11 @@ func ready_to_play(_with_quality: bool) -> void:
 	_cover.visible = false
 	_sound.start()
 	_place()
-## Where the title starts, or the panel when it is at one side: the camera frames her in what is left. See Framing.
+## Where the title starts, or the panel when it is at one side: the camera frames her in what is left. See Framing. The coin of a record may cover half its height of her: otherwise she would be too small.
 func room() -> Dictionary:
 	if shop.visible: return shop.room()
 	if _lying: return { "left": -0.95, "right": 2 * _panel.position.x / size.x - 0.95, "bottom": -0.9, "top": 0.9 }
-	var top := _panel.position.y + (_coin_panel.position.y if _coin_panel.has_area() else _title.position.y)
+	var top := _panel.position.y + (_coin_panel.get_center().y if _coin_panel.has_area() else _title.position.y)
 	return { "left": -0.9, "right": 0.9, "bottom": 1 - 2 * (top - 8) / size.y, "top": 0.9 }
 
 # ---------- where everything goes

@@ -22,7 +22,7 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 - [x] T3 (S3, S5, S7) Loki in the game: choosing, framing, sounds, words. Inline.
 - [x] T4 (S2) The golden statuette. Inline.
 - [x] T5 (S4, S6) Collection, sign during the walk, celebration and panel. Inline.
-- [ ] T6 Trial APK for the Redmi, now 0.11.5.
+- [ ] T6 Trial APK for the Redmi, now 0.11.6.
 - [x] T7 (S8) Grey body, shorter neck, no white locks. Inline. Trial APK 0.11.3; the user approves it in T6.
 - [x] T8 (S9) Titles. Inline. The user approves it in T6.
 
@@ -44,3 +44,4 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 - L14 (2027-01-01), the user, while trying 0.11.3: "Anotemos tu sugerencia de la barra de recorrido y la moneda del record." (written in docs/PLAN.md, stage 11), "El texto que aparece en grande dice Noha, puede confundir cuando usamos otro perro, podemos poner Noha Game al iniciar el juego y en el inicio y cuando finalice la carrera poner en grande el nombre del perro.", "Poner contador de croquetas al lado derecho de las vidas para saber cuantas se van acumulando", and a table of what kibble is earned, with how long each kind of thing takes, to see whether to improve it.
 - L15 (2027-01-01): T8 done, version 0.11.4 (code 26). With a record, the name is in gold and the text starts with "¡Nuevo récord!". Run.worth() counts without giving; the panel says the same number. On screens under 385 wide the metres are a little smaller, so that five figures fit. feats 42, goods 18, rewards 47, steps 47, lesson 24, keeps 13, dangers 39, setout 22, warm 6, touch 27 + 29 + 9 + 23 + 26. Economy, simulated: the goals of competitive give 13,750 once, more than the whole store (11,600). Nothing was changed: the user decides.
 - L16 (2027-01-01), the user: "quitemos el contador, no me gusta". Taken out whole, with Run.worth() and its tests; the hearts and the metres are again as in 0.11.3. Version 0.11.5 (code 27).
+- L17 (2027-01-01), the user, with a picture of a record of 138 m with Loki in 0.11.5: "Me gusta como queda", and "Vi que se deformo la foto a la que normalmente se ve al final del juego". With a record the coin and the medals push the panel up, and Main._portrait() lowered the camera to fit the dog above it: 0.2 to 1.9 m under the ground, with both dogs. Now it looks further down instead, and never leaves the path, where a lamp came in between; the coin may cover half its height of the dog. touch run checks it with both dogs, the three lanes and six heights of the panel (seen failing first). The tip of his scarf no longer goes under the strap. Version 0.11.6 (code 28).

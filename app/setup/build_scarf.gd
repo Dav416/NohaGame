@@ -4,7 +4,7 @@ extends SceneTree
 
 const OUT := "res://assets/meshes/"
 const DOGS := { "dog": Vector3(0, 1.105, -0.580), "loki": Vector3(0, 0.556, -0.458) } # the middle of the neck, where the band goes. All necks lean the same
-const LONG := { "dog": 0.190, "loki": 0.142 } # how far the triangle hangs: the strap of the chest must stay below it
+const LONG := { "dog": 0.190, "loki": 0.122 } # how far the triangle hangs: the strap of the chest must stay below it
 var MIDDLE: Vector3
 var _along := Vector3(0, 0.690, -0.724).normalized() # towards the head
 var _down := Vector3(0, -0.724, -0.690).normalized() # towards the throat

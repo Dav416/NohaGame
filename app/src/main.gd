@@ -5,6 +5,9 @@ extends Node3D
 const LEAD := 2.3 # metres between the walker and the dog
 const GREETING := Vector3(0.62, -0.62, 2.6) # where the camera of the menu looks: almost straight at her face, and down on her
 const LOOKING_BACK := Vector3(1.35, -0.1, 2.6) # and the one of the end
+const GROUND := 0.1 # metres: a portrait whose camera would be lower than this is taken from LOW instead, looking further down
+const LOW := 0.3
+const BESIDE := 2.7 # metres from the middle of the path, at most: the lamps stand at 3.05, and would come in between
 const SHOWN := Vector3(1.25, -0.62, 1.9) # the one of the store, more from her side
 const ANIMALS := { "squirrel": AABB(Vector3(-0.15, 0, -0.30), Vector3(0.3, 0.44, 0.86)), "fox": AABB(Vector3(-0.17, 0, -0.82), Vector3(0.34, 1.0, 1.85)), "gold_loki": AABB(Vector3(-0.3, 0, -0.95), Vector3(0.6, 1.1, 1.77)) } # what the store frames of each animal, and of each statuette
 const BUDGET := 10.0 # ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
@@ -888,15 +891,23 @@ func _cast(id: String) -> Node3D:
 	return o
 
 ## In the menu and, on a phone, under the panel of the end: all of her head and chest in the room that is left, above the title or, on its side, next to it.
+## The higher the panel, the lower the camera has to be to leave her above it: before going under the ground, it looks down instead. And before leaving the path, it looks more from the front.
 ## x, z: where she stands. way: 1 when she looks ahead, -1 when she looks back. looks: where the camera looks, as if she looked ahead. box: what has to be seen.
-func _portrait(x: float, z: float, way: float, looks: Vector3, box: AABB = noha.how.seen) -> Array[Vector3]:
-	var aside := looks.normalized()
-	var sideways := aside.cross(Vector3.UP).normalized()
+func _portrait(x: float, z: float, way: float, looks: Vector3, box: AABB = noha.how.seen, room := ui.room()) -> Array[Vector3]:
 	var points: Array[Vector3] = []
 	for px: float in [box.position.x, box.end.x]:
 		for py: float in [box.position.y, box.end.y if way > 0 else noha.how.top]: # from above, the top of her head needs more room
 			for pz: float in [box.position.z, box.end.z]: points.append(Vector3(px, py, pz))
-	var at := Framing.stand_at(points, sideways, sideways.cross(aside), aside, ui.room(), camera.fov, stage.aspect())
+	var stand := func(aside: Vector3) -> Vector3:
+		var sideways := aside.cross(Vector3.UP).normalized()
+		return Framing.stand_at(points, sideways, sideways.cross(aside), aside, room, camera.fov, stage.aspect())
+	var at: Vector3 = stand.call(looks.normalized())
+	var lowest := LOW if at.y < GROUND else GROUND
+	while (at.y < lowest and looks.y > -4) or (absf(x + way * at.x) > BESIDE and looks.x > 0):
+		if at.y < lowest: looks.y -= 0.05
+		if absf(x + way * at.x) > BESIDE: looks.x = maxf(0, looks.x - 0.05) # more from the front
+		at = stand.call(looks.normalized())
+	var aside := looks.normalized()
 	var out: Array[Vector3] = []
 	for v: Vector3 in [at, at + aside * 3]: out.append(Vector3(x + way * v.x, v.y, z + way * v.z))
 	return out

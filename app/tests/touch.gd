@@ -207,6 +207,18 @@ func _play() -> void:
 	_is("and in medium only Noha, who is the one seen up close", _wears(_main.noha, "full") and _wears(_main.gnome, "matte"))
 	_main._look = look
 	_main._dress()
+	var framed := ""
+	var was: Noha = _main.noha
+	for breed: String in Noha.BREEDS: # with a record and its medals the panel leaves less room, and the camera went under the ground to fit her in it
+		if _main._dogs.has(breed): _main.noha = _main._dogs[breed]
+		else: _main.noha = Noha.new((load("res://assets/rigs.json") as JSON).data[Noha.BREEDS[breed].parts], _main.mat, breed)
+		for top: float in [0.58, 0.5, 0.42, 0.33, 0.25, 0.2]: # where the panel starts, from the top of the screen
+			for x: float in Rules.LANES:
+				var seen: Array[Vector3] = _main._portrait(x, 0, -1, _main.LOOKING_BACK, _main.noha.how.seen, { "left": -0.9, "right": 0.9, "bottom": 1 - 2 * top, "top": 0.9 })
+				if seen[0].y < 0.1 or absf(seen[0].x) > 2.71: framed += " %s %.2f: %.2f m high, %.2f aside" % [breed, top, seen[0].y, seen[0].x]
+		if not _main._dogs.has(breed): _main.noha.free()
+	_main.noha = was
+	_is("the camera of the end never goes under the ground, nor out of the path" + framed, framed == "" and _main.camera.global_position.y >= 0.1)
 	_is("the record is remembered", Records.new(_main.store.read("noha-records")).best("free") == floori(_main.game.dist))
 	var kept := Rewards.new(_main.store.read("noha-rewards"))
 	_is("the big letters say who was walked", _ui._title.text == Goods.LIST[_main.noha.breed].name and _ui._text.text.begins_with("¡Nuevo récord!"))
