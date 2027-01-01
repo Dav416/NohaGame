@@ -1,9 +1,10 @@
 extends SceneTree
-## Noha's scarf: a band around her neck, a triangle over her chest and a knot behind, laid over her body and her harness. Each point moves with the piece of her it rests on.
+## The scarf of each dog: a band around the neck, a triangle over the chest and a knot behind, laid over the body and the harness. Each point moves with the piece of the dog it rests on.
 ##   godot --headless --path app -s res://setup/build_scarf.gd
 
 const OUT := "res://assets/meshes/"
-const MIDDLE := Vector3(0, 1.105, -0.580) # of the neck, where the band goes
+const DOGS := { "dog": Vector3(0, 1.105, -0.580), "loki": Vector3(0, 0.587, -0.492) } # the middle of the neck, where the band goes. All necks lean the same
+var MIDDLE: Vector3
 var _along := Vector3(0, 0.690, -0.724).normalized() # towards the head
 var _down := Vector3(0, -0.724, -0.690).normalized() # towards the throat
 var _v := PackedVector3Array()
@@ -17,9 +18,12 @@ var _w := PackedFloat32Array()
 var _index := PackedInt32Array()
 
 func _init() -> void:
-	for name: String in ["dogBodyLow", "dogVestLow", "dogStrapLow"]: _take(name)
-	_make("dogScarf", 72, 8, 12)
-	_make("dogScarfLow", 28, 4, 5)
+	for dog: String in DOGS:
+		MIDDLE = DOGS[dog]
+		_v = []; _bones = []; _weights = []; _faces = []
+		for name: String in ["BodyLow", "VestLow", "StrapLow"]: _take(dog + name)
+		_make(dog + "Scarf", 72, 8, 12)
+		_make(dog + "ScarfLow", 28, 4, 5)
 	print("BUILT")
 	quit()
 
@@ -146,7 +150,9 @@ func _make(name: String, around: int, across: int, rows: int) -> void:
 	a[Mesh.ARRAY_BONES] = _b
 	a[Mesh.ARRAY_WEIGHTS] = _w
 	a[Mesh.ARRAY_INDEX] = _index
-	a[Mesh.ARRAY_CUSTOM0] = _at.to_byte_array().to_float32_array() # the pattern sticks to the cloth
+	var at_hers := _at.duplicate() # the pattern sticks to the cloth, and is drawn around the neck of Noha: see Materials.SPOTS
+	for i in at_hers.size(): at_hers[i] += DOGS.dog - MIDDLE
+	a[Mesh.ARRAY_CUSTOM0] = at_hers.to_byte_array().to_float32_array()
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	m.resource_name = name

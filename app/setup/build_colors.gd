@@ -2,20 +2,21 @@ extends SceneTree
 ## The pictures with colours, with their smaller copies averaged as light, the way the prototype sees them. Those Godot makes on its own come out darker.
 ##   godot --headless --path app -s res://setup/build_colors.gd                  all, or those named after `--`
 
-const NAMES: Array[String] = ["path_color", "bark_color", "noha_color", "fallen", "meadow", "scree", "leaf", "props"]
+const NAMES: Array[String] = ["path_color", "bark_color", "noha_color", "loki_color", "fallen", "meadow", "scree", "leaf", "props"]
 
 func _init() -> void:
 	var from := ProjectSettings.globalize_path("res://") + "../prototipo/assets/"
 	PortableCompressedTexture2D.set_keep_all_compressed_buffers(true) # or they are saved empty
 	var names := OS.get_cmdline_user_args() if OS.get_cmdline_user_args() else PackedStringArray(NAMES)
 	var jobs: Array[Thread] = []
-	if "noha_color" in names and not FileAccess.file_exists("res://build/noha/noha_color.webp"):
-		push_error("Noha is missing: run app/tools/noha/noha.sh first")
-		quit(1)
-		return
+	for dog: String in ["noha", "loki"]:
+		if dog + "_color" in names and not FileAccess.file_exists("res://build/%s/%s_color.webp" % [dog, dog]):
+			push_error("%s is missing: run app/tools/%s/%s.sh first" % [dog, dog, dog])
+			quit(1)
+			return
 	for name in names:
 		var t := Thread.new()
-		t.start(_smaller.bind(Image.load_from_file((ProjectSettings.globalize_path("res://build/noha/") if name == "noha_color" else from) + name + ".webp")))
+		t.start(_smaller.bind(Image.load_from_file((ProjectSettings.globalize_path("res://build/%s/" % name.trim_suffix("_color")) if name in ["noha_color", "loki_color"] else from) + name + ".webp")))
 		jobs.append(t)
 	for i in names.size():
 		var texture := PortableCompressedTexture2D.new()
