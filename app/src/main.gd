@@ -607,9 +607,15 @@ func _go() -> void:
 	elif store.read("noha-guide") == "" and not args.has("demo"): _teach()
 	else: _start()
 
-## The same walk from 0 m, without going through the menu: an achievement may be lost already. The pause has kept the record and the kibble.
+## The same walk from 0 m, without going through the menu: an achievement may be lost already. What the pause has kept of this one, the record and the kibble, goes back.
 func _again() -> void:
 	if mode != "pause": return
+	if _prize and not args.has("demo"):
+		_prize.undo()
+		records.all[game.mode] = mini(_record, records.best(game.mode))
+		if not args.has("at"):
+			store.write("noha-rewards", rewards.save())
+			store.write("noha-records", records.save())
 	sound.start()
 	_set_out(game is Lesson)
 
@@ -617,7 +623,6 @@ func _pause() -> void:
 	if mode != "play" or game.phase == "lost": return
 	mode = "pause"
 	_keep()
-	if _broke(): world.sew(records.best(kind)) # he may start again from here
 	ui.gift(null, rewards)
 	sound.pause(true)
 	_swipes.clear()

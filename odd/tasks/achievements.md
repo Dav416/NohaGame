@@ -22,7 +22,7 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 - [x] T3 (S3, S5, S7) Loki in the game: choosing, framing, sounds, words. Inline.
 - [x] T4 (S2) The golden statuette. Inline.
 - [x] T5 (S4, S6) Collection, sign during the walk, celebration and panel. Inline.
-- [ ] T6 Trial APK for the Redmi, now 0.11.9.
+- [ ] T6 Trial APK for the Redmi, now 0.11.10.
 - [x] T7 (S8) Grey body, shorter neck, no white locks. Inline. Trial APK 0.11.3; the user approves it in T6.
 - [x] T8 (S9) Titles. Inline. The user approves it in T6.
 
@@ -48,3 +48,4 @@ Runner: `godot --headless --path app -s res://tests/<name>.gd`; touch.gd needs a
 - L18 (2027-01-01), the user, with a picture of the end in 0.11.6: "la final sobra la linea de meta, el botón de pausa también, los metros la lado de ese botón también, pues ya se muestra en el resumen, incluso los corazones vacíos también están de más". Screens.panel() hides the whole layer of the walk at the end, with the bone and the sign of the achievement; the pause keeps it. touch run checks it (seen failing first). Version 0.11.7 (code 29).
 - L19 (2027-01-01), the user: "en el menú de pausa del juego, agreguemos un botón de reiniciar, ya que tenemos logros que literalmente se pierden al perder una vida u otra cosa pues a futuro. [...] para que la persona, el usuario no tenga que darle salir y volver a darle a jugar, sino que una vez pueda reiniciar la partida." Main._again(), from Screens._again, only in the pause and without asking first, as "Salir" does. What the walk had given stays, and the sign of the achievement comes back. touch run, feats and lesson check it (seen failing first). Version 0.11.8 (code 30).
 - L20 (2027-01-01), the user: "ponle confirmación al botón de reiniciar ya que esta pegado al de seguir y se pueden equivocar". The same panel asks "¿Reiniciar?" (Screens._ask_again()): "Seguir" stays where it was, "Sí, reiniciar" does not answer within half a second of the first touch, and the back button returns to the pause. touch run checks it (seen failing first). Version 0.11.9 (code 31).
+- L21 (2027-01-01), the user: "al reiniciar perder las croquetas y record ya que esto puede usarse de mala manera para acumular más fácil las croquetas". Rewards.Run.undo() gives back the kibble and the goals of the walk, and Main._again() the record, here and on the disk. Decided by Claude: the medals go back too (keeping them without their prize would lose it for good), and the achievements stay, for they are given once. "Salir" still keeps everything. tests/rewards.gd and touch run check it (seen failing first). Version 0.11.10 (code 32).

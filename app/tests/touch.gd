@@ -179,11 +179,17 @@ func _play() -> void:
 	_is("and goes on", _main.mode == "play" and _main.game.dist > dist)
 	_back()
 	_is("the back button pauses", _main.mode == "pause")
-	_main.game._take_hit()
-	_main.game.dist = 120
-	_main._record = 100 # passed in this walk
-	_main._keep()
+	_main._leave()
+	_main._start()
+	_main._record = 100
+	_main.records.all[_main.kind] = 100
 	var had: int = _main.rewards.treats
+	var medals: Dictionary = _main.rewards._won.duplicate()
+	while _main.game.phase == "walk": _main._tick(1 / 60.0)
+	_main.game._take_hit()
+	_main.game.dist = 260 # with a record, and a medal
+	_main._pause()
+	_is("the pause keeps what there is, in case the game is closed", _main.rewards.treats > had and _main.records.best(_main.kind) == 260)
 	var level: String = _main.kind
 	_is("the pause can start the walk again, apart from going on and leaving", _ui._again.visible and not _ui._again.get_global_rect().intersects(_ui._go.get_global_rect()) and not _ui._again.get_global_rect().intersects(_ui._more[2].get_global_rect()))
 	var place: Rect2 = _ui._go.get_global_rect()
@@ -199,14 +205,13 @@ func _play() -> void:
 	_is("touched by mistake, the walk goes on", _main.mode == "play" and _main.game.dist >= halted and _main.game.hp < 6)
 	_main._pause()
 	_is("and the next pause is the usual one", _ui._title.text == "Pausa" and _ui._again.words.text == "Reiniciar")
-	had = _main.rewards.treats
-	var best: int = _main.records.best(level)
 	await _tap(_ui._again)
 	await _wait(0.6)
 	await _tap(_ui._again)
 	_is("from 0 m, with every heart and at the same level", _main.mode == "play" and _main.game.dist < 20 and _main.game.hp == 6 and _main.kind == level and _main.game.mode == level and not _ui._panel.visible and _ui._hud.visible)
 	_is("with sound", not _main.sound.paused)
-	_is("what was won stays, and is not paid twice", _main.rewards.treats == had and had >= 12 and best >= 120 and _main.records.best(level) == best and _main._record == best and _main._prize.metres_pay < 12)
+	var disk := Rewards.new(_main.store.read("noha-rewards"))
+	_is("without the kibble, the medals nor the record of the walk he gives up, here and on the disk", _main.rewards.treats == had and disk.treats == had and _main.rewards._won == medals and disk._won == medals and _main.records.best(level) == 100 and Records.new(_main.store.read("noha-records")).best(level) == 100 and _main._record == 100)
 	_back()
 	await _tap(_ui._more[2])
 	_is("leaves to the menu", _main.mode == "menu" and not _ui._hud.visible)

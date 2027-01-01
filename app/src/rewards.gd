@@ -130,9 +130,14 @@ class Run:
 	var won := []
 	var given: Array[String] = [] ## by achievements: see Goods
 	var _all: Rewards
+	var _dared := 0 # the kibble of the achievements
+	var _won_before: Dictionary
+	var _paid_before: Dictionary
 	func _init(all: Rewards, p_mode: String) -> void:
 		_all = all
 		mode = p_mode
+		_won_before = all._won.duplicate()
+		_paid_before = all._paid.duplicate()
 	## Whose goals it wins.
 	func shelf() -> String: return SHELF.get(mode, "")
 	## Wins the achievements done at those metres, with the life lost so far. Returns what they have just given.
@@ -145,9 +150,15 @@ class Run:
 				var more: int = Goods.LIST[what].get("treats", 0)
 				_all.treats += more
 				prizes += more
+				_dared += more
 				new.append(what)
 		given.append_array(new)
 		return new
+	## The walk is given up to start again: its kibble and its goals go back, or starting again would be a way to pile them up. What an achievement gave stays, for it is given only once.
+	func undo() -> void:
+		_all.treats -= metres_pay + prizes - _dared
+		_all._won = _won_before
+		_all._paid = _paid_before
 	func earned() -> int: return metres_pay + prizes
 	## True when there is something new to remember.
 	func reach(metres: float) -> bool:

@@ -376,7 +376,7 @@ func _ask_again() -> void:
 	_asking = true
 	_asked_from = [_title.text, _text.text]
 	_title.text = "¿Reiniciar?"
-	_text.text = "Pierdes este paseo. Tu récord y tus croquetas quedan guardados." if _metres.visible else "El tutorial empieza otra vez."
+	_text.text = "Pierdes los metros, las croquetas y el récord de este paseo." if _metres.visible else "El tutorial empieza otra vez."
 	_again.words.text = "Sí, reiniciar"
 	_place()
 func _unask() -> void:

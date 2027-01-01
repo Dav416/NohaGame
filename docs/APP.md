@@ -56,9 +56,9 @@ A pedido, después de probarla en el Redmi (versión 0.2.0):
 - **Final de la carrera más liviano (0.4.0, aprobado):** cuando Noha frena, la cámara corta directo a ella y se queda quieta. El paisaje se dibuja una sola vez, a resolución completa, y queda como una imagen detrás (`Stage.keep`); solo Noha se sigue moviendo, y su sombra se agrega sobre el camino. El gnomo ya no se ve en ese momento.
 - **Tres dificultades en el modo libre, con peligros (0.9.1):** desde ahí, Normal ya no usa los números del prototipo; ver [PLAN.md](PLAN.md#dificultades-del-modo-libre).
 - **Tienda y colección (0.10.0, aprobada en el Redmi):** qué se vende está en `src/goods.gd`; la pantalla, en `src/shop.gd`, y las compras se guardan junto con las croquetas, en `src/rewards.gd`. Ver [Tienda](#tienda).
-- **Logros, Loki y su estatuilla (0.11.9, por aprobar en el Redmi):** ver [Logros y razas](#logros-y-razas).
-- **Títulos (0.11.9, por aprobar en el Redmi):** el inicio dice «Noha Game» y el final del paseo, el nombre del perro. Al final no quedan los corazones, los metros, la barra ni la pausa: el resumen ya lo dice.
-- **Reiniciar (0.11.9, por aprobar en el Redmi):** la pausa tiene un botón que empieza el mismo paseo desde 0 m, con las vidas completas y sin pasar por el menú. El récord y las croquetas del paseo que se deja quedan guardados, igual que al salir. En el tutorial, empieza el tutorial otra vez. Antes pregunta «¿Reiniciar?», con «Seguir» en su mismo lugar; dos toques rápidos no confirman y el botón atrás vuelve a la pausa.
+- **Logros, Loki y su estatuilla (0.11.10, por aprobar en el Redmi):** ver [Logros y razas](#logros-y-razas).
+- **Títulos (0.11.10, por aprobar en el Redmi):** el inicio dice «Noha Game» y el final del paseo, el nombre del perro. Al final no quedan los corazones, los metros, la barra ni la pausa: el resumen ya lo dice.
+- **Reiniciar (0.11.10, por aprobar en el Redmi):** la pausa tiene un botón que empieza el mismo paseo desde 0 m, con las vidas completas y sin pasar por el menú. Se pierden las croquetas, las medallas y el récord del paseo que se deja, para que reiniciar no sirva para acumular; un logro ya ganado se conserva. Al salir, en cambio, todo queda guardado. En el tutorial, empieza el tutorial otra vez. Antes pregunta «¿Reiniciar?», con «Seguir» en su mismo lugar; dos toques rápidos no confirman y el botón atrás vuelve a la pausa.
 - **Botón de volver:** al terminar un paseo, lleva al inicio.
 - **Corazones de vidrio:** se generan con `godot --path app -s res://setup/build_hearts.gd`.
 
@@ -170,7 +170,7 @@ Qué tan difícil es lo dice `tests/fair.gd`: el jugador simulado que se ajustó
 
 ## Qué falta comprobar
 
-- **La 0.11.9 en el Redmi:** los cuadros por segundo con Loki, el cartel del logro durante el paseo y llegar de verdad a 1000 y 1250 m sin golpes.
+- **La 0.11.10 en el Redmi:** los cuadros por segundo con Loki, el cartel del logro durante el paseo y llegar de verdad a 1000 y 1250 m sin golpes.
 
 - **La 0.9.1 en el Redmi:** los cuadros por segundo del modo libre con peligros. La dificultad ya se aprobó, por ahora.
 - **La 0.8.1 en el Redmi:** que no se trabe al pasar el récord, que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla. La versión anterior funcionó bien ahí.
