@@ -302,6 +302,9 @@ func _freeze() -> void:
 			ui.open_hall()
 			ui._hall._blocks.free[2][int(args.get("badge", 0))].tapped.emit()
 		"pause": _pause()
+		"again":
+			_pause()
+			ui._ask_again()
 		"end": # falls, and the panel has time to come and settle
 			if mode == "menu": _start()
 			while mode != "end": _tick(1 / 60.0)

@@ -342,7 +342,7 @@ func _make_panel() -> void:
 	_go.box.shadow_size = 11
 	_go.box.shadow_offset = Vector2(0, 5)
 	_go.tapped.connect(gone.emit)
-	_again.tapped.connect(again_asked.emit)
+	_again.tapped.connect(_ask_again)
 	for one: Array in [["Cómo jugar", lesson_asked.emit], ["Configuración", _open_settings], ["Salir", left.emit], ["Trofeos", open_hall], ["Tienda", shop_asked.emit]]:
 		var t := Look.Tap.new(one[0], 17, 600)
 		t.underlined = true
@@ -364,6 +364,24 @@ func _make_panel() -> void:
 			_unmute("music")
 			_sound.start())
 	add_child(_tune)
+
+## To start again he has to say so twice: the button is next to the one that goes on, which stays where it was.
+var _asking := false
+var _asked_from: Array[String] = [] # what the pause said
+func _ask_again() -> void:
+	if _asking:
+		if _since("asked") > 0.5: again_asked.emit() # and not by touching twice without meaning to
+		return
+	_mark("asked")
+	_asking = true
+	_asked_from = [_title.text, _text.text]
+	_title.text = "¿Reiniciar?"
+	_text.text = "Pierdes este paseo. Tu récord y tus croquetas quedan guardados." if _metres.visible else "El tutorial empieza otra vez."
+	_again.words.text = "Sí, reiniciar"
+	_place()
+func _unask() -> void:
+	_asking = false
+	_again.words.text = "Reiniciar"
 
 func _set_kind(k: String) -> void:
 	kind = k
@@ -404,7 +422,7 @@ func prepare(record: String) -> void:
 	for name: String in ["coin_triumph", "coin_panel", "coin_face", "goal", "treat", "heart_0", "heart_1", "heart_2", "bone_0", "bone_1", "bone_2", "bone_3", "piece_0", "piece_1", "piece_2", "tug"]: Look.picture(name)
 	for id: String in Goods.LIST: if Goods.LIST[id].has("feat"): Look.picture("good_" + id) # the sign of the walk, and winning it
 	var all: Array[Control] = []
-	for one: Array in [[_call, SAID], [_triumph_words, record + TRIUMPHS], [_title, "Pausa" + "".join(Goods.on("breed").map(func(id: String) -> String: return Goods.LIST[id].name))], [_metres, "0123456789 m"]]:
+	for one: Array in [[_call, SAID], [_triumph_words, record + TRIUMPHS], [_title, "Pausa¿Reiniciar?" + "".join(Goods.on("breed").map(func(id: String) -> String: return Goods.LIST[id].name))], [_metres, "0123456789 m"]]:
 		var like: Look.Words = one[0]
 		var seen := ""
 		for c: String in one[1]:
@@ -428,6 +446,7 @@ func say(text: String, button: String) -> void:
 	_go.words.text = button
 	_place()
 func panel(title: String, text: String, button: String, mode: String, record := false) -> void:
+	_unask()
 	_mode = mode
 	_record = record
 	_title.text = title
@@ -629,6 +648,7 @@ func _place_panel(without := 0) -> void:
 			t.place(Rect2(x, y, t.wide(inside), 44))
 			x += t.wide(inside)
 		y += 44
+	if _asking: for t in _more: t.visible = false # their room stays, so that nothing moves under the finger
 	if without < 2 and y + (8.0 if _lying else (10 if _short else 30) + _edge.size.y) > size.y:
 		_place_panel(without + 1)
 		return
@@ -739,6 +759,12 @@ static func _put(o: Control, x: float, y: float) -> void: o.set_meta("at", Vecto
 func settings_open() -> bool: return _settings.visible
 ## Closes the page that is open. False when there was none.
 func close_sheet() -> bool:
+	if _asking and _panel.visible:
+		_unask()
+		_title.text = _asked_from[0]
+		_text.text = _asked_from[1]
+		_place()
+		return true
 	if shop.visible:
 		shop.close()
 		return true
