@@ -8,17 +8,22 @@ const TIMES := { "easy": 0.5, "free": 1.0, "hard": 1.5, "competitive": 2.0 } # t
 const SHELF := { "easy": "", "free": "free", "hard": "free", "competitive": "competitive" }
 const MEDAL := 20.0 # the prize of a goal is its metres divided by this, in any mode
 const TROPHY := 5.0
+## pays: its prize when it is not that. metal: its picture, see METALS and tools/badges.mjs. The gems are only in competitive, and the sky only in the free mode.
 const GOALS := {
 	"free": [
-		{ "at": 250, "kind": "medal" }, { "at": 500, "kind": "medal" }, { "at": 1000, "kind": "medal" }, { "at": 1500, "kind": "medal" }, { "at": 2000, "kind": "medal" }, { "at": 3000, "kind": "medal" }, { "at": 4000, "kind": "medal" },
-		{ "at": 5000, "kind": "medal" }, { "at": 7500, "kind": "trophy" }, { "at": 10000, "kind": "trophy" }, { "at": 15000, "kind": "trophy" },
+		{ "at": 250, "kind": "medal", "metal": "bronze" }, { "at": 500, "kind": "medal", "metal": "silver" }, { "at": 1000, "kind": "medal", "metal": "gold" }, { "at": 1500, "kind": "medal", "metal": "platinum" },
+		{ "at": 2000, "kind": "trophy", "metal": "bronze", "pays": 200 }, { "at": 3000, "kind": "trophy", "metal": "silver", "pays": 300 }, { "at": 4000, "kind": "trophy", "metal": "gold", "pays": 400 }, { "at": 5000, "kind": "trophy", "metal": "platinum" },
+		{ "at": 7500, "kind": "trophy", "metal": "dawn" }, { "at": 10000, "kind": "trophy", "metal": "dusk" }, { "at": 12500, "kind": "trophy", "metal": "moon" }, { "at": 15000, "kind": "trophy", "metal": "galaxy" },
 	],
 	"competitive": [
-		{ "at": 250, "kind": "medal" }, { "at": 500, "kind": "medal" }, { "at": 750, "kind": "medal" },
-		{ "at": 1000, "kind": "trophy" }, { "at": 1500, "kind": "trophy" }, { "at": 2000, "kind": "trophy" }, { "at": 3000, "kind": "trophy" }, { "at": 4000, "kind": "trophy" }, { "at": 5000, "kind": "trophy" }, { "at": 7500, "kind": "trophy" }, { "at": 10000, "kind": "trophy" },
+		{ "at": 250, "kind": "medal", "metal": "bronze" }, { "at": 500, "kind": "medal", "metal": "silver" }, { "at": 750, "kind": "medal", "metal": "gold" }, { "at": 1000, "kind": "medal", "metal": "platinum" },
+		{ "at": 1500, "kind": "trophy", "metal": "gold" }, { "at": 2000, "kind": "trophy", "metal": "platinum" }, { "at": 3000, "kind": "trophy", "metal": "amethyst" }, { "at": 4000, "kind": "trophy", "metal": "sapphire" },
+		{ "at": 5000, "kind": "trophy", "metal": "ruby" }, { "at": 7500, "kind": "trophy", "metal": "emerald" }, { "at": 10000, "kind": "trophy", "metal": "diamond" }, { "at": 12000, "kind": "trophy", "metal": "lava" },
 	],
 }
 const NAMES := { "medal": "Medalla", "trophy": "Trofeo" }
+const METALS := { "bronze": "bronce", "silver": "plata", "gold": "oro", "platinum": "platino", "amethyst": "amatista", "sapphire": "zafiro", "ruby": "rubí", "emerald": "esmeralda", "diamond": "diamante", "lava": "obsidiana y lava", "dawn": "amanecer", "dusk": "atardecer", "moon": "luna", "galaxy": "galaxia" }
+const BEFORE := { "free 2000": 100, "free 3000": 150, "free 4000": 200, "free 5000": 250, "competitive 1000": 200 } # what gave something else before 0.9.1, when nobody wrote it down: medals that are trophies now, and the other way round
 
 var treats := 0
 var _won := {} # "mode metres": true
@@ -76,11 +81,12 @@ func take_off(shelf: String) -> bool:
 	return true
 
 ## Kibble that a goal gives, only the first time, in fives.
-static func prize(goal: Dictionary) -> int: return ceili(goal.at / (TROPHY if goal.kind == "trophy" else MEDAL) / 5) * 5
+static func prize(goal: Dictionary) -> int: return goal.get("pays", ceili(goal.at / (TROPHY if goal.kind == "trophy" else MEDAL) / 5) * 5)
 ## What a goal has given. From 0.9.1 to 0.11.15 they gave more in the hard level and in competitive, and whoever won them then keeps it.
 func paid(shelf: String, goal: Dictionary) -> int:
 	if not has(shelf, goal.at): return 0
-	return _paid.get(_id(shelf, goal.at), prize(goal))
+	var id := _id(shelf, goal.at)
+	return _paid.get(id, BEFORE.get(id, prize(goal)))
 static func title(goal: Dictionary) -> String: return "%s de %s m" % [NAMES[goal.kind], number(goal.at)]
 ## With a space between thousands from five figures on, as Spanish does, and one that never breaks the line.
 static func number(n: int) -> String:
@@ -91,12 +97,6 @@ static func number(n: int) -> String:
 		s = s.insert(i, "\u00a0")
 		i -= 3
 	return s
-
-## The metal of the goal in the place `i` of its mode: the further, the better.
-static func metal(mode: String, i: int) -> String:
-	var kind: String = GOALS[mode][i].kind
-	var same: Array = GOALS[mode].filter(func(g: Dictionary) -> bool: return g.kind == kind)
-	return ["bronze", "silver", "gold"][mini(2, same.find(GOALS[mode][i]) * 3 / same.size())]
 
 ## The first goal still missing, or an empty one.
 func next(mode: String) -> Dictionary:
@@ -143,7 +143,7 @@ class Run:
 	func dare(metres: float, hits: int) -> Array[String]:
 		var new: Array[String] = []
 		for id: String in Feats.LIST:
-			if metres < Feats.LIST[id].at or not Feats.stands(id, hits): continue
+			if metres < Feats.goal(id, mode) or not Feats.stands(id, hits): continue
 			for what: String in Feats.missing(id, mode, _all):
 				_all._owned[what] = true
 				var more: int = Goods.LIST[what].get("treats", 0)

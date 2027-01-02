@@ -161,12 +161,12 @@ El pañuelo se hace con `setup/build_scarf.gd`, apoyado sobre el cuerpo y el arn
 
 ## Logros y razas
 
-Un logro es una meta en metros con una condición, y entrega razas o estatuillas, que no se venden. Hay dos, sin perder vida: llegar a 1000 m, en Difícil o en competitivo, da a Loki; llegar a 1250 m, solo en competitivo, da su estatuilla dorada y 1000 croquetas. El paseo muestra un solo cartel, el del más cercano, y al ganarlo pasa al siguiente. Un golpe lo pierde hasta el próximo paseo aunque un hueso cure; resbalar no cuenta. Los logros no cambian la dificultad.
+Un logro es una meta en metros con una condición, y entrega razas o estatuillas, que no se venden. Hay cuatro. Tres son sin perder vida: llegar a 1000 m en Difícil o a 800 m en competitivo da a Loki; llegar a 1250 m, solo en competitivo, su estatuilla dorada y 1000 croquetas; y llegar a 2000 m en Difícil o a 1500 m en competitivo, el trofeo Aurora y 1000 croquetas. El cuarto, el trofeo Fénix con 3000 croquetas, solo pide llegar a 18 000 m en Normal, 17 000 en Difícil o 15 000 en competitivo. Los dos trofeos se ven en el salón, en Especiales, y la Aurora es una sorpresa hasta ganarla. El paseo muestra un solo cartel, el del más cercano, y al ganarlo pasa al siguiente. Un golpe lo pierde hasta el próximo paseo aunque un hueso cure; resbalar no cuenta. Los logros no cambian la dificultad.
 
 Para agregar otro:
 
-1. Anotarlo en `LIST`, en `src/feats.gd`, con sus metros, su condición y lo que da en cada modo.
-2. Anotar sus premios en `src/goods.gd`, con `feat` en lugar de `price`, y `treats` si trae croquetas.
+1. Anotarlo en `LIST`, en `src/feats.gd`, con sus metros en cada modo, su condición y lo que da. Con `quiet`, el paseo no muestra su cartel.
+2. Anotar sus premios en `src/goods.gd`, con `feat` en lugar de `price`, y `treats` si trae croquetas. Un trofeo va en el estante `hall`, con `secret` si es una sorpresa; su imagen, `trophy_<nombre>.png`, se agrega en `tools/badges.mjs`, y su silueta sin brillo termina en `_dark`.
 3. Una raza nueva necesita su modelo, con los mismos huesos que Noha, y su entrada en `BREEDS`, en `src/noha.gd`. La estatuilla sale de ese modelo con `setup/build_statue.gd`.
 4. Hacer las imágenes con `setup/build_goods.gd`; con nombres al final, hace solo esas.
 
@@ -181,14 +181,14 @@ godot --headless --path app -s res://setup/build_colors.gd -- loki_color
 godot --headless --path app --import
 ```
 
-Qué tan difícil es lo dice `tests/fair.gd`: el jugador simulado que se ajustó con marcas reales gana a Loki en el 35 % de los paseos en Difícil y en el 20 % en competitivo, y la estatuilla, en el 13 % (120 y 150 paseos).
+Qué tan difícil es lo dice `tests/fair.gd`: el jugador simulado que se ajustó con marcas reales gana a Loki en el 40 % de los paseos en Difícil y en el 26 % en competitivo; la estatuilla, en el 15 %, y la Aurora, en el 12 % en Difícil y el 11 % en competitivo (1000 paseos por modo).
 
 `tests/feats.gd` comprueba las reglas, y `tests/touch.gd`, con `--part=feats`, gana los premios y elige a Loki con el dedo.
 
 ## Qué falta comprobar
 
-- **La 0.11.16 en el Redmi:** el salón dice lo que da cada premio, igual en Normal y en Difícil, y lo ya ganado sigue igual.
-- **Los logros en el Redmi:** el cartel durante el paseo y llegar de verdad a 1000 y 1250 m sin golpes.
+- **La 0.11.17 en el Redmi:** el salón con los trofeos nuevos, los especiales y la sorpresa; lo que da cada premio, igual en Normal y en Difícil (0.11.16), y que lo ya ganado, con sus croquetas, siga igual.
+- **Los logros en el Redmi:** el cartel durante el paseo, también con la interrogación, y llegar de verdad a las metas sin golpes.
 - **El cuadro de 98 ms al salir con Loki:** encontrar la causa, si algún día se nota.
 - **Lo general en el Redmi:** que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla.
 - **Letra:** la app usa la del celular, como el navegador. Se comparó con la de Windows.

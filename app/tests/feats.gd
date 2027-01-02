@@ -9,11 +9,15 @@ func _init() -> void:
 	for m: String in ["hard", "competitive"]:
 		var r := Rewards.new()
 		var run := r.run(m)
-		_is("%s: nothing one metre before the goal" % m, run.dare(999.9, 0).is_empty() and not r.owns("loki"))
-		_is("%s: 1000 m without losing life give Loki, and no statuette yet" % m, run.dare(1000, 0) == ["loki"] and r.owns("loki") and not r.owns("gold_loki"))
+		var at := 800 if m == "competitive" else 1000
+		_is("%s: nothing just before the goal" % m, run.dare(at - 0.1, 0).is_empty() and not r.owns("loki"))
+		_is("%s: %d m without losing life give Loki, and no statuette yet" % [m, at], run.dare(at, 0) == ["loki"] and r.owns("loki") and not r.owns("gold_loki"))
 		_is("%s: nor one metre before its own" % m, run.dare(1249.9, 0).is_empty())
 		_is("%s: 1250 m give the statuette only in competitive" % m, run.dare(1250, 0) == (["gold_loki"] if m == "competitive" else []) and r.owns("gold_loki") == (m == "competitive"))
-		_is("%s: only once" % m, run.dare(2300, 0).is_empty() and r.run(m).dare(5000, 0).is_empty() and run.given == (["loki", "gold_loki"] if m == "competitive" else ["loki"]))
+		var aurora := 1500 if m == "competitive" else 2000
+		_is("%s: nothing just before the Aurora" % m, run.dare(aurora - 0.1, 0).is_empty() and not r.owns("aurora"))
+		_is("%s: and %d m give it, with 1000 pieces" % [m, aurora], run.dare(aurora, 0) == ["aurora"] and r.owns("aurora") and r.treats == (2000 if m == "competitive" else 1000))
+		_is("%s: only once, also in another mode" % m, run.dare(2300, 0).is_empty() and r.run(m).dare(5000, 0).is_empty() and not "aurora" in r.run("hard").dare(5000, 0) + r.run("competitive").dare(5000, 0) and run.given == (["loki", "gold_loki", "aurora"] if m == "competitive" else ["loki", "aurora"]))
 		var half := Rewards.new()
 		var then := half.run(m)
 		then.dare(1000, 0)
@@ -21,6 +25,19 @@ func _init() -> void:
 		_is("%s: and it is not put on in the middle of a walk" % m, r.worn("breed") == "noha")
 		var hurt := Rewards.new()
 		_is("%s: with one hit, nothing" % m, hurt.run(m).dare(9000, 1).is_empty() and not hurt.owns("loki"))
+	# The Phoenix is for the metres alone, hurt or not, and further in the calmer levels
+	for goal: Array in [["free", 18000], ["hard", 17000], ["competitive", 15000]]:
+		var r := Rewards.new()
+		var run := r.run(goal[0])
+		_is("%s: the Phoenix waits for its %d m" % goal, not "phoenix" in run.dare(goal[1] - 0.1, 2))
+		_is("%s: and comes with 3000 pieces" % goal[0], run.dare(goal[1], 2) == ["phoenix"] and r.treats == 3000)
+		_is("%s: once, whatever the mode" % goal[0], ["free", "hard", "competitive"].all(func(m: String) -> bool: return not "phoenix" in Rewards.new(r.save()).run(m).dare(40000, 2)))
+		_is("%s: with no sign, for it is too far" % goal[0], Feats.pending(goal[0], Rewards.new("{\"owned\":[\"loki\",\"gold_loki\",\"aurora\"]}")) == "")
+	_is("the easy level never gives it", Rewards.new().run("easy").dare(90000, 0).is_empty())
+	_is("what goes in the hall is neither sold, nor worn, nor in the collection", ["aurora", "phoenix"].all(func(id: String) -> bool:
+		var r := Rewards.new("{\"treats\":99999,\"owned\":[\"%s\"]}" % id)
+		return not Rewards.new("{\"treats\":99999}").buy(id) and not r.wear(id) and not Goods.LIST[id].shelf in Goods.shelves(false)))
+	_is("the Aurora is a surprise until it is won", Goods.picture("aurora", false) == "trophy_secret" and Goods.picture("aurora") == "trophy_aurora" and Goods.picture("loki", false) == "good_loki")
 	for m: String in ["easy", "free"]:
 		var r := Rewards.new()
 		_is("%s gives none" % m, r.run(m).dare(9000, 0).is_empty() and not r.owns("loki") and Feats.pending(m, r) == "")
@@ -32,7 +49,11 @@ func _init() -> void:
 	var r := Rewards.new()
 	_is("the walk shows it while there is something to win", Feats.pending("hard", r) == "unhurt" and Feats.pending("competitive", r) == "unhurt")
 	r.run("hard").dare(1000, 0)
-	_is("in hard no more, in competitive for the statuette", Feats.pending("hard", r) == "" and Feats.pending("competitive", r) == "unhurt_gold")
+	_is("then in hard for the Aurora, in competitive for the statuette", Feats.pending("hard", r) == "unhurt_aurora" and Feats.pending("competitive", r) == "unhurt_gold")
+	r.run("competitive").dare(1250, 0)
+	_is("and after it, for the Aurora", Feats.pending("competitive", r) == "unhurt_aurora")
+	r.run("competitive").dare(1500, 0)
+	_is("with all of them there is none", Feats.pending("hard", r) == "" and Feats.pending("competitive", r) == "")
 	_is("a hit breaks it", Feats.stands("unhurt", 0) and not Feats.stands("unhurt", 1))
 
 	# The statuette brings kibble
@@ -44,7 +65,7 @@ func _init() -> void:
 	_is("the statuette does, and the walk counts it as a prize", paid.treats == 1000 and walk.prizes == 1000 and walk.earned() == 1000)
 	walk.dare(1300, 0)
 	paid = Rewards.new(paid.save())
-	paid.run("competitive").dare(5000, 0)
+	paid.run("competitive").dare(1499, 0)
 	_is("only once, also another day", paid.treats == 1000)
 	_is("and the collection says so", "1000 croquetas" in Goods.asks("gold_loki") and not "croquetas" in Goods.asks("loki"))
 
@@ -53,7 +74,7 @@ func _init() -> void:
 	_is("neither Loki nor the statuette can be bought", not rich.buy("loki") and not rich.buy("gold_loki") and rich.treats == 999999 and not rich.owns("loki"))
 	_is("nor worn without winning them", not rich.wear("loki") and rich.worn("breed") == "noha")
 	_is("the store does not show them, the collection does", not "breed" in Goods.shelves(true) and not "statue" in Goods.shelves(true) and Goods.shelves(true) == ["harness", "clothes", "prey"] and "breed" in Goods.shelves(false) and "statue" in Goods.shelves(false))
-	_is("what is missing says how to win it", "1000 m" in Goods.asks("loki") and "1250 m" in Goods.asks("gold_loki") and "ifícil" in Goods.asks("loki") and "ompetitivo" in Goods.asks("loki") and "ompetitivo" in Goods.asks("gold_loki") and not "ifícil" in Goods.asks("gold_loki"))
+	_is("what is missing says how to win it", Goods.asks("loki") == "Llega a 1000 m en Difícil o a 800 m en competitivo sin perder vida." and Goods.asks("phoenix") == "Llega a 18\u00a0000 m en Normal, a 17\u00a0000 m en Difícil o a 15\u00a0000 m en competitivo. Da 3000 croquetas." and "1250 m" in Goods.asks("gold_loki") and "ifícil" in Goods.asks("loki") and "ompetitivo" in Goods.asks("loki") and "ompetitivo" in Goods.asks("gold_loki") and not "ifícil" in Goods.asks("gold_loki"))
 	for f: Dictionary in Feats.LIST.values():
 		for m: String in f.gives:
 			_is("what an achievement gives exists, and only it gives it", f.gives[m].all(func(id: String) -> bool: return Goods.LIST.has(id) and Goods.LIST[id].has("feat") and Feats.LIST[Goods.LIST[id].feat] == f))

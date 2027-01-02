@@ -33,6 +33,7 @@ func _init() -> void:
 	_done.tapped.connect(close)
 	for o: Control in [_views, _shelves, _have, _name, _tells, _act, _done]: add_child(o)
 	for id: String in Goods.LIST:
+		if Goods.LIST[id].shelf == "hall": continue # a trophy: see Screens.Hall
 		var t := Tile.new(id)
 		t.tapped.connect(_choose.bind(id))
 		add_child(t)

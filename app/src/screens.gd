@@ -52,6 +52,7 @@ var _triumph_shows := "" # instead of the coin
 var _feat := Control.new() # the achievement that can be won in this walk, and how much is left
 var _feat_id := ""
 var _feat_gives := ""
+var _feat_says := ""
 var _feat_done := 0.0
 var _feat_stands := false
 var _tug := TextureRect.new()
@@ -206,22 +207,24 @@ func _draw_feat() -> void:
 	_feat.draw_circle(c, FEAT / 2, Color(0, 0, 0, 0.55 * fade.a), true, -1, true)
 	_feat.draw_circle(c, FEAT / 2 - 5, Color(Look.CREAM, 0.92 * fade.a), true, -1, true)
 	if _feat_done > 0.005: _feat.draw_arc(c, FEAT / 2 - 2, -PI / 2, -PI / 2 + TAU * _feat_done, maxi(3, roundi(48 * _feat_done)), Color(Look.AMBER if _feat_stands else Color("#d8402a"), fade.a), 3, true)
-	_feat.draw_texture_rect(Look.picture("good_" + _feat_gives), Rect2(c - Vector2.ONE * 15, Vector2.ONE * 30), false, fade)
+	var shows := Goods.picture(_feat_gives, false)
+	_feat.draw_texture_rect(Look.picture(shows), Look.inside(shows, Rect2(c - Vector2.ONE * 15, Vector2.ONE * 30)), false, fade)
 	var t := _since("feat")
 	if t > 6.5: return
 	var f := Look.font(700)
 	var at := Vector2(FEAT + 8, c.y + 5)
 	var clear := minf(1, (6.5 - t) / 0.6) * fade.a
-	_feat.draw_string_outline(f, at, Feats.LIST[_feat_id].short, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 6, Color(0, 0, 0, 0.55 * clear))
-	_feat.draw_string(f, at, Feats.LIST[_feat_id].short, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(Look.CREAM, clear))
+	_feat.draw_string_outline(f, at, _feat_says, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 6, Color(0, 0, 0, 0.55 * clear))
+	_feat.draw_string(f, at, _feat_says, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(Look.CREAM, clear))
 ## The achievement of this walk, or "" for none.
-func dare(id: String, gives: String) -> void:
+func dare(id: String, gives: String, says: String) -> void:
 	_feat_id = id
 	_feat_gives = gives
+	_feat_says = says
 	_feat_done = 0
 	_feat_stands = true
 	_feat.visible = id != ""
-	_feat.accessibility_name = Feats.LIST[id].short if id else ""
+	_feat.accessibility_name = says
 	_mark("feat")
 	_feat.queue_redraw()
 func daring(done: float, stands: bool) -> void:
@@ -242,7 +245,7 @@ func _draw_triumph() -> void:
 	var turn := cos(TAU * Look.ease_out(fmod(t, 0.75) / 0.75)) if t < 1.5 and not calm else 1.0
 	var c := _coin_at
 	_triumph.draw_set_transform(c.get_center(), 0, Vector2(turn if absf(turn) > 0.01 else 0.01, 1))
-	if _triumph_shows: _triumph.draw_texture_rect(Look.picture(_triumph_shows), Rect2(-c.size * 0.65, c.size * 1.3), false)
+	if _triumph_shows: _triumph.draw_texture_rect(Look.picture(_triumph_shows), Look.inside(_triumph_shows, Rect2(-c.size * 0.65, c.size * 1.3)), false)
 	else: _shaded(_triumph, "coin_triumph", Rect2(-c.size / 2, c.size), 72)
 
 func _since(what: String) -> float: return _clock - _started.get(what, -1000.0)
@@ -412,7 +415,7 @@ var _coin_panel := Rect2()
 
 ## Letters that come up in the middle of a run, and the pictures of the marker. The blur of their shadows is made of many layers of letters:
 ## making them when they are needed stopped the game, most of all with a new record. They are made here, almost invisible, and again when the screen changes.
-const TRIUMPHS := "¡Loki es tuyo! ¡Estatuilla dorada!"
+const TRIUMPHS := "¡Loki es tuyo! ¡Estatuilla dorada! ¡Trofeo Aurora! ¡Trofeo Fénix!"
 const SAID := "¡Una ardilla! ¡Un zorro! ¡Último trozo! ¡Huele un hueso! ¡Medio corazón! ¡Perdiste un trozo! ¡Te engañó! ¡Acelera! ¡Más rápido! ¡Tirón! ¡La frenaste! ¡Eso es! ¡Otra vez! ¡Resbalón! ¡Casi te caes! ¡Lo frenaste!"
 var _made := ""
 func prepare(record: String) -> void:
@@ -420,7 +423,7 @@ func prepare(record: String) -> void:
 	if now == _made: return
 	_made = now
 	for name: String in ["coin_triumph", "coin_panel", "coin_face", "goal", "treat", "heart_0", "heart_1", "heart_2", "bone_0", "bone_1", "bone_2", "bone_3", "piece_0", "piece_1", "piece_2", "tug"]: Look.picture(name)
-	for id: String in Goods.LIST: if Goods.LIST[id].has("feat"): Look.picture("good_" + id) # the sign of the walk, and winning it
+	for id: String in Goods.LIST: if Goods.LIST[id].has("feat"): for won: bool in [false, true]: Look.picture(Goods.picture(id, won)) # the sign of the walk, and winning it
 	var all: Array[Control] = []
 	for one: Array in [[_call, SAID], [_triumph_words, record + TRIUMPHS], [_title, "Pausa¿Reiniciar?" + "".join(Goods.on("breed").map(func(id: String) -> String: return Goods.LIST[id].name))], [_metres, "0123456789 m"]]:
 		var like: Look.Words = one[0]
@@ -463,8 +466,9 @@ func gift(run: Rewards.Run, all: Rewards) -> void:
 	_gift_words[0].text = "+%s croquetas" % Rewards.number(run.earned())
 	_gift_won = []
 	for g: Dictionary in run.won: _gift_won.append(Hall.picture(run.shelf(), Rewards.GOALS[run.shelf()].find(g)))
-	for id in run.given: _gift_won.append("good_" + id)
-	_gift_words[1].text = ("Ganaste: %s. Mira la colección. " % " y ".join(run.given.map(func(id: String) -> String: return Goods.LIST[id].name)) if run.given else "") + ("%s son de premio. " % Rewards.number(run.prizes) if run.prizes else "") + "Tienes %s." % Rewards.number(all.treats)
+	for id in run.given: _gift_won.append(Goods.picture(id))
+	var where := "el salón" if run.given.all(func(id: String) -> bool: return Goods.LIST[id].shelf == "hall") else "la colección"
+	_gift_words[1].text = ("Ganaste: %s. Mira %s. " % [" y ".join(run.given.map(func(id: String) -> String: return Goods.LIST[id].name)), where] if run.given else "") + ("%s son de premio. " % Rewards.number(run.prizes) if run.prizes else "") + "Tienes %s." % Rewards.number(all.treats)
 	_gift.accessibility_name = ", ".join(run.won.map(func(g: Dictionary) -> String: return Rewards.title(g)))
 	_gift.queue_redraw()
 func _draw_gift() -> void:
@@ -473,8 +477,7 @@ func _draw_gift() -> void:
 	var one := 44.0 if _short else 58.0
 	var step := minf(one * 0.9, _gift.size.x / maxf(1, _gift_won.size()))
 	for i in _gift_won.size():
-		var w1 := one if _gift_won[i].begins_with("good_") else one / 1.2
-		_gift.draw_texture_rect(Look.picture(_gift_won[i]), Rect2(_gift.size.x / 2 + (i - _gift_won.size() / 2.0) * step + (step - w1) / 2, 0, w1, one), false)
+		_gift.draw_texture_rect(Look.picture(_gift_won[i]), Look.inside(_gift_won[i], Rect2(_gift.size.x / 2 + (i - _gift_won.size() / 2.0) * step + (step - one) / 2, 0, one, one)), false)
 func hide_panel() -> void:
 	_panel.visible = false
 	if _cover.visible: _cover.visible = false
@@ -810,8 +813,9 @@ class Hall extends Sheet:
 	var _best: Records
 	var _all: Rewards
 	var _blocks := {} # mode: [heading, what comes next, its Badges]
+	var _rare := [Look.Words.new("", 22, 700), Look.Words.new("Se ganan una sola vez, con un logro.", 16, 500, Look.PALE), []] # as a block: the trophies of the achievements
 	var _done := Look.Tap.new("Listo", 17, 800, Color.WHITE, Look.pill(Look.ORANGE, 24))
-	static func picture(mode: String, i: int) -> String: return "%s_%s_%s" % [Rewards.GOALS[mode][i].kind, Rewards.metal(mode, i), mode]
+	static func picture(mode: String, i: int) -> String: return "%s_%s_%s" % [Rewards.GOALS[mode][i].kind, Rewards.GOALS[mode][i].metal, mode]
 	func _init() -> void:
 		super()
 		_title.line = 1.1
@@ -829,6 +833,13 @@ class Hall extends Sheet:
 				body.add_child(b)
 				block[2].append(b)
 			_blocks[mode] = block
+		body.add_child(_rare[0])
+		body.add_child(_rare[1])
+		for id: String in Goods.on("hall"):
+			var b := Badge.new(Goods.picture(id), {}, id)
+			b.tapped.connect(func() -> void: _look_at(b, ""))
+			body.add_child(b)
+			_rare[2].append(b)
 		_done.tapped.connect(close)
 		foot.add_child(_done)
 		fill = _fill
@@ -845,11 +856,12 @@ class Hall extends Sheet:
 	## One of them, large, with what it gives. A tap anywhere puts it away.
 	func _look_at(b: Badge, mode: String) -> void:
 		_badge = b
-		var record := _best.furthest(mode)
-		_near_words[0].text = Rewards.title(b.goal)
-		var said := "Te dio %s croquetas." % Rewards.number(_all.paid(mode, b.goal)) if b.won else "Da %s croquetas." % Rewards.number(Rewards.prize(b.goal))
-		if not b.won: said += " Te faltan %s m." % Rewards.number(maxi(1, b.goal.at - record))
-		_near_words[1].text = "%s. %s" % [HEADS[mode], said]
+		_near_words[0].text = b.title()
+		if b.id: _near_words[1].text = "Te dio %s croquetas." % Rewards.number(Goods.LIST[b.id].treats) if b.won else Goods.asks(b.id)
+		else:
+			var said := "Te dio %s croquetas." % Rewards.number(_all.paid(mode, b.goal)) if b.won else "Da %s croquetas." % Rewards.number(Rewards.prize(b.goal))
+			if not b.won: said += " Te faltan %s m." % Rewards.number(maxi(1, b.goal.at - _best.furthest(mode)))
+			_near_words[1].text = "%s, %s. %s" % [HEADS[mode], Rewards.METALS[b.goal.metal], said]
 		_near.size = size
 		var wide := minf(320, size.x - 48)
 		var tall := minf(220, size.y * 0.42)
@@ -869,7 +881,7 @@ class Hall extends Sheet:
 		_near.draw_rect(Rect2(Vector2.ZERO, _near.size), Color("#1a0f08", 0.7))
 		_near.draw_style_box(Look.pill(Look.EARTH.darkened(0.25), 24, 2, Look.AMBER if _badge.won else Look.EARTH), _near_card)
 		var tall := _near_words[0].position.y - _near_card.position.y - 40
-		_near.draw_texture_rect(Look.picture(_badge.picture), Rect2(_near_card.get_center().x - tall / 2.4, _near_card.position.y + 24, tall / 1.2, tall), false, Color.WHITE if _badge.won else Color(0, 0, 0, 0.55))
+		_badge.show_in(_near, Rect2(_near_card.position + Vector2(0, 24), Vector2(_near_card.size.x, tall)))
 	func show_all(all: Rewards, best: Records) -> void:
 		_best = best
 		_all = all
@@ -887,6 +899,8 @@ class Hall extends Sheet:
 				b.show_won(all.has(mode, b.goal.at))
 				if b.won: count += 1
 			_blocks[mode][0].text = "%s · %d de %d" % [HEADS[mode], count, _blocks[mode][2].size()]
+		for b: Badge in _rare[2]: b.show_won(all.owns(b.id))
+		_rare[0].text = "Especiales · %d de %d" % [_rare[2].filter(func(b: Badge) -> bool: return b.won).size(), _rare[2].size()]
 	func _fill(wide: float, small: bool, short: bool) -> Array:
 		_title.px = 24 if short else 28 if small else 32
 		Screens._put(_title, 0, 0)
@@ -908,31 +922,53 @@ class Hall extends Sheet:
 				b.queue_redraw()
 				Screens._put(b, (i % columns) * one, y + floorf(i / float(columns)) * 116)
 			y += ceilf(block[2].size() / float(columns)) * 116 + (8 if short else 14)
+		for o: Look.Words in [_rare[0], _rare[1]]:
+			Screens._put(o, 0, y)
+			y += o.fit(wide)
+		y += 10
+		var each := minf(180, wide / _rare[2].size())
+		for i: int in _rare[2].size():
+			var b: Badge = _rare[2][i]
+			b.size = Vector2(each, 162)
+			b.queue_redraw()
+			Screens._put(b, i * each, y)
+		y += 162 + (8 if short else 14)
 		var w := wide if small else maxf(132, _done.wide(26))
 		_done.place(Rect2(wide - w, 10, w, 46))
 		return [y, 56.0]
 
-## A medal or a trophy with its metres below: in the dark until it is won.
+## A medal or a trophy with its metres below: in the dark until it is won. Those of an achievement have an `id` in Goods instead of a goal, and their name below.
 class Badge extends Look.Tap:
 	var goal: Dictionary
+	var id: String
 	var won := false
 	var picture: String
-	func _init(p_picture: String, p_goal: Dictionary) -> void:
+	func _init(p_picture: String, p_goal: Dictionary, p_id := "") -> void:
 		super()
 		picture = p_picture
 		goal = p_goal
+		id = p_id
+	func _hidden() -> bool: return id != "" and not won and Goods.LIST[id].get("secret", false)
+	func title() -> String: return Rewards.title(goal) if id == "" else "Logro sorpresa" if _hidden() else "Trofeo " + Goods.LIST[id].name
 	func show_won(on: bool) -> void:
 		won = on
-		accessibility_name = "%s, %s" % [Rewards.title(goal), "ganado" if on else "por ganar"]
+		accessibility_name = "%s, %s" % [title(), "ganado" if on else "por ganar"]
 		queue_redraw()
+	## Its picture on `o`, as big as it fits. What is missing is only its outline, without the glow that some have.
+	func show_in(o: Control, box: Rect2) -> void:
+		var shows := picture
+		if _hidden(): shows = Goods.picture(id, false)
+		elif not won: shows = picture + "_dark" if id else picture.replace("_" + goal.metal + "_", "_bronze_")
+		o.draw_texture_rect(Look.picture(shows), Look.inside(shows, box), false, Color.WHITE if won or _hidden() else Color(0, 0, 0, 0.55))
 	func _draw() -> void:
-		var high := 80.0
-		var r := Rect2((size.x - high / 1.2) / 2, 0, high / 1.2, high)
-		if not won: draw_style_box(Look.pill(Color(1, 1, 1, 0.07), 14), Rect2((size.x - 76) / 2, -4, 76, high + 6))
-		draw_texture_rect(Look.picture(picture), r, false, Color.WHITE if won else Color(0, 0, 0, 0.55))
+		var down := size.y - 30 # the words go below
+		var high := 80.0 if id == "" else 100.0 if Look.picture(picture).get_height() > Look.picture(picture).get_width() else down
+		var wide := 76.0 if id == "" else minf(size.x - 8, high + 8)
+		if not won: draw_style_box(Look.pill(Color(1, 1, 1, 0.07), 14), Rect2((size.x - wide) / 2, down - high - 4, wide, high + 6))
+		show_in(self, Rect2(0, down - high, size.x, high))
 		var f := Look.font(700 if won else 500)
-		var said := "%s m" % Rewards.number(goal.at)
-		draw_string(f, Vector2((size.x - f.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) / 2, high + 20), said, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Look.CREAM if won else Color(Look.PALE, 0.75))
+		var said := "%s m" % Rewards.number(goal.at) if id == "" else "Sorpresa" if _hidden() else String(Goods.LIST[id].name)
+		draw_string(f, Vector2((size.x - f.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) / 2, down + 20), said, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Look.CREAM if won else Color(Look.PALE, 0.75))
 
 # ---------- settings
 

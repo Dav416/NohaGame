@@ -31,6 +31,11 @@ static var _pictures := {} # kept: a picture let go after drawing it shows as a 
 static func picture(name: String) -> Texture2D:
 	if not _pictures.has(name): _pictures[name] = load("res://assets/ui/%s.png" % name)
 	return _pictures[name]
+## As big as it fits in `box`, in its middle and with its own proportions.
+static func inside(name: String, box: Rect2) -> Rect2:
+	var s := picture(name).get_size()
+	s *= minf(box.size.x / s.x, box.size.y / s.y)
+	return Rect2(box.get_center() - s / 2, s)
 
 ## Where a cubic curve like those of CSS is at `t`. Ease-out is (0, 0, .58, 1).
 static func ease_out(t: float) -> float:
