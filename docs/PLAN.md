@@ -47,7 +47,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Instalar la app 0.11.15 en el Redmi** y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar). El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
+2. **Instalar la app 0.11.16 en el Redmi** y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar). El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
 3. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo, el bosque nevado y el lago en primavera también. El pueblo, la alta montaña y el parque de noche también: los seis paisajes están conectados y aprobados en la 0.5.1, que en el Redmi corre sin tirones. La versión web se queda con dos paisajes: actualizarla quedó para mucho después (decidido el 31/12/2026). Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
 
 Cuando se retome el rendimiento:
@@ -175,14 +175,14 @@ En la 0.9.0, probada en el Redmi, Fácil gustó, pero se llegaba sin esfuerzo a 
 |---|---|---|---|---|
 | Velocidad, de inicio a tope | 9 a 16 m/s | 9,5 a 21 | 11 a 26 | 12,5 a 29,5 |
 | Croquetas cada 100 m | 5 | 10 | 15 | 20 |
-| Medallas y trofeos | No | Sí | Los de Normal, con 1,5 veces el premio | Los suyos, con el doble |
+| Medallas y trofeos | No | Sí | Los de Normal, con el mismo premio | Los suyos |
 | Principiante simulado, mitad de los paseos | 515 m | 462 m | 395 m | 384 m |
 | Jugador normal simulado | 1286 m, 134 s | 1298 m, 108 s | 1125 m, 77 s | 1079 m, 63 s |
 | Veterano simulado, ajustado a las marcas del Redmi | Más de 12 900 m, 15 min o más | 7078 m, 7 min | 5218 m, 4,6 min | 4860 m, 3,5 min |
 
 - **No alcanza con subir la velocidad:** los obstáculos están separados por segundos, así que quien va más rápido solo llega más lejos. Por eso también cambia el respiro entre ellos. Los números están en `ENDLESS`, en `app/src/rules.gd`.
-- **Un premio ya ganado en Normal paga la diferencia en Difícil**, una sola vez. Quien lo gana directo en Difícil recibe todo.
-- **El competitivo ahora paga el doble por cada premio.** A quien ya los tenía se le suma la diferencia al abrir el juego.
+- **Cada medalla y trofeo paga una sola vez, y lo mismo en cualquier dificultad** (0.11.16). En el modo libre hay un solo juego de premios: da igual ganarlos en Normal o en Difícil. La dificultad se premia en los metros.
+- **Lo ganado antes no cambia:** entre la 0.9.1 y la 0.11.15, Difícil pagaba 1,5 veces cada premio y competitivo, el doble. Quien los ganó entonces conserva esas croquetas.
 - [ ] Más adelante, Difícil dará además otras recompensas, y el competitivo, todas y algunas más especiales (etapas 9 y 11).
 
 ### 7. Croquetas
@@ -198,7 +198,7 @@ Hecha solo en la app, con los números propuestos aquí. Están al principio de 
 
 ### 8. Medallas, trofeos y salón
 
-Hecha solo en la app. En Normal, el premio es de un quinto de los metros en los trofeos y de un veinteavo en las medallas; Difícil y competitivo dan más. Los récords anteriores reciben sus medallas la primera vez.
+Hecha solo en la app. El premio es de un quinto de los metros en los trofeos y de un veinteavo en las medallas, igual en todos los modos. Los récords anteriores reciben sus medallas la primera vez.
 
 - [x] **Salón de trofeos y medallas**, ganados por metas de metros.
 - [x] En libre, también en Difícil, hay más medallas que trofeos; en competitivo, más trofeos que medallas.
@@ -251,44 +251,44 @@ Decidido el 31/12/2026: no hay premios de música ni de paisajes, lo desbloquead
 | Épico | Paseadores, animales para perseguir | 8000 | 58 | 7 |
 | Legendario | Razas, personajes especiales | 20 000 | 146 | 18 |
 
-Ganar todas las medallas y trofeos de Normal da 7365 croquetas: no alcanza para un épico. Los de competitivo dan 13 750, el 80 % de toda la tienda (17 200): falta bajarlos a la mitad. Ver [el ritmo de las croquetas](#ritmo-de-las-croquetas).
+Ganar todas las medallas y trofeos de Normal da 7365 croquetas: no alcanza para un épico. Los de competitivo dan 6880. Juntos son 14 245, el 83 % de toda la tienda (17 200). Ver [el ritmo de las croquetas](#ritmo-de-las-croquetas).
 
 #### Ritmo de las croquetas
 
-Medido el 01/01/2027 con la 0.11.15, después de que Fácil pasara a pagar 5 croquetas cada 100 m y los arneses a costar 800. Son jugadores simulados, con peligros y entre 40 y 200 paseos por caso, así que las cifras son aproximadas. El veterano está ajustado a las marcas del Redmi.
+Medido el 01/01/2027 con los números de la 0.11.16: Fácil paga 5 croquetas cada 100 m, los arneses cuestan 800 y los premios son iguales en todos los modos. Son jugadores simulados, con peligros y entre 40 y 200 paseos por caso, así que las cifras son aproximadas. El veterano está ajustado a las marcas del Redmi.
 
 **Cuánto se gana:**
 
 | | Fácil | Normal | Difícil | Competitivo |
 |---|---|---|---|---|
 | Croquetas cada 1000 m | 50 | 100 | 150 | 200 |
-| Todas las medallas y trofeos, una sola vez | 0 | 7365 | 11 050 | 13 750 |
+| Todas las medallas y trofeos, una sola vez | 0 | 7365 | Los mismos de Normal | 6880 |
 | Por minuto, jugador normal | 30 | 76 | 141 | 220 |
 | Por minuto, veterano | 43 | 109 | 201 | 308 |
 
-Difícil comparte las metas con Normal: a quien ya las ganó ahí le paga solo la diferencia. Las filas por minuto no incluyen los premios.
+Difícil comparte las metas y los premios con Normal: cada uno se cobra una sola vez. Las filas por minuto no incluyen los premios.
 
 **Cuánto hay que jugar para desbloquear algo de cada categoría,** desde cero, ahorrando solo para eso y con los premios incluidos:
 
 | Objeto | Cuesta | Jugador normal, en Fácil | Jugador normal, en Normal | Jugador normal, en competitivo | Veterano, en competitivo |
 |---|---|---|---|---|---|
-| Arnés | 800 | 28 min | 9 min | 2 min | 4 min |
-| Ropa (pañuelo) | 2000 | 1 h 7 min | 24 min | 5 min | 4 min |
-| Animal para perseguir (zorro) | 8000 | 4 h 26 min | 1 h 43 min | 29 min | 8 min |
-| Toda la tienda | 17 200 | 9 h 30 min | 3 h 43 min | 1 h 10 min | 20 min |
+| Arnés | 800 | 28 min | 9 min | 3 min | 4 min |
+| Ropa (pañuelo) | 2000 | 1 h 7 min | 24 min | 7 min | 4 min |
+| Animal para perseguir (zorro) | 8000 | 4 h 26 min | 1 h 43 min | 33 min | 13 min |
+| Toda la tienda | 17 200 | 9 h 30 min | 3 h 43 min | 1 h 14 min | 37 min |
 | Raza (Loki), medido con la 0.11.4 | 1000 m sin perder vida | No se puede | No se puede | Casi imposible | 17 min |
 | Estatuilla de Loki, medido con la 0.11.4 | 1250 m sin perder vida | No se puede | No se puede | Casi imposible | 20 min |
 
 **Lo que se observó:**
 
-- Los premios de competitivo son el 80 % de lo que cuesta la tienda: un veterano la vacía en 20 minutos.
+- Los premios de los dos modos se suman. Antes daban 24 800 croquetas, más que toda la tienda; ahora, 14 245. Alternando Difícil y competitivo, el veterano la vacía en 40 minutos en lugar de 25, y el jugador normal, en 1 h 31 min en lugar de 1 h 25 min.
 - Fácil paga 2,5 veces menos por minuto que Normal, y no da medallas: sirve para avanzar sin apuro, pero no conviene para acumular.
 - Loki queda fuera del alcance del jugador normal: en Difícil lo logra cerca de 1 de cada 300 paseos.
 - El jugador normal, en Normal, tiene un ritmo razonable.
 
 **Por decidir:**
 
-- [ ] Bajar a la mitad los premios de medallas y trofeos de competitivo, sin tocar lo ya ganado. Pedido el 01/01/2027; es lo que sigue. Medido: el veterano vaciaría la tienda en 37 minutos, y el jugador normal, en 1 h 14 min.
+- [x] Bajar a la mitad los premios de competitivo e igualar los de Difícil a los de Normal, sin tocar lo ya ganado (0.11.16). Falta probarlo en el Redmi.
 - [x] Ajustar lo que paga Fácil: 50 croquetas cada 1000 m, y los arneses pasan de 400 a 800 (0.11.15).
 - [ ] Que las razas de los logros también se puedan ganar en Normal, con una meta más moderada, pedido el 01/01/2027. La estatuilla sigue siendo solo de competitivo.
 - [ ] Volver a medir estas tablas después de cualquier cambio.

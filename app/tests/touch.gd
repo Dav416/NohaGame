@@ -76,7 +76,7 @@ func _menu() -> void:
 	await _tap(_ui._more[3])
 	_is("the hall opens, with nothing won", _ui.hall_open() and not _ui._hall._blocks.free[2][0].won and _ui._hall._have.text.contains(" 0 "))
 	await _tap(_ui._hall._blocks.free[2][8])
-	_is("a trophy is seen up close, with what it gives", _ui._hall._near.visible and _ui._hall._near_words[0].text == "Trofeo de 7500 m" and _ui._hall._near_words[1].text.contains("1500 croquetas"))
+	_is("a trophy is seen up close, with what it gives", _ui._hall._near.visible and _ui._hall._near_words[0].text == "Trofeo de 7500 m" and _ui._hall._near_words[1].text.contains("1500 croquetas") and not _ui._hall._near_words[1].text.contains("difícil"))
 	_back()
 	_is("the back button puts it away first", not _ui._hall._near.visible and _ui.hall_open())
 	_back()

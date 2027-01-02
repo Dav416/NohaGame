@@ -847,10 +847,7 @@ class Hall extends Sheet:
 		_badge = b
 		var record := _best.furthest(mode)
 		_near_words[0].text = Rewards.title(b.goal)
-		var had := _all.paid(mode, b.goal)
-		var said := "Te dio %s croquetas." % Rewards.number(had) if b.won else "Da %s croquetas." % Rewards.number(Rewards.prize(b.goal, mode))
-		var hard := Rewards.prize(b.goal, "hard")
-		if mode == "free" and hard > had: said += " En difícil, %s." % (Rewards.number(hard - had) + " más" if b.won else Rewards.number(hard))
+		var said := "Te dio %s croquetas." % Rewards.number(_all.paid(mode, b.goal)) if b.won else "Da %s croquetas." % Rewards.number(Rewards.prize(b.goal))
 		if not b.won: said += " Te faltan %s m." % Rewards.number(maxi(1, b.goal.at - record))
 		_near_words[1].text = "%s. %s" % [HEADS[mode], said]
 		_near.size = size

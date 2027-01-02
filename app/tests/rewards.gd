@@ -47,22 +47,27 @@ func _init() -> void:
 	_is("a medal of the normal level gives 15", both.treats == 25 + 15)
 	var up := both.run("hard")
 	up.reach(250)
-	_is("and in the hard one, what is missing up to 20", up.prizes == 5 and up.won.size() == 1 and both.treats == 40 + 37 + 5)
-	up.reach(250)
+	_is("and nothing more in the hard one", up.prizes == 0 and up.won.is_empty() and both.treats == 40 + 37)
 	both = Rewards.new(both.save())
-	_is("only once, also after closing the game", up.prizes == 5 and not both.catch_up("hard", 250) and not both.catch_up("free", 250) and both.paid("free", both.GOALS.free[0]) == 20)
+	_is("nor after closing the game", not both.catch_up("hard", 250) and not both.catch_up("free", 250) and both.treats == 40 + 37)
 	var direct := Rewards.new()
 	direct.run("hard").reach(250)
-	_is("straight in the hard one gives it all", direct.treats == 37 + 20)
+	_is("straight in the hard one gives the same 15", direct.treats == 37 + 15 and not direct.catch_up("free", 250))
+	var rival := Rewards.new()
+	var race := rival.run("competitive")
+	race.reach(1000)
+	_is("and so does competitive: 15, 25, 40 and 200", race.prizes == 15 + 25 + 40 + 200)
+	var sums: Array = ["free", "competitive"].map(func(m: String) -> int: return Rewards.GOALS[m].reduce(func(sum: int, g: Dictionary) -> int: return sum + Rewards.prize(g), 0))
+	_is("all the prizes of the free mode give 7365, and those of competitive 6880", sums == [7365, 6880])
 	var veteran := Rewards.new("{\"treats\":100,\"won\":[\"free 250\",\"competitive 250\",\"competitive 1000\"]}")
-	_is("what was won before the levels is not paid again", not veteran.catch_up("free", 250) and veteran.treats == 100)
-	_is("but competitive, which now gives more, pays what is missing", veteran.catch_up("competitive", 300) and veteran.treats == 100 + 25 - 15 and veteran.paid("competitive", Rewards.GOALS.competitive[3]) == 200)
+	_is("what was won before the levels is not paid again", not veteran.catch_up("free", 250) and not veteran.catch_up("competitive", 300) and veteran.treats == 100)
+	var rich := Rewards.new("{\"treats\":900,\"won\":[\"free 250\",\"competitive 1000\"],\"paid\":{\"free 250\":20,\"competitive 1000\":400}}")
+	rich.run("competitive").reach(0)
+	rich = Rewards.new(rich.save())
+	_is("whoever won more when they gave more keeps it, and is told so", rich.treats == 900 and rich.paid("free", Rewards.GOALS.free[0]) == 20 and rich.paid("competitive", Rewards.GOALS.competitive[3]) == 400)
+	_is("and is not paid again", not rich.catch_up("free", 300) and not rich.catch_up("hard", 300) and rich.treats == 900)
 	var odd_pay := Rewards.new("{\"treats\":1,\"won\":[\"free 250\"],\"paid\":{\"free 250\":\"x\",\"free 500\":-7}}")
 	_is("a strange payment counts as the old one", odd_pay.paid("free", Rewards.GOALS.free[0]) == 15)
-	var most := true
-	for g: Dictionary in Rewards.GOALS.free + Rewards.GOALS.competitive:
-		most = most and Rewards.prize(g, "free") < Rewards.prize(g, "hard") and Rewards.prize(g, "hard") < Rewards.prize(g, "competitive")
-	_is("each prize gives more in the hard level, and the most in competitive", most)
 	var far := Records.new("{\"easy\":9000,\"free\":700,\"hard\":1300,\"competitive\":4000}")
 	_is("each level has its own record", far.best("easy") == 9000 and far.best("free") == 700 and far.best("hard") == 1300)
 	_is("and the hall counts the best of those that win medals", far.furthest("free") == 1300 and far.furthest("competitive") == 4000)
@@ -75,14 +80,12 @@ func _init() -> void:
 		var medals := 0
 		var fine := true
 		var given := 0
-		var harder := 0
 		var fair := true
 		for g: Dictionary in Rewards.GOALS[mode]:
-			fine = fine and g.at > last and Rewards.prize(g, mode) > 0
+			fine = fine and g.at > last and Rewards.prize(g) > 0
 			last = g.at
-			fair = fair and Rewards.prize(g, mode) > given and Rewards.prize(g, "hard") > harder
-			given = Rewards.prize(g, mode)
-			harder = Rewards.prize(g, "hard")
+			fair = fair and Rewards.prize(g) > given
+			given = Rewards.prize(g)
 			medals += 1 if g.kind == "medal" else 0
 		_is("the goals of %s go up" % mode, fine)
 		_is("and going further in %s never gives a smaller prize" % mode, fair)
