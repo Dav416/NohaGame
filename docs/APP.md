@@ -187,7 +187,6 @@ Qué tan difícil es lo dice `tests/fair.gd`: el jugador simulado que se ajustó
 
 ## Qué falta comprobar
 
-- **La 0.11.17 en el Redmi:** el salón con los trofeos nuevos, los especiales y la sorpresa; lo que da cada premio, igual en Normal y en Difícil (0.11.16), y que lo ya ganado, con sus croquetas, siga igual.
 - **Los logros en el Redmi:** el cartel durante el paseo, también con la interrogación, y llegar de verdad a las metas sin golpes.
 - **El cuadro de 98 ms al salir con Loki:** encontrar la causa, si algún día se nota.
 - **Lo general en el Redmi:** que la segunda apertura sea más rápida, sonido real, vibración y bordes de la pantalla.

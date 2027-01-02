@@ -206,7 +206,7 @@ Hecha solo en la app. El premio es de un quinto de los metros en los trofeos y d
 - [x] Al terminar el paseo se ve qué se ganó y cuánto falta para lo siguiente.
 - [x] Cada trofeo da un premio extra de croquetas, una sola vez. Propuesta: más croquetas cuanto más lejos está su meta, y un premio menor por cada medalla.
 
-Metas desde la 0.11.17, con sus croquetas:
+Metas desde la 0.11.17, con sus croquetas. El salón nuevo está aprobado en el Redmi (01/01/2027):
 
 | Premio | Libre: Normal y Difícil | Competitivo |
 |---|---|---|
@@ -304,7 +304,7 @@ Difícil comparte las metas y los premios con Normal: cada uno se cobra una sola
 
 **Por decidir:**
 
-- [x] Bajar a la mitad los premios de competitivo e igualar los de Difícil a los de Normal, sin tocar lo ya ganado (0.11.16). Falta probarlo en el Redmi.
+- [x] Bajar a la mitad los premios de competitivo e igualar los de Difícil a los de Normal, sin tocar lo ya ganado (0.11.16). Aprobado en el Redmi con la 0.11.17.
 - [x] Ajustar lo que paga Fácil: 50 croquetas cada 1000 m, y los arneses pasan de 400 a 800 (0.11.15).
 - [ ] Que las razas de los logros también se puedan ganar en Normal, con una meta más moderada, pedido el 01/01/2027. La estatuilla sigue siendo solo de competitivo.
 - [ ] Volver a medir estas tablas después de cualquier cambio.
