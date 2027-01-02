@@ -498,7 +498,7 @@ func _overtake() -> void:
 ## An achievement, if it has just been done: it is celebrated there and then, and kept at once.
 func _dare() -> void:
 	if _prize == null or args.has("demo") or game.phase == "walk": return
-	if _feat: ui.daring(minf(1, game.dist / Feats.LIST[_feat].at), Feats.stands(_feat, game.hits))
+	if _feat: ui.daring(minf(1, game.dist / Feats.goal(_feat, kind)), Feats.stands(_feat, game.hits))
 	var won := _prize.dare(game.dist, game.hits)
 	if won.is_empty(): return
 	if not args.has("at"): store.write("noha-rewards", rewards.save())
@@ -510,12 +510,12 @@ func _dare() -> void:
 	world.celebrate(game.speed, game.dist)
 	_party = _clock + 2.6
 	var g: Dictionary = Goods.LIST[won[0]]
-	ui.triumph("¡Estatuilla dorada!" if g.shelf == "statue" else "¡%s es %s!" % [g.name, "tuyo" if g.him else "tuya"], "good_" + won[-1])
+	ui.triumph("¡Estatuilla dorada!" if g.shelf == "statue" else "¡Trofeo %s!" % g.name if g.shelf == "hall" else "¡%s es %s!" % [g.name, "tuyo" if g.him else "tuya"], Goods.picture(won[-1]))
 
 ## The achievement that the sign of the walk shows, or "" for none.
 func _sign(feat: String) -> void:
 	_feat = feat
-	ui.dare(feat, Feats.missing(feat, kind, rewards)[-1] if feat else "")
+	ui.dare(feat, Feats.missing(feat, kind, rewards)[-1] if feat else "", Feats.short(feat, kind) if feat else "")
 
 ## Milliseconds buzzing and quiet, in turns.
 func _vibrate(pattern: Array) -> void:

@@ -47,7 +47,7 @@ El orden pone primero el **rendimiento y la calidad**, después lo **sencillo** 
 ## Para retomar
 
 1. **Preparar el equipo.** Seguir [Continuar en otra computadora](#continuar-en-otra-computadora) si es la primera vez.
-2. **Instalar la app 0.11.15 en el Redmi** y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar). El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
+2. **Instalar la app 0.11.17 en el Redmi** y revisar lo que está en [APP.md](APP.md#qué-falta-comprobar). El archivo no está en el repositorio: en otra computadora hay que [compilarlo](APP.md#compilarla).
 3. **Seguir la etapa 4.** Los obstáculos, los árboles nuevos y el final del paseo están terminados y aprobados. El otoño nuevo, el bosque nevado y el lago en primavera también. El pueblo, la alta montaña y el parque de noche también: los seis paisajes están conectados y aprobados en la 0.5.1, que en el Redmi corre sin tirones. La versión web se queda con dos paisajes: actualizarla quedó para mucho después (decidido el 31/12/2026). Los pasos están en [OPTIMIZACION.md](OPTIMIZACION.md#cómo-agregar-el-próximo-paisaje).
 
 Cuando se retome el rendimiento:
@@ -175,14 +175,14 @@ En la 0.9.0, probada en el Redmi, Fácil gustó, pero se llegaba sin esfuerzo a 
 |---|---|---|---|---|
 | Velocidad, de inicio a tope | 9 a 16 m/s | 9,5 a 21 | 11 a 26 | 12,5 a 29,5 |
 | Croquetas cada 100 m | 5 | 10 | 15 | 20 |
-| Medallas y trofeos | No | Sí | Los de Normal, con 1,5 veces el premio | Los suyos, con el doble |
+| Medallas y trofeos | No | Sí | Los de Normal, con el mismo premio | Los suyos |
 | Principiante simulado, mitad de los paseos | 515 m | 462 m | 395 m | 384 m |
 | Jugador normal simulado | 1286 m, 134 s | 1298 m, 108 s | 1125 m, 77 s | 1079 m, 63 s |
 | Veterano simulado, ajustado a las marcas del Redmi | Más de 12 900 m, 15 min o más | 7078 m, 7 min | 5218 m, 4,6 min | 4860 m, 3,5 min |
 
 - **No alcanza con subir la velocidad:** los obstáculos están separados por segundos, así que quien va más rápido solo llega más lejos. Por eso también cambia el respiro entre ellos. Los números están en `ENDLESS`, en `app/src/rules.gd`.
-- **Un premio ya ganado en Normal paga la diferencia en Difícil**, una sola vez. Quien lo gana directo en Difícil recibe todo.
-- **El competitivo ahora paga el doble por cada premio.** A quien ya los tenía se le suma la diferencia al abrir el juego.
+- **Cada medalla y trofeo paga una sola vez, y lo mismo en cualquier dificultad** (0.11.16). En el modo libre hay un solo juego de premios: da igual ganarlos en Normal o en Difícil. La dificultad se premia en los metros.
+- **Lo ganado antes no cambia:** entre la 0.9.1 y la 0.11.15, Difícil pagaba 1,5 veces cada premio y competitivo, el doble. Quien los ganó entonces conserva esas croquetas.
 - [ ] Más adelante, Difícil dará además otras recompensas, y el competitivo, todas y algunas más especiales (etapas 9 y 11).
 
 ### 7. Croquetas
@@ -198,19 +198,35 @@ Hecha solo en la app, con los números propuestos aquí. Están al principio de 
 
 ### 8. Medallas, trofeos y salón
 
-Hecha solo en la app. En Normal, el premio es de un quinto de los metros en los trofeos y de un veinteavo en las medallas; Difícil y competitivo dan más. Los récords anteriores reciben sus medallas la primera vez.
+Hecha solo en la app. El premio es de un quinto de los metros en los trofeos y de un veinteavo en las medallas, igual en todos los modos. Los récords anteriores reciben sus medallas la primera vez.
 
 - [x] **Salón de trofeos y medallas**, ganados por metas de metros.
-- [x] En libre, también en Difícil, hay más medallas que trofeos; en competitivo, más trofeos que medallas.
+- [x] Cada modo tiene 4 medallas y 8 trofeos, sin repetir material dentro de cada grupo (0.11.17). Los últimos del modo libre cuentan un paseo que avanza con el día; las piedras preciosas y la lava son solo de competitivo.
+- [x] **Especiales**, aparte y más grandes: el Fénix y la Aurora, que se ganan una sola vez. Ver [los logros](#logros).
 - [x] Al terminar el paseo se ve qué se ganó y cuánto falta para lo siguiente.
 - [x] Cada trofeo da un premio extra de croquetas, una sola vez. Propuesta: más croquetas cuanto más lejos está su meta, y un premio menor por cada medalla.
 
-Metas propuestas, según lo que alcanzan los jugadores simulados:
+Metas desde la 0.11.17, con sus croquetas. El salón nuevo está aprobado en el Redmi (01/01/2027):
 
-| Modo | Medallas | Trofeos |
+| Premio | Libre: Normal y Difícil | Competitivo |
 |---|---|---|
-| Libre | 8: a los 250, 500, 1000, 1500, 2000, 3000, 4000 y 5000 m | 3: a los 7500, 10 000 y 15 000 m |
-| Competitivo | 3: a los 250, 500 y 750 m | 8: a los 1000, 1500, 2000, 3000, 4000, 5000, 7500 y 10 000 m |
+| Medallas | Bronce 250 m (15), plata 500 (25), oro 1000 (50), platino 1500 (75) | Bronce 250 m (15), plata 500 (25), oro 750 (40), platino 1000 (50) |
+| Trofeos comunes | Bronce 2000 m (200), plata 3000 (300), oro 4000 (400), platino 5000 (1000) | Oro 1500 m (300), platino 2000 (400) |
+| Trofeos valiosos | Amanecer 7500 m (1500), atardecer 10 000 (2000), luna 12 500 (2500), galaxia 15 000 (3000) | Amatista 3000 m (600), zafiro 4000 (800), rubí 5000 (1000), esmeralda 7500 (1500), diamante 10 000 (2000), obsidiana y lava 12 000 (2400) |
+
+Los trofeos de 2000, 3000 y 4000 m del modo libre pagan la mitad que en competitivo, porque ahí son más fáciles. Lo que ya se había ganado se conserva con el dibujo nuevo, sin cobrar ni devolver la diferencia.
+
+Qué parte de los paseos del veterano simulado llega, con peligros (100 paseos en Normal y en Difícil, 500 en competitivo):
+
+| | 2000 m | 3000 m | 4000 m | 5000 m | 7500 m | 10 000 m | 12 000 m | 12 500 m | 15 000 m |
+|---|---|---|---|---|---|---|---|---|---|
+| Normal | 100 % | 99 % | 95 % | 88 % | 53 % | 26 % | Sin contar | 8 % | 3 % |
+| Difícil | 100 % | 94 % | 74 % | 55 % | 27 % | 10 % | Sin contar | 6 % | 0 % |
+| Competitivo | 96 % | 84 % | 69 % | 57 % | 26 % | 11 % | 5 % | Sin contar | 1 % |
+
+El jugador normal simulado llega a 2000 m en cerca de 1 de cada 10 paseos, y a 3000 m, casi nunca.
+
+Medición anterior, de la 0.8.0:
 
 | Jugador simulado | Libre, en la mitad de sus paseos | Competitivo, en la mitad de sus paseos |
 |---|---|---|
@@ -218,7 +234,7 @@ Metas propuestas, según lo que alcanzan los jugadores simulados:
 | Normal | 1496 m | 1140 m |
 | Experto | 11 676 m | 5747 m |
 
-El competitivo está medido con los peligros de la etapa 6 (`tests/fair.gd`). La primera medalla la alcanza el 91 % de los paseos del principiante; el primer trofeo, el 60 % de los del normal, y el último, el 17 % de los del experto. Por eso las metas se quedaron como estaban.
+El competitivo está medido con los peligros de la etapa 6 (`tests/fair.gd`). La primera medalla la alcanza el 91 % de los paseos del principiante; el primer trofeo, el 60 % de los del normal, y el último, el 17 % de los del experto. Por eso las metas se quedaron entonces como estaban.
 
 ### 9. Tienda, logros y colección
 
@@ -251,44 +267,44 @@ Decidido el 31/12/2026: no hay premios de música ni de paisajes, lo desbloquead
 | Épico | Paseadores, animales para perseguir | 8000 | 58 | 7 |
 | Legendario | Razas, personajes especiales | 20 000 | 146 | 18 |
 
-Ganar todas las medallas y trofeos de Normal da 7365 croquetas: no alcanza para un épico. Los de competitivo dan 13 750, el 80 % de toda la tienda (17 200): falta bajarlos a la mitad. Ver [el ritmo de las croquetas](#ritmo-de-las-croquetas).
+Desde la 0.11.17, ganar todas las medallas y trofeos del modo libre da 11 065 croquetas, y los de competitivo, 9130. Con el Fénix (3000) y la Aurora (1000) son 24 195, más que toda la tienda (17 200), pero 14 900 salen de los seis más difíciles (atardecer, luna, galaxia, diamante, lava y Fénix), que casi nadie gana. Conviene sumar objetos a la tienda. Ver [el ritmo de las croquetas](#ritmo-de-las-croquetas).
 
 #### Ritmo de las croquetas
 
-Medido el 01/01/2027 con la 0.11.15, después de que Fácil pasara a pagar 5 croquetas cada 100 m y los arneses a costar 800. Son jugadores simulados, con peligros y entre 40 y 200 paseos por caso, así que las cifras son aproximadas. El veterano está ajustado a las marcas del Redmi.
+Medido el 01/01/2027 con los números de la 0.11.16, antes de los premios de la 0.11.17; los tiempos hay que volver a medirlos: Fácil paga 5 croquetas cada 100 m, los arneses cuestan 800 y los premios son iguales en todos los modos. Son jugadores simulados, con peligros y entre 40 y 200 paseos por caso, así que las cifras son aproximadas. El veterano está ajustado a las marcas del Redmi.
 
 **Cuánto se gana:**
 
 | | Fácil | Normal | Difícil | Competitivo |
 |---|---|---|---|---|
 | Croquetas cada 1000 m | 50 | 100 | 150 | 200 |
-| Todas las medallas y trofeos, una sola vez | 0 | 7365 | 11 050 | 13 750 |
+| Todas las medallas y trofeos, una sola vez (0.11.17) | 0 | 11 065 | Los mismos de Normal | 9130 |
 | Por minuto, jugador normal | 30 | 76 | 141 | 220 |
 | Por minuto, veterano | 43 | 109 | 201 | 308 |
 
-Difícil comparte las metas con Normal: a quien ya las ganó ahí le paga solo la diferencia. Las filas por minuto no incluyen los premios.
+Difícil comparte las metas y los premios con Normal: cada uno se cobra una sola vez. Las filas por minuto no incluyen los premios.
 
 **Cuánto hay que jugar para desbloquear algo de cada categoría,** desde cero, ahorrando solo para eso y con los premios incluidos:
 
 | Objeto | Cuesta | Jugador normal, en Fácil | Jugador normal, en Normal | Jugador normal, en competitivo | Veterano, en competitivo |
 |---|---|---|---|---|---|
-| Arnés | 800 | 28 min | 9 min | 2 min | 4 min |
-| Ropa (pañuelo) | 2000 | 1 h 7 min | 24 min | 5 min | 4 min |
-| Animal para perseguir (zorro) | 8000 | 4 h 26 min | 1 h 43 min | 29 min | 8 min |
-| Toda la tienda | 17 200 | 9 h 30 min | 3 h 43 min | 1 h 10 min | 20 min |
+| Arnés | 800 | 28 min | 9 min | 3 min | 4 min |
+| Ropa (pañuelo) | 2000 | 1 h 7 min | 24 min | 7 min | 4 min |
+| Animal para perseguir (zorro) | 8000 | 4 h 26 min | 1 h 43 min | 33 min | 13 min |
+| Toda la tienda | 17 200 | 9 h 30 min | 3 h 43 min | 1 h 14 min | 37 min |
 | Raza (Loki), medido con la 0.11.4 | 1000 m sin perder vida | No se puede | No se puede | Casi imposible | 17 min |
 | Estatuilla de Loki, medido con la 0.11.4 | 1250 m sin perder vida | No se puede | No se puede | Casi imposible | 20 min |
 
 **Lo que se observó:**
 
-- Los premios de competitivo son el 80 % de lo que cuesta la tienda: un veterano la vacía en 20 minutos.
+- Los premios de los dos modos se suman. Antes daban 24 800 croquetas, más que toda la tienda; en la 0.11.16, 14 245. Alternando Difícil y competitivo, el veterano la vacía en 40 minutos en lugar de 25, y el jugador normal, en 1 h 31 min en lugar de 1 h 25 min.
 - Fácil paga 2,5 veces menos por minuto que Normal, y no da medallas: sirve para avanzar sin apuro, pero no conviene para acumular.
 - Loki queda fuera del alcance del jugador normal: en Difícil lo logra cerca de 1 de cada 300 paseos.
 - El jugador normal, en Normal, tiene un ritmo razonable.
 
 **Por decidir:**
 
-- [ ] Bajar a la mitad los premios de medallas y trofeos de competitivo, sin tocar lo ya ganado. Pedido el 01/01/2027; es lo que sigue. Medido: el veterano vaciaría la tienda en 37 minutos, y el jugador normal, en 1 h 14 min.
+- [x] Bajar a la mitad los premios de competitivo e igualar los de Difícil a los de Normal, sin tocar lo ya ganado (0.11.16). Aprobado en el Redmi con la 0.11.17.
 - [x] Ajustar lo que paga Fácil: 50 croquetas cada 1000 m, y los arneses pasan de 400 a 800 (0.11.15).
 - [ ] Que las razas de los logros también se puedan ganar en Normal, con una meta más moderada, pedido el 01/01/2027. La estatuilla sigue siendo solo de competitivo.
 - [ ] Volver a medir estas tablas después de cualquier cambio.
@@ -301,11 +317,19 @@ Los números están al principio de `app/src/rewards.gd` (`TIMES`, `MEDAL`, `TRO
 
 Cada logro regala una raza. Cumplirlo en Difícil da la raza; en competitivo, además, una meta más lejana da su **estatuilla dorada**, para la colección, con croquetas.
 
-| Logro | En Difícil | En competitivo |
-|---|---|---|
-| Llegar a 1000 m sin perder vida | Loki, perro salchicha | Loki |
-| Llegar a 1250 m sin perder vida | Nada | Estatuilla dorada de Loki y 1000 croquetas |
-| Otros, por definir | Otra raza | Esa raza y su estatuilla dorada |
+Hay además dos trofeos especiales, que se ven en el salón.
+
+| Logro | En Normal | En Difícil | En competitivo |
+|---|---|---|---|
+| Loki, perro salchicha: sin perder vida | No se puede | 1000 m | 800 m |
+| Estatuilla dorada de Loki y 1000 croquetas: sin perder vida | No se puede | No se puede | 1250 m |
+| Trofeo Aurora y 1000 croquetas: sin perder vida | No se puede | 2000 m | 1500 m |
+| Trofeo Fénix y 3000 croquetas: solo llegar | 18 000 m | 17 000 m | 15 000 m |
+| Otros, por definir | | Otra raza | Esa raza y su estatuilla dorada |
+
+- **La Aurora es una sorpresa:** hasta ganarla, el salón y el cartel del paseo muestran una silueta con una interrogación y la meta, sin su nombre.
+- **El Fénix es el más difícil:** el veterano simulado lo gana en menos de 1 de cada 100 paseos, en cualquiera de los tres modos. Por eso no tiene cartel durante el paseo.
+- **Ideas guardadas:** los trofeos Eclipse y Prisma, dibujados en [trofeos](trofeos/), para futuros logros sorpresa.
 
 - [ ] Los logros son datos (metros, condición y premio), para sumar razas sin tocar las reglas.
 - [ ] Propuesta: «sin perder vida» es no recibir ningún golpe hasta la meta. Recuperar el corazón con un hueso no lo arregla, y resbalar no cuenta, porque no quita vida.
@@ -320,7 +344,7 @@ Cuántos paseos llegan sin perder vida, con jugadores simulados y los peligros d
 | Experto | 24 % | 11 % | 26 % | 10 % |
 | Veterano, ajustado a las marcas del Redmi | 35 % | 11 % | 17 % | 3 % |
 
-Con 2200 m resultó demasiado difícil en el Redmi (el mejor intento en competitivo fue de 1400 m), y se separó en dos: Loki a los 1000 m y la estatuilla a los 1250 m. Así el veterano gana a Loki en el 35 % de los paseos en Difícil y en el 20 % en competitivo, y la estatuilla, en el 13 % (120 y 150 paseos).
+Con 2200 m resultó demasiado difícil en el Redmi (el mejor intento en competitivo fue de 1400 m), y se separó en dos: Loki a los 1000 m y la estatuilla a los 1250 m. Desde la 0.11.17, Loki se gana en competitivo a los 800 m, lo que sube de 20 a 26 % los paseos del veterano que lo logran (1000 paseos). Con la meta anterior, el veterano ganaba a Loki en el 35 % de los paseos en Difícil y en el 20 % en competitivo, y la estatuilla, en el 13 % (120 y 150 paseos).
 
 **Loki, según sus fotos y videos:** salchicha azul y fuego. Cuerpo largo y patas cortas; lomo muy oscuro, casi negro, y cabeza gris azulada con el hocico plateado. Fuego en las cejas, los lados del hocico, el pecho, las patas y debajo de la cola. Orejas largas con flecos ondulados, trufa marrón, ojos oscuros y cola larga y fina, que lleva en alto. Arnés azul oscuro con cintas grises y ribete reflectante.
 
@@ -340,6 +364,7 @@ Con 2200 m resultó demasiado difícil en el Redmi (el mejor intento en competit
 
 - [ ] Más paseadores, razas, arneses, ropa y animales para perseguir, en tandas.
 - [ ] Más logros, cada uno con su raza y su estatuilla dorada.
+- [ ] Más logros sorpresa, con los trofeos Eclipse y Prisma que están guardados en [trofeos](trofeos/).
 - [ ] Propuesta: que los animales para perseguir no incluyan conejos, para no confundirlos con el peligro del competitivo.
 - [ ] Anotado el 01/01/2027: que la barra de recorrido y la moneda del récord muestren la cara del perro que se pasea, y no siempre la de Noha.
 - [ ] Solo se carga lo que el jugador eligió.

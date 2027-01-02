@@ -41,7 +41,7 @@ func _init() -> void:
 				unhurt.append(_clean)
 				slips += g.slips
 				time += g.t
-			for feat: Dictionary in Feats.LIST.values(): if feat.gives.has(mode): print("%-8s %-15s unhurt to %d m: %.1f %% of the walks" % [name, "", feat.at, 100.0 * unhurt.filter(func(d: float) -> bool: return d >= feat.at).size() / games])
+			for feat: Dictionary in Feats.LIST.values(): if feat.gives.has(mode) and feat.asks == "no hits": print("%-8s %-15s unhurt to %d m: %.1f %% of the walks" % [name, "", feat.at[mode], 100.0 * unhurt.filter(func(d: float) -> bool: return d >= feat.at[mode]).size() / games])
 			far.sort()
 			var at := func(k: float) -> int: return roundi(far[floori(k * (games - 1))])
 			print("%-11s %-8s %-15s metres %d / %d / %d  seconds %d  slips %.1f  hits %s" % [mode, name, "with dangers" if dangers else "without", at.call(0.1), at.call(0.5), at.call(0.9), time / games, slips / float(games), by])

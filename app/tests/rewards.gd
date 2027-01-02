@@ -23,7 +23,7 @@ func _init() -> void:
 	var hard := r.run("competitive")
 	hard.reach(1000)
 	_is("the hard mode gives twice as much", hard.metres_pay == 200)
-	_is("and has goals of its own", hard.won.size() == 4 and hard.won[-1].kind == "trophy" and r.has("competitive", 1000) and not r.has("free", 1000))
+	_is("and has goals of its own", hard.won.size() == 4 and hard.won[-1].kind == "medal" and r.has("competitive", 1000) and not r.has("free", 1000))
 	before = r.treats
 	hard.reach(10)
 	_is("a step back takes nothing away", hard.metres_pay == 200 and r.treats == before)
@@ -47,22 +47,27 @@ func _init() -> void:
 	_is("a medal of the normal level gives 15", both.treats == 25 + 15)
 	var up := both.run("hard")
 	up.reach(250)
-	_is("and in the hard one, what is missing up to 20", up.prizes == 5 and up.won.size() == 1 and both.treats == 40 + 37 + 5)
-	up.reach(250)
+	_is("and nothing more in the hard one", up.prizes == 0 and up.won.is_empty() and both.treats == 40 + 37)
 	both = Rewards.new(both.save())
-	_is("only once, also after closing the game", up.prizes == 5 and not both.catch_up("hard", 250) and not both.catch_up("free", 250) and both.paid("free", both.GOALS.free[0]) == 20)
+	_is("nor after closing the game", not both.catch_up("hard", 250) and not both.catch_up("free", 250) and both.treats == 40 + 37)
 	var direct := Rewards.new()
 	direct.run("hard").reach(250)
-	_is("straight in the hard one gives it all", direct.treats == 37 + 20)
+	_is("straight in the hard one gives the same 15", direct.treats == 37 + 15 and not direct.catch_up("free", 250))
+	var rival := Rewards.new()
+	var race := rival.run("competitive")
+	race.reach(1000)
+	_is("and so does competitive: 15, 25, 40 and 50", race.prizes == 15 + 25 + 40 + 50)
+	var sums: Array = ["free", "competitive"].map(func(m: String) -> int: return Rewards.GOALS[m].reduce(func(sum: int, g: Dictionary) -> int: return sum + Rewards.prize(g), 0))
+	_is("all the prizes of the free mode give 11065, and those of competitive 9130", sums == [11065, 9130])
 	var veteran := Rewards.new("{\"treats\":100,\"won\":[\"free 250\",\"competitive 250\",\"competitive 1000\"]}")
-	_is("what was won before the levels is not paid again", not veteran.catch_up("free", 250) and veteran.treats == 100)
-	_is("but competitive, which now gives more, pays what is missing", veteran.catch_up("competitive", 300) and veteran.treats == 100 + 25 - 15 and veteran.paid("competitive", Rewards.GOALS.competitive[3]) == 200)
+	_is("what was won before the levels is not paid again", not veteran.catch_up("free", 250) and not veteran.catch_up("competitive", 300) and veteran.treats == 100)
+	var rich := Rewards.new("{\"treats\":900,\"won\":[\"free 250\",\"competitive 1000\"],\"paid\":{\"free 250\":20,\"competitive 1000\":400}}")
+	rich.run("competitive").reach(0)
+	rich = Rewards.new(rich.save())
+	_is("whoever won more when they gave more keeps it, and is told so", rich.treats == 900 and rich.paid("free", Rewards.GOALS.free[0]) == 20 and rich.paid("competitive", Rewards.GOALS.competitive[3]) == 400)
+	_is("and is not paid again", not rich.catch_up("free", 300) and not rich.catch_up("hard", 300) and rich.treats == 900)
 	var odd_pay := Rewards.new("{\"treats\":1,\"won\":[\"free 250\"],\"paid\":{\"free 250\":\"x\",\"free 500\":-7}}")
 	_is("a strange payment counts as the old one", odd_pay.paid("free", Rewards.GOALS.free[0]) == 15)
-	var most := true
-	for g: Dictionary in Rewards.GOALS.free + Rewards.GOALS.competitive:
-		most = most and Rewards.prize(g, "free") < Rewards.prize(g, "hard") and Rewards.prize(g, "hard") < Rewards.prize(g, "competitive")
-	_is("each prize gives more in the hard level, and the most in competitive", most)
 	var far := Records.new("{\"easy\":9000,\"free\":700,\"hard\":1300,\"competitive\":4000}")
 	_is("each level has its own record", far.best("easy") == 9000 and far.best("free") == 700 and far.best("hard") == 1300)
 	_is("and the hall counts the best of those that win medals", far.furthest("free") == 1300 and far.furthest("competitive") == 4000)
@@ -75,18 +80,25 @@ func _init() -> void:
 		var medals := 0
 		var fine := true
 		var given := 0
-		var harder := 0
 		var fair := true
 		for g: Dictionary in Rewards.GOALS[mode]:
-			fine = fine and g.at > last and Rewards.prize(g, mode) > 0
+			fine = fine and g.at > last and Rewards.prize(g) > 0
 			last = g.at
-			fair = fair and Rewards.prize(g, mode) > given and Rewards.prize(g, "hard") > harder
-			given = Rewards.prize(g, mode)
-			harder = Rewards.prize(g, "hard")
+			fair = fair and Rewards.prize(g) > given
+			given = Rewards.prize(g)
 			medals += 1 if g.kind == "medal" else 0
 		_is("the goals of %s go up" % mode, fine)
 		_is("and going further in %s never gives a smaller prize" % mode, fair)
-		_is("with 8 of one kind and 3 of the other", medals == (8 if mode == "free" else 3) and Rewards.GOALS[mode].size() == 11)
+		_is("with %d medals, and trophies after them" % medals, medals == 4 and Rewards.GOALS[mode].size() == 12 and Rewards.GOALS[mode].slice(medals).all(func(g: Dictionary) -> bool: return g.kind == "trophy"))
+	_is("the metals of the free mode go up to the sky", Rewards.GOALS.free.map(func(g: Dictionary) -> String: return g.metal) == ["bronze", "silver", "gold", "platinum", "bronze", "silver", "gold", "platinum", "dawn", "dusk", "moon", "galaxy"])
+	_is("and those of competitive, through the gems to the lava", Rewards.GOALS.competitive.map(func(g: Dictionary) -> String: return g.metal) == ["bronze", "silver", "gold", "platinum", "gold", "platinum", "amethyst", "sapphire", "ruby", "emerald", "diamond", "lava"])
+	_is("the last one of competitive, at 12000 m, gives 2400", Rewards.GOALS.competitive[-1].at == 12000 and Rewards.prize(Rewards.GOALS.competitive[-1]) == 2400)
+	_is("the first trophies of the free mode give half of what competitive does", Rewards.GOALS.free.slice(4, 7).map(func(g: Dictionary) -> int: return Rewards.prize(g)) == [200, 300, 400])
+	_is("the gems are only for competitive", Rewards.GOALS.free.all(func(g: Dictionary) -> bool: return not g.metal in ["amethyst", "sapphire", "ruby", "emerald", "diamond"]))
+	_is("every metal has its name", Rewards.GOALS.values().all(func(l: Array) -> bool: return l.all(func(g: Dictionary) -> bool: return Rewards.METALS.has(g.metal))))
+	var long_ago := Rewards.new("{\"won\":[\"free 2000\",\"free 3000\",\"free 4000\",\"free 5000\",\"competitive 1000\"]}")
+	_is("what changed between medal and trophy still tells what it gave", [4, 5, 6, 7].map(func(i: int) -> int: return long_ago.paid("free", Rewards.GOALS.free[i])) == [100, 150, 200, 250] and long_ago.paid("competitive", Rewards.GOALS.competitive[3]) == 200 and not long_ago.catch_up("competitive", 200))
+	_is("every picture of the hall is there", ["free", "competitive"].all(func(m: String) -> bool: return range(Rewards.GOALS[m].size()).all(func(i: int) -> bool: return ResourceLoader.exists("res://assets/ui/%s.png" % Screens.Hall.picture(m, i)))) and ["trophy_aurora", "trophy_phoenix", "trophy_phoenix_dark", "trophy_secret"].all(func(p: String) -> bool: return ResourceLoader.exists("res://assets/ui/%s.png" % p)))
 	_is("a further trophy gives more", Rewards.prize({ "kind": "trophy", "at": 10000 }) > Rewards.prize({ "kind": "trophy", "at": 5000 }))
 	_is("and more than a medal of the same metres", Rewards.prize({ "kind": "trophy", "at": 1000 }) > Rewards.prize({ "kind": "medal", "at": 1000 }))
 	_is("the next goal is the first one missing", r.next("free").at == 1000 and r.next("competitive").at == 1500)
