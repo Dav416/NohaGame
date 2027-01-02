@@ -1,5 +1,5 @@
 // Draws the medals, the trophies and the kibble as pictures of the app. It needs `npm install` in prototipo, for sharp.
-//   node app/tools/badges.mjs [folder that has node_modules/sharp]
+//   node app/tools/badges.mjs [folder that has node_modules/sharp] [names, to make only those]
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -83,6 +83,37 @@ const dark = '#120a06', secret = `<path d="${HANDLES}" stroke="${dark}" stroke-w
 const bit = (x, y, turn) => `<g transform="translate(${x} ${y}) rotate(${turn})"><path d="M-30-12a13 13 0 0 1 22-9q8 4 16 0a13 13 0 0 1 22 9 13 13 0 0 1 0 24 13 13 0 0 1-22 9q-8-4-16 0a13 13 0 0 1-22-9 13 13 0 0 1 0-24z" fill="url(#k)" stroke="#5a2c10" stroke-width="5"/><path d="M-26-10q6-8 14-4" fill="none" stroke="#ffe3b5" stroke-width="5" stroke-linecap="round" opacity=".8"/><g fill="#7c431c"><circle cx="-9" cy="3" r="3.2"/><circle cx="4" cy="-4" r="3.2"/><circle cx="14" cy="6" r="3.2"/></g></g>`;
 const treat = svg(`<defs><linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6a45c"/><stop offset="1" stop-color="#a8622a"/></linearGradient></defs>${bit(48, 38, -24)}${bit(94, 64, 30)}${bit(56, 100, 6)}`, '0 0 140 140');
 
+// ---------- the menu: tags of a collar, one for each place it leads to
+const tag = (c, art) => `<defs>${shades(METALS.gold)}<radialGradient id="e" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="${c[0]}"/><stop offset=".55" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></radialGradient></defs>
+<circle cx="100" cy="20" r="13" fill="none" stroke="#7d4506" stroke-width="13"/><circle cx="100" cy="20" r="13" fill="none" stroke="#ffc42e" stroke-width="6"/>
+<circle cx="100" cy="122" r="92" fill="url(#m)" stroke="#7d4506" stroke-width="5"/><circle cx="100" cy="122" r="76" fill="url(#e)" stroke="#7d4506" stroke-width="4"/>
+${art}<path d="M21 104a81 81 0 0 1 50-57" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".8"/>`;
+const INK = '#3a1d0c', BONE = 'M-22-8a10 10 0 1 0-12 8a10 10 0 1 0 12 8H22a10 10 0 1 0 12-8a10 10 0 1 0-12-8z';
+const way = (turn) => `<path transform="rotate(${turn} 100 122)" d="M100 54L121 78H79z" fill="#ffc42e" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`;
+const gear = Array.from({ length: 8 }, (_, i) => `<rect x="87" y="62" width="26" height="30" rx="6" transform="rotate(${i * 45} 100 122)"/>`).join('');
+const handle = 'M76 96V84a24 24 0 0 1 48 0v12';
+const menu = {
+  play: tag(['#8fdc74', '#3f9a45', '#1d5a2a'], `${[0, 90, 180, 270].map(way).join('')}${paw(100, 121, 1.28, INK)}${paw(100, 121, 1.1, '#fff6e6')}`),
+  settings: tag(['#8fd3e8', '#2f86a8', '#134a66'], `<g fill="${INK}" stroke="${INK}" stroke-width="10" stroke-linejoin="round">${gear}<circle cx="100" cy="122" r="44"/></g><g fill="#e3e9ee">${gear}<circle cx="100" cy="122" r="44"/></g><circle cx="100" cy="122" r="31" fill="#8796a3" stroke="${INK}" stroke-width="4"/>${paw(100, 120, 0.85, '#fff6e6')}`),
+  trophies: tag(['#c79bf0', '#7a45b8', '#40206e'], `<g transform="translate(43 58) scale(.57)">${trophy(METALS.gold, RIBBONS.competitive)}</g>`),
+  shop: tag(['#ffb08a', '#dd4f2c', '#8a1f12'], `<path d="${handle}" fill="none" stroke="${INK}" stroke-width="17" stroke-linecap="round"/><path d="${handle}" fill="none" stroke="#ffc42e" stroke-width="7" stroke-linecap="round"/><path d="M58 92h84l8 82a8 8 0 0 1-8 8H58a8 8 0 0 1-8-8z" fill="#fff0d2" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><path d="M60 95h80l1.500 15h-83z" fill="#f0c98c"/><path transform="translate(100 144) rotate(-18) scale(.92)" d="${BONE}" fill="#f0601c" stroke="${INK}" stroke-width="5"/>`),
+  again: tag(['#8ff0dc', '#1fa08c', '#0c5a50'], `${[[INK, 23], ['#ffc42e', 11]].map(([c, w]) => `<path d="M139 92A49 49 0 1 0 149 122" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`).join('')}<path d="M153 70L155 108L117 104z" fill="#ffc42e" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>${paw(100, 122, 1.02, INK)}${paw(100, 122, 0.86, '#fff6e6')}`),
+  leave: tag(['#ffd98a', '#d99a35', '#8a5312'], `<path d="M60 112h80v62a6 6 0 0 1-6 6H66a6 6 0 0 1-6-6z" fill="#c4713a" stroke="${INK}" stroke-width="6"/><path d="M62 134h76M62 156h76" stroke="#8f4a20" stroke-width="4"/><path d="M78 178v-26a22 22 0 0 1 44 0v26z" fill="${INK}"/><path d="M100 62L160 112l-12 14L100 87L52 126l-12-14z" fill="#d8402a" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><path transform="translate(100 113) scale(.42)" d="${BONE}" fill="#fff6e6" stroke="${INK}" stroke-width="6"/>`),
+};
+
+// ---------- the modes: a calm morning, and a race against the sunset; and the levels, in bones
+const tree = (x, y, s, a, b) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-5 0h10v34h-10z" fill="#6a3b1c"/><circle cy="-14" r="27" fill="${b}"/><circle cx="-7" cy="-20" r="19" fill="${a}"/></g>`;
+const card = (body, defs = '') => `<defs><clipPath id="card"><rect width="300" height="190" rx="24"/></clipPath>${defs}</defs><g clip-path="url(#card)">${body}</g>`;
+const step = (x, y, s, turn) => `<g transform="rotate(${turn} ${x} ${y})" opacity=".85">${paw(x, y, s, '#8a4a22')}</g>`;
+const modes = {
+  free: card(`<rect width="300" height="190" fill="url(#a)"/><circle cx="214" cy="66" r="52" fill="#fff3b0" opacity=".45"/><circle cx="214" cy="66" r="33" fill="#ffe98a"/><path d="M34 54a15 15 0 0 1 27-8a19 19 0 0 1 34 3a13 13 0 0 1 11 20H38a11 11 0 0 1-4-15z" fill="#fff" opacity=".85"/>
+<path d="M0 112Q70 74 150 104T300 92V190H0z" fill="#7cba62"/><path d="M0 138Q90 104 180 126T300 120V190H0z" fill="#4c9a4c"/><path d="M158 118Q196 132 150 148T104 190H226Q206 158 212 142T174 117z" fill="#f0cf96"/>${tree(54, 104, 1.1, '#ffb84a', '#e5822a')}${tree(262, 104, 1.3, '#f07a3c', '#c94a20')}${step(166, 174, 0.42, -16)}${step(186, 154, 0.32, 8)}`, grad([0, '#7cc8f0'], [.6, '#ffe2c0'])),
+  competitive: card(`<rect width="300" height="190" fill="url(#a)"/><circle cx="150" cy="104" r="62" fill="#ffd36b" opacity=".35"/><circle cx="150" cy="104" r="42" fill="#ffe07a"/><path d="M0 128L52 78L84 108L120 84L150 112L196 70L240 110L268 88L300 118V190H0z" fill="#7a1f4a"/><path d="M0 190V146Q150 118 300 146V190z" fill="#33102c"/><path d="M134 132L64 190H236L166 132z" fill="#5a1d3a"/>
+<g stroke="#fff3b8" stroke-width="5" stroke-linecap="round" opacity=".8"><path d="M14 44H78M0 66H46M30 152H74M222 40H286M254 62H300M228 154H282"/></g><g transform="translate(97 18) scale(.53)">${trophy(METALS.gold, RIBBONS.competitive)}</g>`, grad([0, '#4a1a78'], [.35, '#d0305a'], [.7, '#ff9a3a'])),
+};
+/** From one bone to three: the ones that are not reached are in the dark. */
+const bones = (n) => [0, 1, 2].map((i) => `<path transform="translate(${46 + i * 74} 40) rotate(-38) scale(.86)" d="${BONE}" fill="${i < n ? '#ffc42e' : '#7a6252'}" stroke="${INK}" stroke-width="6" opacity="${i < n ? 1 : .55}"/>`).join('');
+
 // ---------- [drawing, name, width, whether it has soft light: it needs all its colours]
 const jobs = [[treat, 'treat', 192]], G = METALS.gold;
 for (const [metal, m] of Object.entries(METALS)) for (const [mode, r] of Object.entries(RIBBONS)) jobs.push([svg(medal(m, r)), `medal_${metal}_${mode}`, 240], [svg(trophy(m, r)), `trophy_${metal}_${mode}`, 240]);
@@ -90,5 +121,9 @@ for (const [gem, [faces, line]] of Object.entries(GEMS)) jobs.push([svg(trophy(G
 for (const [name, m, o] of [['dawn', G, dawn], ['dusk', G, dusk], ['moon', ICE, moon], ['galaxy', G, galaxy]]) jobs.push([svg(trophy(m, RIBBONS.free, o)), `trophy_${name}_free`, 240, true]);
 jobs.push([svg(trophy(ICE, RIBBONS.competitive, diamond)), 'trophy_diamond_competitive', 240], [svg(trophy(G, RIBBONS.competitive, lava)), 'trophy_lava_competitive', 240, true], [svg(trophy(G, AMBER, aurora)), 'trophy_aurora', 240, true], [svg(secret), 'trophy_secret', 240]);
 for (const lit of [true, false]) jobs.push([svg(trophy(G, AMBER, phoenix(lit)), '-70 -94 340 340'), `trophy_phoenix${lit ? '' : '_dark'}`, 480, true]);
-await Promise.all(jobs.map(([art, name, wide, soft]) => sharp(Buffer.from(art), { density: 200 }).resize({ width: wide }).png(soft ? { compressionLevel: 9 } : { compressionLevel: 9, palette: true, quality: 95 }).toFile(path.join(out, `${name}.png`))));
-console.log(`${jobs.length} pictures`);
+for (const [name, art] of Object.entries(menu)) jobs.push([svg(art, '0 0 200 220'), `menu_${name}`, 240, true]);
+for (const [name, art] of Object.entries(modes)) jobs.push([svg(art, '0 0 300 190'), `mode_${name}`, 480, true]);
+['easy', 'free', 'hard'].forEach((name, i) => jobs.push([svg(bones(i + 1), '0 0 240 80'), `level_${name}`, 192]));
+const names = process.argv.slice(3), asked = jobs.filter(([, name]) => !names.length || names.includes(name));
+await Promise.all(asked.map(([art, name, wide, soft]) => sharp(Buffer.from(art), { density: 200 }).resize({ width: wide }).png(soft ? { compressionLevel: 9 } : { compressionLevel: 9, palette: true, quality: 95 }).toFile(path.join(out, `${name}.png`))));
+console.log(`${asked.length} pictures`);
