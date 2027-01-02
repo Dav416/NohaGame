@@ -46,6 +46,12 @@ func _run() -> void:
 
 func _menu() -> void:
 	_is("starts in the menu", _main.mode == "menu" and _ui._panel.visible)
+	for wide: Vector2i in [Vector2i(800, 360), Vector2i(320, 640), Vector2i(393, 800)]:
+		root.size = wide
+		await _wait(0.3)
+		var seen := _ui._more.filter(func(t: Look.Tap) -> bool: return t.visible)
+		var fits := seen.size() == 4 and seen.all(func(t: Look.Tap) -> bool: return t.icon != null and t.accessibility_name != "" and minf(t.size.x, t.size.y) >= 44 and t.words.across(t.words.text) <= t.size.x and t.position.y == seen[0].position.y and t.position.y >= _ui._go.position.y + _ui._go.size.y and _ui.get_global_rect().grow(0.5).encloses(t.get_global_rect()))
+		_is("its places are pictures in one row, with room for a finger, in %d x %d" % [wide.x, wide.y], fits)
 	var safe := true # Godot reads one frame past the end of a loop, and Android closes the app for it
 	for p: AudioStreamPlayer in _main.sound._loops.values():
 		var s: AudioStreamWAV = p.stream
@@ -53,13 +59,21 @@ func _menu() -> void:
 	_is("every sound that repeats has something after its end", safe)
 	_is("silence is remembered, and its volumes look off", not _main.sound.on and not _ui._switch.on and _ui._volumes.modulate.a < 0.5)
 	_ui.set_sound(true)
+	_is("the menu says only the name of the game, drawn, and the mode", _ui._logo.visible and not _ui._title.visible and not _ui._text.visible and _ui._pick.words.text == "Libre · Normal" and _ui._purse.visible and _ui._purse.words.text == "0")
+	await _tap(_ui._pick)
+	_is("the mode opens its page", _ui.choosing())
+	_is("where the two are seen, side by side", _ui._modes._options.values().all(func(t: Look.Tap) -> bool: return t.icon != null))
 	await _tap(_ui._modes, Vector2(0.75, 0.5))
 	_is("the other mode is chosen and remembered", _main.kind == "competitive" and _main.store.read("noha-mode") == "competitive")
-	_is("the panel tells about it", _ui._text.text.contains("Se acelera"))
+	_is("the panel tells about it", _ui.choosing() and _ui._text.text.contains("Se acelera") and _ui._pick.words.text == "Competitivo")
 	_is("it has no levels", not _ui._levels.visible)
 	await _tap(_ui._modes, Vector2(0.15, 0.5))
 	_is("the free mode has three, and starts in the normal one", _main.kind == "free" and _ui._levels.visible and _ui._levels.value == "free")
-	_is("they fit in the panel", _ui._levels.position.x >= 0 and _ui._levels.position.x + _ui._levels.size.x <= _ui.size.x and _ui._go.position.y >= _ui._levels.position.y + _ui._levels.size.y)
+	for wide: Vector2i in [Vector2i(800, 360), Vector2i(320, 640), Vector2i(393, 800)]:
+		root.size = wide
+		await _wait(0.3)
+		var all := [_ui._modes, _ui._levels, _ui._out] + _ui._modes._options.values() + _ui._levels._options.values()
+		_is("everything fits in its page in %d x %d" % [wide.x, wide.y], all.all(func(o: Control) -> bool: return _ui.get_global_rect().grow(0.5).encloses(o.get_global_rect())) and _ui._choice.body.custom_minimum_size.y <= _ui._choice.scroll.size.y + 0.5 and _ui._modes._options.values().all(func(t: Look.Tap) -> bool: return t.words.across(t.words.text) <= t.size.x))
 	await _tap(_ui._levels, Vector2(0.9, 0.5))
 	_is("a level is chosen and remembered", _main.kind == "hard" and _main.store.read("noha-mode") == "hard" and _ui._text.text.contains("menos respiro"))
 	await _tap(_ui._modes, Vector2(0.75, 0.5))
@@ -68,11 +82,26 @@ func _menu() -> void:
 	await _tap(_ui._levels, Vector2(0.1, 0.5))
 	_is("the easy one tells what it gives", _main.kind == "easy" and _ui._text.text.contains("Solo da croquetas"))
 	await _tap(_ui._modes, Vector2(0.75, 0.5))
+	_back()
+	_is("the back button closes its page, not the game", not _ui.choosing() and _main.mode == "menu" and _main.kind == "competitive")
+	await _tap(_ui._pick)
+	_finger(Vector2(200, 60), true)
+	_finger(Vector2(200, 60), false)
+	await _wait(0.1)
+	_is("and so does touching outside", not _ui.choosing() and _main.mode == "menu")
 	await _tap(_ui._more[0])
 	_is("how to play is a walk that teaches", _main.mode == "play" and _main.game is Lesson and _ui.coach.visible)
 	_back()
 	await _tap(_ui._more[2])
-	_is("and can be left, back to the name of the game", _main.mode == "menu" and not _ui.coach.visible and _ui._title.text == "Noha Game")
+	_is("and can be left, back to the name of the game", _main.mode == "menu" and not _ui.coach.visible and _ui._title.text == "¡Vamos, Noha!")
+	await _tap(_ui._purse)
+	_is("the kibble leads to the store", _ui.shop.visible and not _ui._purse.visible)
+	_back()
+	await _tap(_ui._pick)
+	await _tap(_ui._out)
+	_is("a walk starts from the page of the modes", not _ui.choosing() and _main.mode == "play" and not _ui._purse.visible)
+	_back()
+	await _tap(_ui._more[2])
 	await _tap(_ui._more[3])
 	_is("the hall opens, with nothing won", _ui.hall_open() and not _ui._hall._blocks.free[2][0].won and _ui._hall._have.text.contains(" 0 "))
 	await _tap(_ui._hall._blocks.free[2][8])
@@ -158,7 +187,10 @@ func _learn() -> void:
 	_is("the tutorial can be skipped", _main.mode == "play" and not _main.game is Lesson)
 
 func _play() -> void:
+	_main.sound.start()
+	var heard := _barks()
 	await _tap(_ui._go)
+	_is("she barks for joy on setting out", _barks() - heard == 2)
 	_is("goes out for a walk", _main.mode == "play" and _ui._hud.visible and not _ui._panel.visible)
 	var made := _letters()
 	for said in Screens.SAID.split("! "):
@@ -178,10 +210,12 @@ func _play() -> void:
 	await _tap(_ui._pause_button)
 	var dist: float = _main.game.dist
 	_is("no trophies in the pause, where there is no room", not _ui._more[3].visible)
-	_is("the pause opens", _main.mode == "pause" and _ui._panel.visible and _ui._more[2].visible and not _ui._modes.visible)
+	_is("the pause opens", _main.mode == "pause" and _ui._panel.visible and _ui._more[2].visible and not _ui._pick.visible)
 	await _wait(0.4)
 	_is("and time stops", _main.game.dist == dist)
+	heard = _barks()
 	await _tap(_ui._go)
+	_is("she does not bark for going on", _barks() - heard == 1)
 	await _wait(0.3)
 	_is("and goes on", _main.mode == "play" and _main.game.dist > dist)
 	_back()
@@ -199,15 +233,22 @@ func _play() -> void:
 	_is("the pause keeps what there is, in case the game is closed", _main.rewards.treats > had and _main.records.best(_main.kind) == 260)
 	var level: String = _main.kind
 	_is("the pause can start the walk again, apart from going on and leaving", _ui._again.visible and not _ui._again.get_global_rect().intersects(_ui._go.get_global_rect()) and not _ui._again.get_global_rect().intersects(_ui._more[2].get_global_rect()))
+	_is("as a picture in the row of the others: only going on is a button with words", _ui._again.icon != null and _ui._again.position.y == _ui._more[1].position.y and not _ui._again.get_global_rect().intersects(_ui._more[1].get_global_rect()) and _ui._again.words.across("Sí, reiniciar") <= _ui._again.size.x)
 	var place: Rect2 = _ui._go.get_global_rect()
 	var halted: float = _main.game.dist
 	await _tap(_ui._again)
-	_is("it asks first, with going on where it was", _main.mode == "pause" and _ui._title.text == "¿Reiniciar?" and _ui._go.words.text == "Seguir" and _ui._go.get_global_rect().is_equal_approx(place) and not _ui._more[2].visible)
+	_is("the answer is a button as large as the other, below it", _ui._again.box != null and _ui._again.size.is_equal_approx(_ui._go.size) and _ui._again.position.y >= _ui._go.position.y + _ui._go.size.y and _ui._again.words.across("Sí, reiniciar") + 50 <= _ui._again.size.x)
+	_is("it asks first, with going back where going on was", _main.mode == "pause" and _ui._title.text == "¿Reiniciar?" and _ui._go.words.text == "Volver" and _ui._go.get_global_rect().is_equal_approx(place) and not _ui._more[2].visible)
 	await _tap(_ui._again)
 	_is("two quick touches do not answer", _main.mode == "pause" and _main.game.dist == halted)
 	_back()
 	_is("the back button returns to the pause", _main.mode == "pause" and _ui._title.text == "Pausa" and _ui._more[2].visible and _ui._again.words.text == "Reiniciar")
 	await _tap(_ui._again)
+	await _tap(_ui._go)
+	_is("so does the big button, with everything as it was", _main.mode == "pause" and _ui._title.text == "Pausa" and _ui._go.words.text == "Seguir" and _ui._more[1].visible and _ui._more[2].visible and _ui._again.icon != null and _ui._again.box == null and _ui._again.position.y == _ui._more[1].position.y)
+	await _tap(_ui._go)
+	_is("touching it twice does not go on with the walk", _main.mode == "pause")
+	await _wait(0.6)
 	await _tap(_ui._go)
 	_is("touched by mistake, the walk goes on", _main.mode == "play" and _main.game.dist >= halted and _main.game.hp < 6)
 	_main._pause()
@@ -265,10 +306,34 @@ func _play() -> void:
 	_is("the camera of the end never goes under the ground, nor out of the path" + framed, framed == "" and _main.camera.global_position.y >= 0.1)
 	_is("the record is remembered", Records.new(_main.store.read("noha-records")).best("free") == floori(_main.game.dist))
 	var kept := Rewards.new(_main.store.read("noha-rewards"))
-	_is("the big letters say who was walked", _ui._title.text == Goods.LIST[_main.noha.breed].name and _ui._text.text.begins_with("¡Nuevo récord!"))
+	_is("the big letters say the record, in gold and in one line", _ui._title.text == "¡Nuevo récord!" and _ui._title.gold and _ui._title._lines.size() == 1 and _ui._title.across(_ui._title.text) <= _ui.size.x and _ui._text.text.begins_with("Llegaste a"))
+	_is("and not the name of the dog, nor a second coin over her", _ui._title.visible and not _ui._logo.visible and not _ui._triumph.visible)
+	_ui.panel(Goods.LIST[_main.noha.breed].name, "", "Intentar otra vez", "end")
+	_is("without a record it is who was walked, in a drawing like that of the menu", _ui._logo.visible and _ui._drawn == "name_" + _main.noha.breed and not _ui._title.visible)
+	_ui.panel("¡Nuevo récord!", "Llegaste a %d m." % floori(_main.game.dist), "Intentar otra vez", "end", true)
+	_is("no number is apart from its metres", Array(_ui._text._lines).all(func(l: String) -> bool: return not l.begins_with("m.")))
 	_is("the kibble of the run is shown and remembered", _ui._gift.visible and kept.treats == _main.rewards.treats and kept.treats >= _main._prize.earned() and _main._prize.metres_pay == floori(_main.game.dist / 10))
 	_is("and its medals", kept.has("free", 250) == (_main.game.dist >= 250) and _ui._gift_won.size() == _main._prize.won.size())
 	_is("everything fits in the panel", _ui._go.position.y > _ui._gift.position.y + _ui._gift.size.y)
+	var lots := Rewards.new("") # as many prizes as a walk can give, with a record
+	var run := lots.run("hard")
+	run.reach(15000)
+	run.dare(2000, 0)
+	var usual := root.size
+	for wide: Vector2i in [Vector2i(800, 360), Vector2i(640, 360), Vector2i(360, 640), Vector2i(393, 800)]:
+		root.size = wide
+		await _wait(0.3)
+		_ui.triumph("¡Loki es tuyo!", Goods.picture("loki"))
+		_ui.gift(run, lots)
+		_ui.panel("¡Nuevo récord!", "Llegaste a 15000 m. Superaste tu récord de 14000 m.", "Intentar otra vez", "end", true)
+		await _wait(0.1)
+		var last: Rect2 = _ui._more[0].get_global_rect()
+		_is("with every prize nothing is cut nor over the dog, at %s (from %d to %d of %d)" % [wide, _ui._title.get_global_rect().position.y, last.end.y, _ui.size.y], last.end.y <= _ui.size.y and _ui._title.get_global_rect().position.y >= 0 and not _ui._triumph.visible)
+	root.size = usual
+	await _wait(0.3)
+	_ui.gift(_main._prize, _main.rewards)
+	_ui.panel("¡Nuevo récord!", "Llegaste a %d m." % floori(_main.game.dist), "Intentar otra vez", "end", true)
+	await _wait(0.1)
 	await _tap(_ui._go)
 	_is("another try, now with something to beat", _main.mode == "play" and _ui._hud.visible and _ui._bar.visible and _main.game.hp == 6)
 	_main._tick(1 / 60.0)
@@ -472,11 +537,15 @@ func _win() -> void:
 	_main.rewards.wear("scarf")
 	walk.call("free", 50)
 	_is("Loki is the one who pulls", _main.noha.breed == "loki" and _ui.coach.dog == ["Loki", "o"] and _main.sound.voice > 1)
+	_is("with his face on the three coins", ["face", "triumph", "panel"].all(func(use: String) -> bool: return _ui._coin(use) == "coin_%s_loki" % use and Look.picture(_ui._coin(use)).get_size() == Look.picture("coin_" + use).get_size()))
 	_main._bring("noha")
 	_is("and Noha can come back", _main.noha.breed == "noha" and _main.noha.visible and not _main._dogs.loki.visible)
+	_is("with hers on them again", ["face", "triumph", "panel"].all(func(use: String) -> bool: return _ui._coin(use) == "coin_" + use))
 
 ## The start, with nothing left of the last walk.
-var _home := func() -> bool: return _main.mode == "menu" and _ui._panel.visible and _ui._title.text == _main.TITLE and not _ui._title.gold and not _ui._gift.visible and _ui._text.text == _main._about() and _ui._go.words.text == "Salir a pasear"
+var _home := func() -> bool: return _main.mode == "menu" and _ui._panel.visible and _ui._title.text == _main.TITLE and not _ui._title.gold and not _ui._gift.visible and _ui._text.text == _main._about() and _ui._go.words.text == "¡A pasear!"
+## The number of a silent sound played with her barks: it grows by one with each, this one included.
+func _barks() -> int: return _main.sound._voices.barks.play_stream(_main.sound._sounds.bark_1_3_0, 0, -80) & 0xffffffff
 func _is(what: String, good: bool) -> void:
 	print("  ok   " if good else "  BAD  ", what)
 	if not good: _bad += 1

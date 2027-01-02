@@ -14,6 +14,7 @@ signal settings_closed
 signal shop_asked ## the store, from the menu or from the end of a walk
 
 const PAD := Look.PAD
+const LEVELS := { "easy": "Fácil", "free": "Normal", "hard": "Difícil" }
 
 var kind := "free": set = _set_kind
 var humming := true ## the speaker of the menu turns off the music there, and only there
@@ -61,10 +62,19 @@ var _tug_way := 0
 var _panel := Control.new()
 var _title := Look.Words.new("Noha Game", 46, 700)
 var _text := Look.Words.new("Cargando…", 18)
+var _logo := Control.new() # the name of the game in the menu, and that of the dog at the end of a walk
+var dog := "noha": ## the breed of the one that walks
+	set(breed):
+		dog = breed
+		for use: String in ["face", "triumph", "panel"]: Look.picture(_coin(use)) # now, and not in the middle of a walk
+		for on: Control in [_bar, _triumph, _panel]: on.queue_redraw()
+var _drawn := "" # which of them, or "" when the title is in letters
+var _pick := Look.Tap.new("Libre", 16, 700, Look.CREAM, Look.pill(Color("#1a0f08", 0.62), 22, 1, Color(Look.CREAM, 0.35))) # says the mode, and opens its page
+var _purse := Look.Tap.new("0", 16, 800, Look.CREAM, Look.pill(Color("#1a0f08", 0.5), 22, 1, Color(Look.CREAM, 0.35)))
 var _modes := Look.Choice.new({ "free": "Libre", "competitive": "Competitivo" })
-var _levels := Look.Choice.new({ "easy": "Fácil", "free": "Normal", "hard": "Difícil" }) # of the free mode: see Rules.LEVELS
-var _go := Look.Tap.new("Salir a pasear", 20, 800, Color.WHITE)
-var _again := Look.Tap.new("Reiniciar", 18, 700, Look.CREAM, Look.pill(Color(0, 0, 0, 0.35), 25, 2, Look.CREAM))
+var _levels := Look.Choice.new(LEVELS) # of the free mode: see Rules.LEVELS
+var _go := Look.Tap.new("¡A pasear!", 20, 800, Color.WHITE)
+var _again := Look.Tap.new("Reiniciar", 13, 700)
 var _more: Array[Look.Tap] = []
 var _gift := Control.new() # what the run gave: medals, kibble and what comes next
 var _gift_words: Array[Look.Words] = [Look.Words.new("", 22, 800, Look.AMBER), Look.Words.new("", 16, 500, Look.PALE)]
@@ -76,6 +86,9 @@ var _coin_at := Rect2()
 var coach := Coach.new()
 var _settings: Sheet
 var _hall: Hall
+var _choice: Sheet
+var _out := Look.Tap.new("¡A pasear!", 18, 800, Color.WHITE, Look.pill(Look.ORANGE, 24))
+var about := func() -> String: return "" ## what there is to know of the mode that is chosen
 var shop := Shop.new()
 var _quality := Look.Choice.new({ "low": "Baja", "medium": "Media", "high": "Alta" })
 var _switch := Switch.new()
@@ -99,10 +112,13 @@ func _init(sound: GameSound, store: Store) -> void:
 	_make_panel()
 	add_child(coach)
 	_make_settings()
+	_make_choice()
 	_hall = Hall.new()
 	add_child(_hall)
 	add_child(shop)
-	shop.closed.connect(func() -> void: _panel.visible = true)
+	shop.closed.connect(func() -> void:
+		_panel.visible = true
+		_place())
 	_show_volumes()
 	set_sound(_sound.on)
 	accessibility_live = AccessibilityServer.LIVE_POLITE
@@ -181,7 +197,7 @@ func _draw_bar() -> void:
 			var two := Look.AMBER.lerp(Look.ORANGE, (above[i + 1].x - 2) / long)
 			_bar.draw_primitive(PackedVector2Array([above[i], above[i + 1], below[i + 1], below[i]]), PackedColorArray([one, two, two, one]), PackedVector2Array())
 	_bar.draw_texture_rect(Look.picture("goal"), Rect2(w - 2 + 22, 2 + 6 - 31 * 0.6, 22, 31), false)
-	_shaded(_bar, "coin_face", Rect2(2 + long - 26, 8 - 26, 52, 52), 52)
+	_shaded(_bar, _coin("face"), Rect2(2 + long - 26, 8 - 26, 52, 52), 52)
 
 func _draw_bone() -> void:
 	var w := _bone.size.x
@@ -240,13 +256,18 @@ func daring(done: float, stands: bool) -> void:
 	_feat_done = done
 	_feat.queue_redraw()
 
+## The coin with the face of the dog that walks, for the "face" of the bar, the "triumph" or the "panel". Those of the others are made with tools/coins.mjs; without one, it is Noha's. The flag of the record always has hers: it is the sign of the game, and the record is of no dog.
+func _coin(use: String) -> String:
+	var his := "coin_%s_%s" % [use, dog]
+	return his if ResourceLoader.exists("res://assets/ui/%s.png" % his) else "coin_" + use
+
 func _draw_triumph() -> void:
 	var t := _since("triumph")
 	var turn := cos(TAU * Look.ease_out(fmod(t, 0.75) / 0.75)) if t < 1.5 and not calm else 1.0
 	var c := _coin_at
 	_triumph.draw_set_transform(c.get_center(), 0, Vector2(turn if absf(turn) > 0.01 else 0.01, 1))
 	if _triumph_shows: _triumph.draw_texture_rect(Look.picture(_triumph_shows), Look.inside(_triumph_shows, Rect2(-c.size * 0.65, c.size * 1.3)), false)
-	else: _shaded(_triumph, "coin_triumph", Rect2(-c.size / 2, c.size), 72)
+	else: _shaded(_triumph, _coin("triumph"), Rect2(-c.size / 2, c.size), 72)
 
 func _since(what: String) -> float: return _clock - _started.get(what, -1000.0)
 func _mark(what: String) -> void: _started[what] = _clock
@@ -344,14 +365,15 @@ func _make_panel() -> void:
 	_go.box.shadow_color = Color(0, 0, 0, 0.25)
 	_go.box.shadow_size = 11
 	_go.box.shadow_offset = Vector2(0, 5)
-	_go.tapped.connect(gone.emit)
+	_go.tapped.connect(_answer)
 	_again.tapped.connect(_ask_again)
-	for one: Array in [["Cómo jugar", lesson_asked.emit], ["Configuración", _open_settings], ["Salir", left.emit], ["Trofeos", open_hall], ["Tienda", shop_asked.emit]]:
-		var t := Look.Tap.new(one[0], 17, 600)
-		t.underlined = true
-		t.tapped.connect(one[1])
+	for one: Array in [["Cómo jugar", "play", lesson_asked.emit], ["Ajustes", "settings", _open_settings], ["Salir", "leave", left.emit], ["Trofeos", "trophies", open_hall], ["Tienda", "shop", shop_asked.emit]]:
+		var t := Look.Tap.new(one[0], 13, 700)
+		_tag(t, one[1])
+		t.tapped.connect(one[2])
 		_more.append(t)
-	for o: Control in [_title, _text, _layer(_gift, _draw_gift), _modes, _levels, _go, _again] + _more: _panel.add_child(o)
+	_tag(_again, "again")
+	for o: Control in [_title, _text, _layer(_gift, _draw_gift), _layer(_logo, _draw_logo), _pick, _go, _again] + _more: _panel.add_child(o)
 	_gift.visible = false
 	for w in _gift_words:
 		w.centred = true
@@ -367,8 +389,19 @@ func _make_panel() -> void:
 			_unmute("music")
 			_sound.start())
 	add_child(_tune)
+	_pick.tapped.connect(open_modes)
+	_pick.extra = _draw_pick
+	_purse.tapped.connect(shop_asked.emit)
+	_purse.extra = func() -> void: _purse.draw_texture_rect(Look.picture("treat"), Rect2(10, 9, 26, 26), false)
+	add_child(_purse)
 
-## To start again he has to say so twice: the button is next to the one that goes on, which stays where it was.
+## A tag of the collar with its name below.
+static func _tag(t: Look.Tap, picture: String) -> void:
+	t.icon = Look.picture("menu_" + picture)
+	t.stacked = true
+	t.words.shadows = [[1, 4, Color(0, 0, 0, 0.667)]]
+
+## To start again he has to say so twice: the button is next to the one that goes back, which is where the one to go on was.
 var _asking := false
 var _asked_from: Array[String] = [] # what the pause said
 func _ask_again() -> void:
@@ -377,14 +410,36 @@ func _ask_again() -> void:
 		return
 	_mark("asked")
 	_asking = true
-	_asked_from = [_title.text, _text.text]
+	_asked_from = [_title.text, _text.text, _go.words.text]
 	_title.text = "¿Reiniciar?"
 	_text.text = "Pierdes los metros, las croquetas y el récord de este paseo." if _metres.visible else "El tutorial empieza otra vez."
 	_again.words.text = "Sí, reiniciar"
+	_again.accessibility_name = _again.words.text
+	_again.words.weight = 800
+	_again.box = Look.pill(Color("#14877a"), 27, 3, Color("#ffc42e")) # its tag becomes a button as large as the other
+	_again.box.shadow_color = Color(0, 0, 0, 0.25)
+	_again.box.shadow_size = 11
+	_again.box.shadow_offset = Vector2(0, 5)
+	_again.stacked = false
+	_again.icon = null
+	_again.extra = func() -> void: _again.draw_texture_rect(Look.picture("menu_again"), Look.inside("menu_again", Rect2(10, 5, 40, _again.size.y - 10)), false)
+	_go.words.text = "Volver"
+	_go.accessibility_name = _go.words.text
 	_place()
 func _unask() -> void:
 	_asking = false
 	_again.words.text = "Reiniciar"
+	_again.accessibility_name = _again.words.text
+	_again.words.weight = 700
+	_again.box = null
+	_again.extra = Callable()
+	_tag(_again, "again")
+## The big button. While it is asked whether to start again, it goes back to what the pause says.
+func _answer() -> void:
+	if _asking:
+		_mark("unasked")
+		close_sheet()
+	elif _since("unasked") > 0.5: gone.emit() # touching twice does not also go on with the walk
 
 func _set_kind(k: String) -> void:
 	kind = k
@@ -392,6 +447,17 @@ func _set_kind(k: String) -> void:
 	_modes.value = "free" if free else k
 	if free: _levels.value = k
 	elif _store.read("noha-level") in Rules.LEVELS: _levels.value = _store.read("noha-level")
+	_pick.words.text = "Libre · %s" % LEVELS[k] if free else "Competitivo"
+	_pick.accessibility_name = "Modo: %s. Cambiar" % _pick.words.text
+func _draw_logo() -> void: if _drawn: _logo.draw_texture_rect(Look.picture(_drawn), Look.inside(_drawn, Rect2(Vector2.ZERO, _logo.size)), false)
+## The drawing of the name of a dog, or "" when there is none. They are made with tools/logo.mjs.
+static func _name_of(dog: String) -> String:
+	for id: String in Goods.on("breed"):
+		if Goods.LIST[id].name == dog and ResourceLoader.exists("res://assets/ui/name_%s.png" % id): return "name_" + id
+	return ""
+func _draw_pick() -> void:
+	var at := Vector2(_pick.size.x - 24, _pick.size.y / 2)
+	_pick.draw_polyline(PackedVector2Array([at + Vector2(-6, -3), at + Vector2(0, 3), at + Vector2(6, -3)]), Look.AMBER, 2.5, true)
 func _hum(on: bool) -> void:
 	humming = on
 	_remember_no("noha-menu-quiet", on)
@@ -404,13 +470,13 @@ func _draw_panel() -> void:
 	const EARTH := Color("#1a0f08")
 	var s := _panel.size
 	var ink := PackedColorArray([Color(EARTH, 0), Color(EARTH, 0), Color(EARTH, 0.902), Color(EARTH, 0.902)])
-	var k := 0.26 * s.x if _lying else 0.38 * s.y
+	var k := 0.26 * s.x if _lying else s.y * (0.62 if _mode == "menu" else 0.38) # the menu has little to read: more of her is seen
 	for r: Array in ([[Rect2(0, 0, k, s.y), 0], [Rect2(k, 0, s.x - k, s.y), 2]] if _lying else [[Rect2(0, 0, s.x, k), 0], [Rect2(0, k, s.x, s.y - k), 2]]):
 		var b: Rect2 = r[0]
 		var a: Color = ink[r[1]]
 		var z: Color = ink[2]
 		_panel.draw_polygon(PackedVector2Array([b.position, Vector2(b.end.x, b.position.y), b.end, Vector2(b.position.x, b.end.y)]), PackedColorArray([a, z, z, a] if _lying else [a, a, z, z]))
-	if _coin_panel.has_area(): _shaded(_panel, "coin_panel", _coin_panel, 84)
+	if _coin_panel.has_area(): _shaded(_panel, _coin("panel"), _coin_panel, 84)
 var _coin_panel := Rect2()
 
 ## Letters that come up in the middle of a run, and the pictures of the marker. The blur of their shadows is made of many layers of letters:
@@ -423,6 +489,7 @@ func prepare(record: String) -> void:
 	if now == _made: return
 	_made = now
 	for name: String in ["coin_triumph", "coin_panel", "coin_face", "goal", "treat", "heart_0", "heart_1", "heart_2", "bone_0", "bone_1", "bone_2", "bone_3", "piece_0", "piece_1", "piece_2", "tug"]: Look.picture(name)
+	for id: String in Goods.on("breed"): if _name_of(Goods.LIST[id].name): Look.picture("name_" + id)
 	for id: String in Goods.LIST: if Goods.LIST[id].has("feat"): for won: bool in [false, true]: Look.picture(Goods.picture(id, won)) # the sign of the walk, and winning it
 	var all: Array[Control] = []
 	for one: Array in [[_call, SAID], [_triumph_words, record + TRIUMPHS], [_title, "Pausa¿Reiniciar?" + "".join(Goods.on("breed").map(func(id: String) -> String: return Goods.LIST[id].name))], [_metres, "0123456789 m"]]:
@@ -455,7 +522,7 @@ func panel(title: String, text: String, button: String, mode: String, record := 
 	_title.text = title
 	_title.gold = record
 	_title.shadows = [[6, 16, Color(0, 0, 0, 0.667)], [3, 2, Color("#5a1206")]] if record else [[4, 18, Color(0, 0, 0, 0.667)]]
-	_triumph.visible = false if mode == "pause" else _triumph.visible
+	_triumph.visible = false # the panel tells it too, and the notice would cover the dog
 	_panel.visible = true
 	if mode == "end": _hud.visible = false # the panel says it all, and the dog is seen whole
 	say(text, button)
@@ -491,6 +558,7 @@ func room() -> Dictionary:
 	if shop.visible: return shop.room()
 	if _lying: return { "left": -0.95, "right": 2 * _panel.position.x / size.x - 0.95, "bottom": -0.9, "top": 0.9 }
 	var top := _panel.position.y + (_coin_panel.get_center().y if _coin_panel.has_area() else _title.position.y)
+	if _drawn == "logo": top +=_logo.size.y + 72 # only her legs are behind the name of the game, and her paws come out below
 	return { "left": -0.9, "right": 0.9, "bottom": 1 - 2 * (top - 8) / size.y, "top": 0.9 }
 
 # ---------- where everything goes
@@ -559,13 +627,20 @@ func _place() -> void:
 	_triumph.pivot_offset = _triumph.size / 2
 
 	_tune.place(Rect2(right - 18 - 44, 16 + top, 44, 44))
+	_purse.words.text = Rewards.number(rewards.treats) if rewards else "0"
+	_purse.accessibility_name = "%s croquetas. Ir a la tienda" % _purse.words.text
+	var purse := _purse.words.across(_purse.words.text) + 58
+	_purse.place(Rect2(_edge.position.x + 18, 16 + top, purse, 44))
+	_purse.words.position.x = 12 # its picture is at the left
 	_place_panel()
 	coach.arrange(size, top)
 	_settings.arrange(size, _edge, _small, _short)
+	_choice.most = 720.0 if _lying else 460.0
+	_choice.arrange(size, _edge, _small, _short)
 	_hall.arrange(size, _edge, _small, _short)
 	shop.arrange(size, _edge, _short)
 
-## without: what is left out for the rest to fit. 1, the coin; 2, also the levels, which are still in the menu, or in the menu its title.
+## without: what is left out for the rest to fit. 1, the coin; 2, in the menu, its name is smaller still; 3, at the end of a walk, the mode, which can also be changed in the menu, and everything is smaller.
 func _place_panel(without := 0) -> void:
 	var from := 24.0
 	var wide := size.x - 48
@@ -574,18 +649,37 @@ func _place_panel(without := 0) -> void:
 		wide = size.x * 0.58 - 24 - maxf(16, _edge.size.x)
 		y = 0
 	_coin_panel = Rect2()
-	if _record and not without and not (_lying and _gift.visible): # lying down there is no room for everything
+	if _record and not without and not (_lying and _gift.visible) and (_lying or size.y >= 720): # lying down, or on a low screen, there is no room for everything
 		var c := 66.0 if _short else clampf(11 * size.x / 100, 84, 128)
 		_coin_panel = Rect2(from + (wide - c) / 2, y, c, c)
 		var f := Look.font(600)
 		y += c + (0 if _short else 6) + (26.1 - f.get_ascent(18) - f.get_descent(18)) / 2 + f.get_descent(18)
-	_title.px = 40.0 if _short else roundf(clampf(8 * size.x / 100, 46, 96))
+	_title.px = 28.0 if without > 2 else 40.0 if _short else roundf(clampf(8 * size.x / 100, 46, 96))
+	if _record: # in one line, with the letters of the notice, which are ready
+		_title.px = minf(_title.px, _triumph_words.px)
+		while _title.across(_title.text) > wide and _title.px > 20: _title.px -= 1
 	_title.position = Vector2(from, y)
-	_title.visible = without < 2 or _mode != "menu"
-	if _title.visible: y += _title.fit(wide)
+	var start := _ready_now and _mode == "menu"
+	var air := clampf((size.y - 640) / 160, 0, 1.4) if start and not _lying and not without else 0.0 # on a tall screen the menu goes up, over her legs, and has more room between its parts
 	var gap := 4.0 if _short else 10.0
-	_text.position = Vector2(from, y + gap)
-	y += gap + _text.fit(wide)
+	_drawn = "logo" if start else _name_of(_title.text) if _ready_now and _mode == "end" else ""
+	_title.visible = _drawn == ""
+	_text.visible = not start
+	_logo.visible = _drawn != ""
+	if start: # its page says what there is to know of the mode
+		_logo.size = Vector2(wide, [128.0, 100.0, 72.0][mini(without, 2)] if _short else [clampf(wide * 0.42, 136, 210) + 24 * air, 120.0, 90.0][mini(without, 2)])
+		_logo.position = Vector2(from, y)
+		_logo.queue_redraw()
+		y += _logo.size.y
+	else:
+		if _drawn:
+			_logo.size = Vector2(wide, [66.0, 58.0, 50.0][mini(without, 2)] if _short else [clampf(wide * 0.3, 92, 150), 80.0, 64.0][mini(without, 2)])
+			_logo.position = Vector2(from, y)
+			_logo.queue_redraw()
+			y += _logo.size.y
+		else: y += _title.fit(wide)
+		_text.position = Vector2(from, y + gap)
+		y += gap + _text.fit(wide)
 	if _gift.visible:
 		var down := 0.0 if _gift_won.is_empty() else 46.0 if _short else 62.0
 		_gift_words[0].fit(wide)
@@ -597,72 +691,47 @@ func _place_panel(without := 0) -> void:
 		_gift.size = Vector2(wide, down + _gift_words[1].size.y)
 		_gift.queue_redraw()
 		y += gap + _gift.size.y
-	_modes.visible = _ready_now and _mode != "pause"
-	_levels.visible = _modes.visible and kind in Rules.LEVELS and (without < 2 or _mode == "menu")
 	_go.visible = _ready_now
-	_again.visible = false
-	if _modes.visible:
-		var tight := _lying and _levels.visible # both in one row, if there is room
-		for c: Look.Choice in [_modes, _levels]:
-			c.narrow = size.x <= 350 or tight
-			c.letters = 15 if tight else 17
-		y += maxf(gap, 4 if _short else 12)
-		var one := _modes.arrange()
-		var two := _levels.arrange()
-		if tight and one + 14 + two <= wide:
-			_modes.position = Vector2(from + (wide - one - 14 - two) / 2, y)
-			_levels.position = Vector2(_modes.position.x + one + 14, y)
-		else:
-			_modes.position = Vector2(from + (wide - one) / 2, y)
-			if _levels.visible:
-				y += 44 + (2 if _short else 6)
-				_levels.position = Vector2(from + (wide - two) / 2, y)
-		y += 44
-		y += 8 if _short else 16
+	_pick.visible = _ready_now and _mode != "pause" and without < 3
+	if _pick.visible:
+		y += 2.0 if _short else 10 + 6 * air
+		var w := _pick.wide(36)
+		_pick.place(Rect2(from + (wide - w) / 2, y, w, 44))
+		y += 44 + (8.0 if _short else 14 + 14 * air)
 	else: y += gap
 	if _go.visible:
 		var w := maxf(220, _go.wide(28))
 		var h := 48.0 if _short else 54.0
 		_go.place(Rect2(from + (wide - w) / 2, y, w, h))
 		y += h
-		_again.visible = _mode == "pause"
-		if _again.visible:
-			y += 8 if _short else 12
-			_again.place(Rect2(from + (wide - w) / 2, y, w, h - 4))
-			y += h - 4
-	y += 6 if _short else 12
+	y += 6.0 if _short else 12 + 38 * air
 	var row: Array[Look.Tap] = []
-	for t in _more:
-		t.visible = _ready_now and (t != _more[2] if _mode != "pause" else t in [_more[1], _more[2]])
-		t.words.px = 15 if _small else 17
+	for t: Look.Tap in [_again] + _more:
+		t.visible = _ready_now and (t not in [_again, _more[2]] if _mode != "pause" else t in [_again, _more[1], _more[2]])
+		t.icon_size = 38 if without > 2 else 46 if _short else 62
+		t.words.px = 11 if size.x <= 350 else 12 if _short else 13
 		if t.visible: row.append(t)
-	var inside := 11.0 if _small else 16.0
-	while row:
-		var line: Array[Look.Tap] = []
-		var across := 0.0
-		while row and (line.is_empty() or across + row[0].wide(inside) <= wide):
-			across += row[0].wide(inside)
-			line.append(row.pop_front())
-		if row.size() == 1 and line.size() > 2: # never one alone below
-			row.push_front(line.pop_back())
-			across -= row[0].wide(inside)
-		var x := from + (wide - across) / 2
-		for t in line:
-			t.place(Rect2(x, y, t.wide(inside), 44))
-			x += t.wide(inside)
-		y += 44
-	if _asking: for t in _more: t.visible = false # their room stays, so that nothing moves under the finger
-	if without < 2 and y + (8.0 if _lying else (10 if _short else 30) + _edge.size.y) > size.y:
+	if row:
+		var one := minf(104 if _mode == "pause" else 86,(wide + 32) / row.size()) # on a narrow phone they come closer to the edges than the rest
+		var high := roundf(row[0].icon_size * 1.1) + 4 + row[0].words.high()
+		for i in row.size(): row[i].place(Rect2(from + wide / 2 + (i - row.size() / 2.0) * one, y, one, high))
+		if _asking: # the room of the others stays, so that nothing moves under the finger
+			for t in _more: t.visible = false
+			_again.words.px = 18 if _short else 20
+			_again.place(Rect2(_go.position.x, y + 2, _go.size.x, _go.size.y))
+			_again.words.position.x = 18 # its picture is at the left
+		y += high
+	if without < (3 if _mode == "end" else 2) and y + (8.0 if _lying else (10 if _short else 30) + _edge.size.y) > size.y:
 		_place_panel(without + 1)
 		return
 	if _lying:
 		_panel.position = Vector2(size.x * 0.42, 0)
 		_panel.size = Vector2(size.x * 0.58, size.y)
 		var down := 8 + maxf(0, (size.y - 16 - y) / 2)
-		for o: Control in [_title, _text, _gift, _modes, _levels, _go, _again] + _more: o.position.y += down
+		for o: Control in [_title, _text, _gift, _logo, _pick, _go, _again] + _more: o.position.y += down
 		_coin_panel.position.y += down
 	else:
-		y += (10 if _short else 30) + _edge.size.y
+		y += (10.0 if _short else 30 + 46 * air) + _edge.size.y
 		_panel.position = Vector2(0, size.y - y)
 		_panel.size = Vector2(size.x, y)
 	_panel.queue_redraw()
@@ -670,6 +739,7 @@ func _place_panel(without := 0) -> void:
 func _process(dt: float) -> void:
 	_clock += dt
 	_tune.visible = _ready_now and _mode == "menu" and not shop.visible
+	_purse.visible = _tune.visible
 	var icon := Look.picture("loud" if _heard() else "quiet")
 	if _tune.visible and _tune.icon != icon:
 		_tune.icon = icon
@@ -715,6 +785,7 @@ class Sheet extends Control:
 	var plate := Panel.new()
 	var scroll := ScrollContainer.new()
 	var most := 780.0
+	var low := false ## on a phone, only as high as what it has, against the bottom
 	var fill: Callable ## (width, small, short) -> [height of the body, height of the footer without its space below]
 	func _init() -> void:
 		visible = false
@@ -732,14 +803,16 @@ class Sheet extends Control:
 		size = whole
 		var wide := minf(most, whole.x)
 		var side := 20.0 if small else 32.0
-		var above := 22 + edge.position.y if small else 16.0 if short and most < 780 else 28.0
+		var above := 22.0 if low else 22 + edge.position.y if small else 16.0 if short and most < 780 else 28.0
 		var below := (8.0 if short and most < 780 else 20.0) + edge.size.y
 		var highs: Array = fill.call(wide - side * 2, small, short)
 		var body_high: float = above + highs[0]
 		var foot_high: float = highs[1] + below
-		var high := whole.y if small else minf(whole.y, body_high + foot_high)
+		var high := whole.y if small and not low else minf(whole.y, body_high + foot_high)
 		plate.add_theme_stylebox_override("panel", Look.pill(Look.SHEET, 0 if small else 26))
-		plate.position = Vector2((whole.x - wide) / 2, (whole.y - high) / 2)
+		plate.position = Vector2((whole.x - wide) / 2, whole.y - high if low and small else (whole.y - high) / 2)
+		if low and small: plate.get_theme_stylebox("panel").corner_radius_top_left = 26
+		if low and small: plate.get_theme_stylebox("panel").corner_radius_top_right = 26
 		plate.size = Vector2(wide, high)
 		var room := minf(body_high, high - foot_high)
 		scroll.position = Vector2.ZERO
@@ -756,20 +829,77 @@ class Sheet extends Control:
 	func close() -> void:
 		visible = false
 		closed.emit()
+	func _gui_input(e: InputEvent) -> void: # outside the page
+		if low and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed: close()
 
 static func _put(o: Control, x: float, y: float) -> void: o.set_meta("at", Vector2(x, y))
 
 func settings_open() -> bool: return _settings.visible
+func choosing() -> bool: return _choice.visible
+## The page of the modes: what each one is like, and how hard.
+func open_modes() -> void:
+	_place()
+	_choice.open()
+func _make_choice() -> void:
+	_choice = Sheet.new()
+	_choice.low = true
+	_choice.most = 460
+	add_child(_choice)
+	_modes.illustrate({ "free": "mode_free", "competitive": "mode_competitive" })
+	_levels.illustrate({ "easy": "level_easy", "free": "level_free", "hard": "level_hard" })
+	var title := Look.Words.new("Elige tu paseo", 26, 700)
+	title.line = 1.1
+	var tells := Look.Words.new("", 16, 500, Look.PALE)
+	tells.line = 1.35
+	for o: Control in [title, _modes, _levels, tells]: _choice.body.add_child(o)
+	var done := Look.Tap.new("Listo", 17, 600)
+	done.tapped.connect(_choice.close)
+	_out.tapped.connect(func() -> void:
+		_choice.close()
+		gone.emit())
+	_choice.foot.add_child(done)
+	_choice.foot.add_child(_out)
+	_choice.fill = func(wide: float, _p_small: bool, short: bool) -> Array:
+		_put(title, 0, 0)
+		var y: float = title.fit(wide) + (8 if short else 14)
+		_modes.letters = 15 if size.x <= 350 else 17
+		_levels.visible = kind in Rules.LEVELS
+		_put(_modes, 0, y)
+		_levels.letters = 14 if size.x <= 350 else 15
+		var free_from := 0.0
+		if _lying: # side by side
+			var tall := _modes.deal(wide * 0.5 - 8, 120)
+			_put(_levels, wide * 0.5 + 8, y + (tall - _levels.deal(wide * 0.5 - 8, 72)) / 2)
+			y += tall + 10
+		else:
+			y += _modes.deal(wide) + 10
+			free_from = y
+			_put(_levels, 0, y)
+			y += _levels.deal(wide, 72) + 14 # its room stays, so that nothing moves under the finger
+		tells.text = about.call()
+		var high := tells.fit(wide)
+		var end := y + maxf(high, tells.high() * 2)
+		_put(tells, 0, y if _levels.visible or _lying else (free_from + end - high) / 2) # in the middle of the room of the levels, when there are none
+		y = end
+		done.place(Rect2(0, 10, done.wide(8), 48))
+		var w := _out.wide(28)
+		_out.place(Rect2(wide - w, 10, w, 48))
+		return [y, 58.0]
 ## Closes the page that is open. False when there was none.
 func close_sheet() -> bool:
 	if _asking and _panel.visible:
 		_unask()
 		_title.text = _asked_from[0]
 		_text.text = _asked_from[1]
+		_go.words.text = _asked_from[2]
+		_go.accessibility_name = _go.words.text
 		_place()
 		return true
 	if shop.visible:
 		shop.close()
+		return true
+	if choosing():
+		_choice.close()
 		return true
 	if _hall.visible and _hall.put_away(): return true
 	for s: Sheet in [_settings, _hall]:
@@ -1167,7 +1297,9 @@ func show_quality(k: String) -> void: _quality.value = k
 func busy(on: bool) -> void:
 	_quality.disabled = on
 	_go.disabled = on
+	_out.disabled = on
 	_go.modulate.a = 1
+	_out.modulate.a = 1
 	_defaults.disabled = on
 
 func _show_volumes() -> void:

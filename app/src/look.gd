@@ -114,7 +114,7 @@ void fragment() { COLOR.rgb = at < .55 ? mix(vec3(1., .9529, .7216), vec3(1., .7
 	func _wrap(wide: float) -> PackedStringArray:
 		var out := PackedStringArray()
 		var now := ""
-		for word in text.split(" "):
+		for word in text.replace(" m.", "\u00a0m.").split(" "): # the metres stay with their number
 			var more := word if now == "" else now + " " + word
 			if now != "" and across(more) > wide:
 				out.append(now)
@@ -189,6 +189,9 @@ class Tap extends Control:
 	var words: Words
 	var icon: Texture2D
 	var icon_size := 24.0
+	var stacked := false ## the picture above and its name below, instead of one over the other
+	var extra: Callable ## draws something more, over its box
+	var inset := 0.0 ## with the picture above, how far it is from the top, and its name from the bottom
 	var underlined := false
 	var disabled := false: set = _set_disabled
 	var _from := Vector2.ZERO
@@ -210,7 +213,7 @@ class Tap extends Control:
 		size = r.size
 		if words:
 			var h := words.fit(size.x)
-			words.position.y = (size.y - h) / 2
+			words.position.y = size.y - h - inset if stacked else (size.y - h) / 2
 		queue_redraw()
 	func wide(inside: float) -> float: return words.across(words.text) + inside * 2
 	func _gui_input(e: InputEvent) -> void:
@@ -223,10 +226,12 @@ class Tap extends Control:
 			if not disabled and e.global_position.distance_to(_from) < 12 and Rect2(Vector2.ZERO, size).has_point(e.position): tapped.emit()
 	func _draw() -> void:
 		if box: draw_style_box(box, Rect2(Vector2.ZERO, size))
-		if icon: draw_texture_rect(icon, Rect2((size - Vector2.ONE * icon_size) / 2, Vector2.ONE * icon_size), false)
+		if icon and stacked: draw_texture_rect(icon, Rect2((size.x - icon_size) / 2, inset, icon_size, icon_size * icon.get_height() / icon.get_width()), false)
+		elif icon: draw_texture_rect(icon, Rect2((size - Vector2.ONE * icon_size) / 2, Vector2.ONE * icon_size), false)
 		if underlined:
 			var w := words.across(words.text)
 			draw_rect(Rect2((size.x - w) / 2, size.y / 2 + words.px * 0.36 + 8, w, 2), ORANGE)
+		if extra: extra.call()
 
 ## One out of several: pills side by side.
 class Choice extends Control:
@@ -237,6 +242,7 @@ class Choice extends Control:
 	var letters := 17
 	var only: Array = [] ## the ones that can be chosen now, or all of them
 	var _options := {}
+	var _cards := false
 	func _init(options: Dictionary) -> void:
 		mouse_filter = MOUSE_FILTER_IGNORE
 		for v: String in options:
@@ -252,10 +258,31 @@ class Choice extends Control:
 	func _set_value(v: String) -> void:
 		value = v
 		for k: String in _options:
-			_options[k].box = Look.pill(CREAM, 22) if k == v else null
+			if _cards: _options[k].box = Look.pill(CREAM if k == v else Color(CREAM, 0.07), 20, 3, AMBER if k == v else Color(CREAM, 0.16))
+			else: _options[k].box = Look.pill(CREAM, 22) if k == v else null
 			_options[k].words.color = DARK if k == v else PALE
 			_options[k].words.queue_redraw()
 			_options[k].queue_redraw()
+	## Each one becomes a card, with the picture of that name over its words.
+	func illustrate(pictures: Dictionary) -> void:
+		_cards = true
+		for v: String in pictures:
+			_options[v].icon = Look.picture(pictures[v])
+			_options[v].stacked = true
+			_options[v].inset = 9
+			_options[v].words.weight = 700
+		_set_value(value)
+	## The cards side by side. across: how wide their pictures are, or as much as they fit. Returns how high they are.
+	func deal(wide: float, across := INF) -> float:
+		var one := (wide - 10 * (_options.size() - 1)) / _options.size()
+		var x := 0.0
+		for t: Tap in _options.values():
+			t.icon_size = minf(across, one - 18)
+			t.words.px = letters
+			size = Vector2(wide, roundf(t.icon_size * t.icon.get_height() / t.icon.get_width()) + 18 + 7 + t.words.high())
+			t.place(Rect2(x, 0, one, size.y))
+			x += one + 10
+		return size.y
 	## Returns how wide it is. within: where it goes on below.
 	func arrange(within := INF) -> float:
 		var x := 0.0

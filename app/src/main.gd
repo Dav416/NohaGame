@@ -1,6 +1,6 @@
 extends Node3D
 ## The game: joins the rules with what is seen and heard. See prototipo/src/main.js.
-## For tests, after `--`: --at=seconds [--dist=metres] [--route=landscape,landscape...] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--danger=type,look,lanes,side,seconds left, as in fall,falling,01,-1,0.5] [--cam=x,y,z,...] [--ui] [--lesson=step, and stops at the last moment of it] [--touch] [--treats=n] [--do=settings|hall|badge|shop|pause|end|triumph|pull] [--good=what is chosen in the store] [--mine, for the collection] [--wear=loki,blue,scarf,fox] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
+## For tests, after `--`: --at=seconds [--dist=metres] [--route=landscape,landscape...] [--seed=n] [--quality=low|medium|high] [--tear=seconds] [--danger=type,look,lanes,side,seconds left, as in fall,falling,01,-1,0.5] [--cam=x,y,z,...] [--ui] [--lesson=step, and stops at the last moment of it] [--touch] [--treats=n] [--do=settings|modes|hall|badge|shop|pause|end|triumph|pull] [--good=what is chosen in the store] [--mine, for the collection] [--wear=loki,blue,scarf,fox] [--record=metres] [--fonts=folder] [--shot=file.png] [--dpr=n]
 
 const LEAD := 2.3 # metres between the walker and the dog
 const GREETING := Vector3(0.62, -0.62, 2.6) # where the camera of the menu looks: almost straight at her face, and down on her
@@ -13,7 +13,7 @@ const ANIMALS := { "squirrel": AABB(Vector3(-0.15, 0, -0.30), Vector3(0.3, 0.44,
 const BUDGET := 10.0 # ms to draw a frame: 60 a second need 16.7, but a run adds obstacles, and phones slow down when they get hot
 const ENOUGH := 16.7 # medium is worth it even without that margin
 const KINDS := { "easy": ["Modo libre, fácil", "Para relajarse: va despacio. Solo da croquetas, la mitad que en Normal."], "free": ["Modo libre, normal", "Sin final y tranquilo. Se complica poco a poco."], "hard": ["Modo libre, difícil", "Más rápido y con menos respiro."], "competitive": ["Modo competitivo", "Sin final. Se acelera el doble de rápido."] }
-const TITLE := "Noha Game" # of the game. At the end of a walk, the panel says the name of the dog instead
+const TITLE := "¡Vamos, Noha!" # of the game. At the end of a walk, the panel says the name of the dog instead
 const RECORD := "¡Nuevo récord!"
 const KEYS := { KEY_LEFT: "left", KEY_A: "left", KEY_RIGHT: "right", KEY_D: "right", KEY_UP: "jump", KEY_W: "jump", KEY_SPACE: "jump", KEY_DOWN: "duck", KEY_S: "duck" }
 
@@ -121,6 +121,7 @@ func _ready() -> void:
 	calm = ui.calm
 	ui.rewards = rewards
 	ui.records = records
+	ui.about = _about
 	if args.has("touch"): ui.coach.touch = true
 	add_child(ui)
 	if Meter.wanted(args):
@@ -146,7 +147,7 @@ func _connect() -> void:
 	ui.mode_chosen.connect(func(k: String) -> void:
 		kind = k
 		store.write("noha-mode", k)
-		ui.say(_about(), "Salir a pasear")
+		ui.say(_about(), "¡A pasear!")
 		world.sew(records.best(kind)))
 	ui.quality_chosen.connect(func(k: String) -> void:
 		preset = k
@@ -155,7 +156,7 @@ func _connect() -> void:
 	ui.shop_asked.connect(func() -> void:
 		if mode == "end": _leave()
 		ui.gift(null, rewards) # back from the store he may have another dog and less kibble: what the last walk said would be wrong
-		ui.panel(TITLE, _about(), "Salir a pasear", mode)
+		ui.panel(TITLE, _about(), "¡A pasear!", mode)
 		ui.open_shop())
 	ui.shop.tried.connect(func(look: Dictionary, instead: String) -> void:
 		_looked = instead
@@ -204,7 +205,7 @@ func _load() -> void:
 	_snap = true
 	_tick(0.001)
 	ui.kind = kind
-	ui.panel(TITLE, _about(), "Salir a pasear", "menu")
+	ui.panel(TITLE, _about(), "¡A pasear!", "menu")
 	world.sew(records.best(kind))
 	ui.ready_to_play(not fixed)
 	if args.has("at"):
@@ -236,6 +237,7 @@ func _bring(breed: String) -> void:
 		add_child(_dogs[breed])
 	noha = _dogs[breed]
 	for d: Noha in _dogs.values(): d.visible = d == noha
+	ui.dog = breed
 	ui.coach.dog = [Goods.LIST[breed].name, "o" if Goods.LIST[breed].him else "a"]
 	sound.voice = noha.how.voice
 	if before == null: return
@@ -297,6 +299,7 @@ func _freeze() -> void:
 	if not args.has("ui"): ui.visible = false
 	match args.get("do", ""):
 		"settings": ui._open_settings()
+		"modes": ui.open_modes()
 		"shop":
 			ui.shop_asked.emit()
 			if args.has("mine"): ui.shop._views.value = "mine"
@@ -480,7 +483,7 @@ func _finish(title: String, text: String, button: String) -> void:
 	var metres := floori(game.dist)
 	world.sew(records.best(kind)) # while he reads the panel, and not on setting out
 	ui.gift(_prize, rewards)
-	if _broke(): ui.panel(Goods.LIST[noha.breed].name, RECORD + " Llegaste a %d m. %s" % [metres, "Superaste tu récord de %d m." % _record if _record else "Es tu primer récord."], button, mode, true)
+	if _broke(): ui.panel(RECORD, "Llegaste a %d m. %s" % [metres, "Superaste tu récord de %d m." % _record if _record else "Es tu primer récord."], button, mode, true)
 	else: ui.panel(title, text, button, mode)
 
 func _overtake() -> void:
@@ -596,7 +599,7 @@ func _clear() -> void:
 ## From the pause back to the start. The pause has already kept the record.
 func _leave() -> void:
 	mode = "menu"
-	_finish(TITLE, _about(), "Salir a pasear")
+	_finish(TITLE, _about(), "¡A pasear!")
 	game = Rules.new("free", 5)
 	_flight = Flight.new()
 	world.reset()
@@ -613,7 +616,9 @@ func _go() -> void:
 		mode = "play"
 		ui.hide_panel()
 		ui.coach.visible = game is Lesson
-	elif store.read("noha-guide") == "" and not args.has("demo"): _teach()
+		return
+	sound.bark(0, 2) # she has seen the leash
+	if store.read("noha-guide") == "" and not args.has("demo"): _teach()
 	else: _start()
 
 ## The same walk from 0 m, without going through the menu: an achievement may be lost already. What the pause has kept of this one, the record and the kibble, goes back.
@@ -664,7 +669,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		var action := _swipes.move(e.index, e.position)
 		if action and mode == "play": _press[action] = true
 	elif e is InputEventKey and e.pressed and not e.echo:
-		if ui.settings_open() or ui.hall_open() or ui.shop.visible:
+		if ui.settings_open() or ui.hall_open() or ui.shop.visible or ui.choosing():
 			if e.keycode == KEY_ESCAPE: ui.close_sheet()
 		elif e.keycode in [KEY_P, KEY_ESCAPE]:
 			if mode == "pause": _go()
@@ -946,7 +951,10 @@ func _view(dt: float, dist: float, speed: float, close: bool) -> void:
 	var phone := tall or ui.size.y <= 480
 	var to: Array[Vector3]
 	if mode == "menu" and ui.shop.visible: to = _portrait(0, -dist - LEAD, 1, SHOWN, ANIMALS[_looked] if _looked else noha.how.seen)
-	elif mode == "menu": to = _portrait(0, -dist - LEAD, 1, GREETING)
+	elif mode == "menu":
+		var all := noha.how.seen as AABB
+		if stage.aspect() < 1: all = all.expand(Vector3(all.get_center().x, 0, all.get_center().z)) # upright, down to her paws: see Screens.room()
+		to = _portrait(0, -dist - LEAD, 1, GREETING, all)
 	elif mode == "end" and phone: to = _portrait(_dog_x, noha.position.z, -1, LOOKING_BACK)
 	elif close:
 		var face: Vector3 = Vector3(_dog_x, 0, -dist - LEAD) + noha.how.face
